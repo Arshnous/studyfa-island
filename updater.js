@@ -68,6 +68,7 @@ class UpdateManager {
     }
     try {
       autoUpdater.autoDownload = true;
+      autoUpdater.allowDowngrade = false;
       autoUpdater.autoInstallOnAppQuit = false; // Handled explicitly via silent quitAndInstall(true, true)
       const feedKey = feed.provider === 'github' ? `gh:${feed.owner}/${feed.repo}` : `url:${feed.url}`;
       if (this._activeFeedKey !== feedKey) {
@@ -104,7 +105,7 @@ class UpdateManager {
           this._checking = false;
           this._emit({ state: 'error', message: err?.message || 'خطا در بررسی آپدیت' });
           if (!this._retryTimer) {
-            this._retryTimer = setTimeout(() => { this._retryTimer = null; this.checkNow(); }, 30000);
+            this._retryTimer = setTimeout(() => { this._retryTimer = null; this.checkNow(); }, 20000);
           }
         });
       }
@@ -126,9 +127,11 @@ class UpdateManager {
       this._emit({ state: 'unconfigured', message: 'برای آپدیت خودکار همه کاربرها، یک لینک GitHub Releases یا سرور تنظیم کن' });
       return this.status;
     }
-    if (this._checking || this.status.state === 'downloading' || this.status.state === 'ready') {
+    if (this.status.state === 'downloading' || this.status.state === 'ready') {
+      if (this.onStatus) this.onStatus(this.status);
       return this.status;
     }
+    if (this._checking) return this.status;
     try {
       this._checking = true;
       this.init();

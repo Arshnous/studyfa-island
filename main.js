@@ -242,7 +242,7 @@ function loadConfig() {
     ? parsed.lessons.filter(isCleanLesson)
     : def.lessons;
   const upgradedClassPolicy = Number(parsed.community?.classPolicyVersion || 0) < 1;
-  const upgradedCounselorPolicy = Number(parsed.community?.counselorPolicyVersion || 0) < 1;
+  const alreadyCheckedCounselor = parsed.community?.counselorCheckDone === true;
   return {
     ...def,
     ...parsed,
@@ -258,9 +258,10 @@ function loadConfig() {
       enabled: upgradedClassPolicy ? true : Boolean(parsed.community?.enabled),
       classPolicyVersion: 1,
       counselorPolicyVersion: 1,
-      counselorCheckDone: upgradedCounselorPolicy ? false : Boolean(parsed.community?.counselorCheckDone),
-      isAbadiStudent: upgradedCounselorPolicy ? false : Boolean(parsed.community?.isAbadiStudent),
-      lastSentAt: upgradedCounselorPolicy ? 0 : Number(parsed.community?.lastSentAt || 0),
+      // Strictly ask ONCE on very first run; NEVER re-ask or wipe an already-answered counselor choice!
+      counselorCheckDone: alreadyCheckedCounselor,
+      isAbadiStudent: alreadyCheckedCounselor ? Boolean(parsed.community?.isAbadiStudent) : false,
+      lastSentAt: Number(parsed.community?.lastSentAt || 0),
       deviceId: parsed.community?.deviceId || def.community.deviceId,
     },
     studyfaWindowBounds: { ...def.studyfaWindowBounds, ...(parsed.studyfaWindowBounds || {}) },
@@ -1028,7 +1029,7 @@ function createIslandWindow() {
 
   islandWin.once('ready-to-show', () => {
     const cfg = loadConfig();
-    const needsCounselor = !cfg.community?.counselorCheckDone || Number(cfg.community?.counselorPolicyVersion || 0) < 1;
+    const needsCounselor = !cfg.community?.counselorCheckDone;
     const needsGuide = needsCounselor || !cfg.onboardingDone || Number(cfg.onboardingVersion || 0) < ONBOARDING_VERSION;
     if (needsGuide || process.argv.includes('--open')) {
       islandWin.setIgnoreMouseEvents(false);
@@ -1069,7 +1070,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v7.0.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v7.0.1 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1105,6 +1106,9 @@ ipcMain.handle('save-config', (_e, nextCfg) => {
     community: {
       ...prev.community,
       ...(nextCfg?.community || {}),
+      counselorPolicyVersion: 1,
+      // Once answered, never let stale renderer state flip counselorCheckDone back to false!
+      counselorCheckDone: Boolean(nextCfg?.community?.counselorCheckDone || prev.community.counselorCheckDone),
       deviceId: nextCfg?.community?.deviceId || prev.community.deviceId,
     },
   };

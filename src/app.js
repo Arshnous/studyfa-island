@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '7.0.0';
+  let appVersion = '7.0.1';
   let adminUnlocked = false;
   let updateBlocking = false;
   let updateStartPlayed = false;
@@ -2133,7 +2133,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '7.0.0';
+    extDir = boot.extDir; appVersion = boot.version || '7.0.1';
     setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); }, 2500);
     setInterval(() => loadDailyBoard(true), 150000);
     communityConfigured = Boolean(boot.communityConfigured);
@@ -2141,7 +2141,10 @@
     renderPills();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
-    if (!config.community?.counselorCheckDone || Number(config.community?.counselorPolicyVersion || 0) < 1) { setMode('counselor', { focus: true }); }
+    // Honor mandatory update immediately if already downloading/ready before UI finished mounting!
+    if (updateStatus && (updateStatus.state === 'downloading' || updateStatus.state === 'ready')) {
+      applyMandatoryUpdate(updateStatus);
+    } else if (!config.community?.counselorCheckDone) { setMode('counselor', { focus: true }); }
     else if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
     else setMode(restingMode());
   })();
