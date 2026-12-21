@@ -11,7 +11,7 @@ const https = require('https');
 
 // Set to Arshnous's deployed Google Apps Script Web App URL once ready (https://script.google.com/macros/s/.../exec)
 const DEFAULT_COMMUNITY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyxWiPOUwY79D1ZsOg-Q9RuBaZImcAVWzDH0mwGG8m7LwB0f_dneb5_BFSmXI1hY-dm/exec';
-const SYNC_COOLDOWN_MS = 15 * 60 * 1000;
+const SYNC_COOLDOWN_MS = 4 * 60 * 1000;
 
 function isValidEndpoint(url) {
   const s = String(url || '').trim();

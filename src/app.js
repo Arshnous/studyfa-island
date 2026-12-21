@@ -1,7 +1,7 @@
 (() => {
   const soundscapes = new window.FocusSoundscapes();
 
-  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: false, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
+  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
   let communityConfigured = false;
   let liveState = { connected: false, pageType: 'unknown', lessons: [], timerRunning: false, timerPaused: false, timerText: '00:00:00', activeLesson: '', needsVerification: false };
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
@@ -10,7 +10,9 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.3.1';
+  let appVersion = '4.4.0';
+  let updateBlocking = false;
+  let updateReadyPlayed = false;
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -54,8 +56,30 @@
     return `${toFa(m)} دقیقه`;
   }
 
+  const VOICE_GROUPS = {
+    welcome: ['welcome', 'welcome_2'],
+    start: ['start', 'start_2', 'start_3'],
+    guard: ['guard_1', 'guard_2', 'guard_3', 'guard_4', 'guard_5'],
+    pause: ['pause', 'pause_2'],
+    resume: ['resume_1', 'resume_2'],
+    switch: ['switch', 'switch_2'],
+    finish: ['finish', 'finish_2', 'finish_3'],
+    cheer: ['cheer', 'cheer_2'],
+    cheer_cooldown: ['cheer_cooldown'],
+    break: ['break', 'break_2'],
+    verify: ['verify', 'verify_2'],
+    summary: ['summary'],
+    task_add: ['task_add'],
+    task_done: ['task_done'],
+    league_tab: ['league_tab'],
+    rank_1: ['rank_1'],
+    update_ready: ['update_ready'],
+    voice_miss: ['voice_miss'],
+    sound_rain: ['sound_rain'],
+    error_generic: ['error_generic'],
+  };
   let activeVoiceAudio = null;
-  let lastGuardIdx = -1;
+  const lastVoiceByGroup = {};
   let welcomePlayed = false;
   function stopVoiceLine() {
     if (activeVoiceAudio) {
@@ -65,11 +89,14 @@
   }
   function playVoiceLine(name) {
     if (config.settings.voicePrompts === false || isListening) return;
-    let key = name;
-    if (name === 'guard') {
-      lastGuardIdx = lastGuardIdx === 0 ? 1 : 0;
-      key = lastGuardIdx === 0 ? 'guard_1' : 'guard_2';
+    const pool = VOICE_GROUPS[name] || [name];
+    let key = pool[0];
+    if (pool.length > 1) {
+      const prev = lastVoiceByGroup[name];
+      const candidates = pool.filter((k) => k !== prev);
+      key = candidates[Math.floor(Math.random() * candidates.length)];
     }
+    lastVoiceByGroup[name] = key;
     try {
       stopVoiceLine();
       const a = new Audio(`assets/voice/${key}.mp3`);
@@ -120,6 +147,7 @@
   }
 
   function setMode(next, opts = {}) {
+    if (updateBlocking && next !== 'update') return;
     clearTimeout(statusTimer);
     if (next !== 'listening' && isListening) stopRecording(false);
     mode = next;
@@ -139,6 +167,7 @@
   }
 
   function collapse() {
+    if (updateBlocking) return;
     lastTriggerVoice = false;
     setMode(restingMode());
   }
@@ -330,6 +359,8 @@
             const res = await window.studyfaAPI.cheerFriend({ name: f.name, cheer: ch.title || 'آفرین' });
             showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2200);
             if (res?.ok) playVoiceLine('cheer');
+            else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
+            else playVoiceLine('error_generic');
           });
           cRow.appendChild(cb);
         }
@@ -387,7 +418,7 @@
       row.className = `task-item${t.done ? ' done' : ''}`;
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.checked = Boolean(t.done);
-      cb.addEventListener('change', async () => { t.done = cb.checked; await window.studyfaAPI.saveTasks(tasks); renderTasks(); });
+      cb.addEventListener('change', async () => { t.done = cb.checked; await window.studyfaAPI.saveTasks(tasks); if (t.done) playVoiceLine('task_done'); renderTasks(); });
       const sp = document.createElement('span'); sp.textContent = t.text;
       const del = document.createElement('button'); del.type = 'button'; del.textContent = '×';
       del.addEventListener('click', async () => { tasks.splice(idx, 1); await window.studyfaAPI.saveTasks(tasks); renderTasks(); });
@@ -645,12 +676,14 @@
       });
     } else if (res?.ok) {
       showStatus(res.message || 'انجام شد', '', 'ok', 2500);
-      if (action === 'start_timer' && (res.status === 'started' || res.status === 'resumed')) playVoiceLine('start');
+      if (action === 'start_timer' && res.status === 'started') playVoiceLine('start');
+      else if ((action === 'resume_timer') || (action === 'start_timer' && res.status === 'resumed')) playVoiceLine('resume');
       else if (action === 'pause_timer' && res.status === 'paused') playVoiceLine('pause');
       else if (action === 'switch_lesson' && res.status === 'switched_and_started') playVoiceLine('switch');
       else if (action === 'finish_session') playVoiceLine('finish');
     } else {
       showStatus('انجام نشد', res?.message || '', 'warn', 4200, 'نمایش استادیفا', () => window.studyfaAPI.showStudyfa());
+      playVoiceLine('error_generic');
     }
   }
 
@@ -779,12 +812,14 @@
       return openAsk('start');
     }
     showStatus('متوجه نشدم', `شنیدم: «${raw}»`, 'warn', 3200, 'انتخاب درس', () => openAsk('start'));
+    if (fromVoice) playVoiceLine('voice_miss');
   }
 
   async function setAmbient(kind) {
     config.settings.ambientSound = kind;
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     soundscapes.play(kind);
+    if (kind === 'rain') playVoiceLine('sound_rain');
     await window.studyfaAPI.saveConfig(config);
     renderPills();
     document.querySelectorAll('.snd-btn').forEach((b) => b.classList.toggle('active', b.dataset.sound === kind));
@@ -917,7 +952,7 @@
       clearTimeout(failsafe);
       if (!res?.ok) return showStatus('تشخیص صدا انجام نشد', res?.error || '', 'warn', 3600);
       const txt = String(res.text || '').trim();
-      if (!txt) return showStatus('صدایی نشنیدم', 'می‌تونی دوباره بگی یا تایپ کنی', 'warn', 2400);
+      if (!txt) { playVoiceLine('voice_miss'); return showStatus('صدایی نشنیدم', 'می‌تونی دوباره بگی یا تایپ کنی', 'warn', 2400); }
       if (listenPurpose === 'lesson') {
         const matched = findLesson(normalizeFa(txt));
         if (matched) submitAsk(matched);
@@ -949,7 +984,10 @@
     b.addEventListener('click', () => {
       activeTab = b.dataset.tab;
       renderHub();
-      if (activeTab === 'league') window.studyfaAPI.syncSocial(['leaderboard', 'friends']);
+      if (activeTab === 'league') {
+        window.studyfaAPI.syncSocial(['leaderboard', 'friends']);
+        playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
+      }
     });
   });
 
@@ -976,6 +1014,7 @@
     tasks.push({ text: v, done: false });
     $('taskInput').value = '';
     await window.studyfaAPI.saveTasks(tasks);
+    playVoiceLine('task_add');
     renderTasks();
   });
   $('shareCardBtn').addEventListener('click', () => setMode('summary'));
@@ -1107,8 +1146,43 @@
   });
   $('quitBtn').addEventListener('click', () => window.studyfaAPI.quitApp());
 
+  $('updModalInstallBtn').addEventListener('click', () => window.studyfaAPI.updateInstall());
+  $('updModalRetryBtn').addEventListener('click', async () => {
+    $('updModalRetryBtn').hidden = true;
+    $('updModalDesc').textContent = 'در حال بررسی مجدد سرور آپدیت…';
+    await window.studyfaAPI.updateCheck();
+  });
+
+  function applyMandatoryUpdate(s) {
+    if (!s) return;
+    if (s.state === 'downloading' || s.state === 'ready' || (updateBlocking && s.state === 'error')) {
+      updateBlocking = true;
+      const ver = s.availableVersion ? `v${s.availableVersion}` : 'جدید';
+      $('updModalTitle').textContent = s.state === 'ready'
+        ? `نسخه ${ver} آماده نصب است!`
+        : s.state === 'error'
+        ? 'خطا در دریافت آپدیت اجباری'
+        : `در حال دریافت آپدیت اجباری (${ver})…`;
+      const pct = Math.max(4, Math.min(100, Number(s.progress || 0)));
+      $('updModalFill').style.width = `${s.state === 'ready' ? 100 : pct}%`;
+      $('updModalDesc').textContent = s.state === 'ready'
+        ? 'روی دکمه زیر بزن — بی‌سروصدا در ۲ ثانیه نصب و ریستارت می‌شه.'
+        : s.state === 'error'
+        ? (s.message || 'اتصال اینترنت را بررسی کن و دوباره تلاش کن.')
+        : `${toFa(pct)}٪ دریافت شده — برای ادامه استفاده لطفاً منتظر بمون.`;
+      $('updModalInstallBtn').hidden = s.state !== 'ready';
+      $('updModalRetryBtn').hidden = s.state !== 'error';
+      setMode('update', { focus: true });
+      if (s.state === 'ready' && !updateReadyPlayed) {
+        updateReadyPlayed = true;
+        playVoiceLine('update_ready');
+      }
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (updateBlocking) return;
       if (isListening) stopRecording(false);
       else if (['settings', 'ask', 'summary'].includes(mode)) setMode('hub');
       else if (mode !== 'onboarding') collapse();
@@ -1155,8 +1229,8 @@
   });
   window.studyfaAPI.onUpdateStatus((s) => {
     updateStatus = s;
-    if (mode === 'settings') renderSettings();
-    if (s.state === 'ready') showStatus(`نسخه جدید ${s.availableVersion} آماده‌ست!`, 'روی نصب بزن — بی‌سروصدا آپدیت و ریستارت می‌شه', 'ok', 0, 'نصب و ریستارت', () => window.studyfaAPI.updateInstall(), true);
+    if (mode === 'settings' && !updateBlocking) renderSettings();
+    applyMandatoryUpdate(s);
   });
 
   // Boot
@@ -1164,7 +1238,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.3.1';
+    extDir = boot.extDir; appVersion = boot.version || '4.4.0';
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);

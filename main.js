@@ -50,6 +50,7 @@ let focusGuard = null;
 let updateManager = null;
 let communitySync = null;
 let communityTimer = null;
+let updateTimer = null;
 let pollTimer = null;
 let socialTimer = null;
 let isQuitting = false;
@@ -131,7 +132,8 @@ function defaultConfig() {
       ambientVolume: 0.35,
     },
     community: {
-      enabled: false, // STRICTLY OPT-IN — user must explicitly enable!
+      enabled: true, // Default ON for Arshnous class mode (transparently disclosed in onboarding & Settings)
+      classPolicyVersion: 1,
       displayName: '',
       deviceId: generateDeviceId(),
       endpointUrl: '',
@@ -166,6 +168,7 @@ function loadConfig() {
   const cleanedLessons = Array.isArray(parsed.lessons)
     ? parsed.lessons.filter(isCleanLesson)
     : def.lessons;
+  const upgradedClassPolicy = Number(parsed.community?.classPolicyVersion || 0) < 1;
   return {
     ...def,
     ...parsed,
@@ -178,6 +181,8 @@ function loadConfig() {
     community: {
       ...def.community,
       ...(parsed.community || {}),
+      enabled: upgradedClassPolicy ? true : Boolean(parsed.community?.enabled),
+      classPolicyVersion: 1,
       deviceId: parsed.community?.deviceId || def.community.deviceId,
     },
     studyfaWindowBounds: { ...def.studyfaWindowBounds, ...(parsed.studyfaWindowBounds || {}) },
@@ -640,10 +645,12 @@ async function executeStudyfaAction(action, payload = {}) {
     if (res?.status === 'needs_login' || res?.status === 'needs_user_verification' || res?.status === 'start_button_not_found') {
       win.show(); win.focus();
     }
-    if (res?.ok && (action === 'finish_session' || action === 'switch_lesson')) {
-      recordStudySeconds(0, res.finishedLesson || liveState.activeLesson || '', true);
+    if (res?.ok && (action === 'finish_session' || action === 'switch_lesson' || action === 'start_timer' || action === 'pause_timer' || action === 'resume_timer')) {
+      if (action === 'finish_session' || action === 'switch_lesson') {
+        recordStudySeconds(0, res.finishedLesson || liveState.activeLesson || '', true);
+      }
       if (action === 'finish_session') { continuousStudySec = 0; breakAlertSentForBlock = 0; }
-      runCommunitySync(false);
+      runCommunitySync(action === 'finish_session');
     }
     const snap = await wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
     if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
@@ -693,8 +700,8 @@ function startPolling() {
   socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 4 * 60 * 1000);
 
   if (communityTimer) clearInterval(communityTimer);
-  setTimeout(() => runCommunitySync(false), 25000);
-  communityTimer = setInterval(() => runCommunitySync(false), 15 * 60 * 1000);
+  setTimeout(() => runCommunitySync(false), 18000);
+  communityTimer = setInterval(() => runCommunitySync(false), 5 * 60 * 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -769,7 +776,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v4.3.1 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v4.4.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -899,7 +906,14 @@ app.whenReady().then(() => {
   updateManager = new UpdateManager(
     app.getPath('userData'),
     (status) => {
-      if (islandWin && !islandWin.isDestroyed()) islandWin.webContents.send('update-status', status);
+      if (islandWin && !islandWin.isDestroyed()) {
+        if (status.state === 'downloading' || status.state === 'ready') {
+          islandWin.setIgnoreMouseEvents(false);
+          islandWin.show();
+          islandWin.focus();
+        }
+        islandWin.webContents.send('update-status', status);
+      }
     },
     () => { isQuitting = true; }
   );
@@ -941,8 +955,10 @@ app.whenReady().then(() => {
   registerHotkeys();
   startPolling();
 
-  // Gentle auto-update check 15s after startup (only fires if update feed configured)
-  setTimeout(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 15000);
+  // Mandatory auto-update check immediately (3s after launch) and every 10 minutes!
+  setTimeout(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 3000);
+  if (updateTimer) clearInterval(updateTimer);
+  updateTimer = setInterval(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 10 * 60 * 1000);
 });
 
 app.on('before-quit', () => {
@@ -950,6 +966,7 @@ app.on('before-quit', () => {
   if (pollTimer) clearInterval(pollTimer);
   if (socialTimer) clearInterval(socialTimer);
   if (communityTimer) clearInterval(communityTimer);
+  if (updateTimer) clearInterval(updateTimer);
   globalShortcut.unregisterAll();
   if (bridgeServer) bridgeServer.stop();
   if (focusGuard) focusGuard.stop();
