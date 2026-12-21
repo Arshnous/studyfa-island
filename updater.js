@@ -21,9 +21,10 @@ const DEFAULT_FEED = {
 };
 
 class UpdateManager {
-  constructor(userDataDir, onStatus) {
+  constructor(userDataDir, onStatus, onBeforeInstall = null) {
     this.configPath = path.join(userDataDir, 'update-config.json');
     this.onStatus = onStatus;
+    this.onBeforeInstall = onBeforeInstall;
     this.status = { state: 'idle', message: '', version: app.getVersion(), availableVersion: '', progress: 0 };
     this._listenersAttached = false;
     this._activeFeedKey = '';
@@ -73,7 +74,10 @@ class UpdateManager {
         this._listenersAttached = true;
         autoUpdater.on('checking-for-update', () => this._emit({ state: 'checking', message: 'در حال بررسی نسخه جدید…' }));
         autoUpdater.on('update-available', (info) => this._emit({ state: 'downloading', availableVersion: info.version, message: `در حال دریافت نسخه ${info.version}…` }));
-        autoUpdater.on('download-progress', (p) => this._emit({ state: 'downloading', progress: Math.round(p.percent || 0) }));
+        autoUpdater.on('download-progress', (p) => {
+          const pct = Math.round(p.percent || 0);
+          this._emit({ state: 'downloading', progress: pct, message: `در حال دریافت نسخه جدید… ${pct}٪` });
+        });
         autoUpdater.on('update-downloaded', (info) => this._emit({ state: 'ready', availableVersion: info.version, progress: 100, message: `نسخه ${info.version} آماده نصب است!` }));
         autoUpdater.on('update-not-available', () => this._emit({ state: 'latest', message: 'به‌روزترین نسخه نصبه' }));
         autoUpdater.on('error', (err) => this._emit({ state: 'error', message: err?.message || 'خطا در بررسی آپدیت' }));
@@ -107,7 +111,9 @@ class UpdateManager {
 
   installNow() {
     if (autoUpdater && this.status.state === 'ready') {
-      autoUpdater.quitAndInstall(false, true);
+      if (typeof this.onBeforeInstall === 'function') this.onBeforeInstall();
+      // isSilent=true (no setup wizard!), isForceRunAfter=true (auto-relaunch updated app!)
+      setImmediate(() => autoUpdater.quitAndInstall(true, true));
     }
   }
 }

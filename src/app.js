@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.3.0';
+  let appVersion = '4.3.1';
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -1156,7 +1156,7 @@
   window.studyfaAPI.onUpdateStatus((s) => {
     updateStatus = s;
     if (mode === 'settings') renderSettings();
-    if (s.state === 'ready') showStatus(`نسخه جدید ${s.availableVersion} آماده‌ست!`, 'روی نصب بزن تا ریستارت و آپدیت شه', 'ok', 0, 'نصب و ریستارت', () => window.studyfaAPI.updateInstall(), true);
+    if (s.state === 'ready') showStatus(`نسخه جدید ${s.availableVersion} آماده‌ست!`, 'روی نصب بزن — بی‌سروصدا آپدیت و ریستارت می‌شه', 'ok', 0, 'نصب و ریستارت', () => window.studyfaAPI.updateInstall(), true);
   });
 
   // Boot
@@ -1164,7 +1164,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.3.0';
+    extDir = boot.extDir; appVersion = boot.version || '4.3.1';
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
