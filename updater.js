@@ -28,6 +28,8 @@ class UpdateManager {
     this.status = { state: 'idle', message: '', version: app.getVersion(), availableVersion: '', progress: 0 };
     this._listenersAttached = false;
     this._activeFeedKey = '';
+    this._checking = false;
+    this._retryTimer = null;
   }
 
   loadFeedConfig() {
@@ -73,14 +75,32 @@ class UpdateManager {
       if (!this._listenersAttached) {
         this._listenersAttached = true;
         autoUpdater.on('checking-for-update', () => this._emit({ state: 'checking', message: 'در حال بررسی نسخه جدید…' }));
-        autoUpdater.on('update-available', (info) => this._emit({ state: 'downloading', availableVersion: info.version, message: `در حال دریافت نسخه ${info.version}…` }));
+        autoUpdater.on('update-available', (info) => {
+          this._checking = false;
+          if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
+          this._emit({ state: 'downloading', availableVersion: info.version, progress: 0, message: `در حال دریافت نسخه ${info.version}…` });
+        });
         autoUpdater.on('download-progress', (p) => {
           const pct = Math.round(p.percent || 0);
           this._emit({ state: 'downloading', progress: pct, message: `در حال دریافت نسخه جدید… ${pct}٪` });
         });
-        autoUpdater.on('update-downloaded', (info) => this._emit({ state: 'ready', availableVersion: info.version, progress: 100, message: `نسخه ${info.version} آماده نصب است!` }));
-        autoUpdater.on('update-not-available', () => this._emit({ state: 'latest', message: 'به‌روزترین نسخه نصبه' }));
-        autoUpdater.on('error', (err) => this._emit({ state: 'error', message: err?.message || 'خطا در بررسی آپدیت' }));
+        autoUpdater.on('update-downloaded', (info) => {
+          this._checking = false;
+          if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
+          this._emit({ state: 'ready', availableVersion: info.version, progress: 100, message: `نسخه ${info.version} آماده نصب است!` });
+        });
+        autoUpdater.on('update-not-available', () => {
+          this._checking = false;
+          if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
+          this._emit({ state: 'latest', message: 'به‌روزترین نسخه نصبه' });
+        });
+        autoUpdater.on('error', (err) => {
+          this._checking = false;
+          this._emit({ state: 'error', message: err?.message || 'خطا در بررسی آپدیت' });
+          if (!this._retryTimer) {
+            this._retryTimer = setTimeout(() => { this._retryTimer = null; this.checkNow(); }, 30000);
+          }
+        });
       }
       if (this.status.state === 'idle' || this.status.state === 'unconfigured') {
         this._emit({ state: 'ready_feed', message: `متصل به ${feed.owner ? `${feed.owner}/${feed.repo}` : feed.url}` });
@@ -100,10 +120,15 @@ class UpdateManager {
       this._emit({ state: 'unconfigured', message: 'برای آپدیت خودکار همه کاربرها، یک لینک GitHub Releases یا سرور تنظیم کن' });
       return this.status;
     }
+    if (this._checking || this.status.state === 'downloading' || this.status.state === 'ready') {
+      return this.status;
+    }
     try {
+      this._checking = true;
       this.init();
       await autoUpdater.checkForUpdates();
     } catch (err) {
+      this._checking = false;
       this._emit({ state: 'error', message: err?.message || 'خطا در اتصال به سرور آپدیت' });
     }
     return this.status;

@@ -700,8 +700,8 @@ function startPolling() {
   socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 4 * 60 * 1000);
 
   if (communityTimer) clearInterval(communityTimer);
-  setTimeout(() => runCommunitySync(false), 18000);
-  communityTimer = setInterval(() => runCommunitySync(false), 5 * 60 * 1000);
+  setTimeout(() => runCommunitySync(false), 12000);
+  communityTimer = setInterval(() => runCommunitySync(false), 2 * 60 * 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -776,7 +776,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v4.4.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v4.5.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -862,8 +862,100 @@ ipcMain.handle('update-check', () => updateManager.checkNow());
 ipcMain.handle('update-install', () => { updateManager.installNow(); return { ok: true }; });
 ipcMain.handle('update-save-feed', (_e, feed) => { updateManager.saveFeedConfig(feed); updateManager.init(); return { ok: true }; });
 ipcMain.handle('update-get-feed', () => updateManager.loadFeedConfig());
+const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmtMinFa = (m) => {
+  const n = Math.max(0, Math.round(Number(m) || 0));
+  const h = Math.floor(n / 60);
+  const r = n % 60;
+  const fa = (x) => String(x).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  if (h > 0 && r > 0) return `${fa(h)} ساعت و ${fa(r)} دقیقه`;
+  if (h > 0) return `${fa(h)} ساعت`;
+  return `${fa(r)} دقیقه`;
+};
+
+async function exportClassPdfReport() {
+  const res = await communitySync.fetchBoard(loadConfig().community);
+  if (!res?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد — اینترنت را بررسی کن' };
+  const rows = (res.board || []).slice().sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+  const totalMin = rows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
+  const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  const fontUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Regular.ttf').replace(/\\/g, '/')}`;
+  const fontBoldUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Bold.ttf').replace(/\\/g, '/')}`;
+
+  const trs = rows.length
+    ? rows.map((r, i) => `
+      <tr>
+        <td class="num">${faNum(i + 1)}</td>
+        <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
+        <td class="time">${escHtml(fmtMinFa(r.todayMinutes))}</td>
+        <td class="num">${faNum(r.streakDays || 0)} روز</td>
+        <td>${escHtml([r.leagueName, r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : ''].filter(Boolean).join(' • ') || '—')}</td>
+        <td class="muted">${escHtml(String(r.updatedAt || '').slice(0, 21))}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">هنوز گزارشی ثبت نشده است.</td></tr>`;
+
+  const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+    @font-face { font-family: Vazirmatn; src: url('${fontUrl}'); font-weight: 400; }
+    @font-face { font-family: Vazirmatn; src: url('${fontBoldUrl}'); font-weight: 700; }
+    body { font-family: Vazirmatn, Tahoma, sans-serif; margin: 28px; color: #0f172a; background: #ffffff; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #10b981; padding-bottom: 14px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; color: #064e3b; }
+    .sub { color: #475569; font-size: 12px; margin-top: 4px; }
+    .kpis { display: flex; gap: 12px; margin-bottom: 18px; }
+    .kpi { flex: 1; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px; }
+    .kpi span { display: block; font-size: 11px; color: #475569; }
+    .kpi strong { font-size: 16px; color: #065f46; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #0f172a; color: #ffffff; padding: 10px 8px; text-align: right; font-weight: 700; }
+    td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .num { text-align: center; width: 64px; }
+    .name { font-weight: 700; }
+    .time { font-weight: 700; color: #047857; }
+    .muted { color: #64748b; font-size: 10.5px; direction: ltr; text-align: left; }
+    .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  </style></head><body>
+    <div class="hdr">
+      <div>
+        <h1>گزارش مطالعه کلاس Arshnous</h1>
+        <div class="sub">تاریخ گزارش: ${escHtml(dateFa)}</div>
+      </div>
+      <div class="sub">Studyfa Island • @Arshnous</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span>تعداد ثبت‌شده</span><strong>${faNum(rows.length)} نفر</strong></div>
+      <div class="kpi"><span>مجموع مطالعه امروز</span><strong>${escHtml(fmtMinFa(totalMin))}</strong></div>
+      <div class="kpi"><span>نفر اول امروز</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
+    </div>
+    <table>
+      <thead><tr><th class="num">رتبه</th><th>نام دانش‌آموز</th><th>مطالعه امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
+      <tbody>${trs}</tbody>
+    </table>
+    <div class="foot">تولید‌شده به‌صورت خودکار توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
+  </body></html>`;
+
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
+  try {
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    await wait(250);
+    const pdfBuf = await win.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
+    const outDir = path.join(app.getPath('pictures'), 'Studyfa Island');
+    fs.mkdirSync(outDir, { recursive: true });
+    const fp = path.join(outDir, `class-report-${todayKey()}.pdf`);
+    fs.writeFileSync(fp, pdfBuf);
+    await shell.showItemInFolder(fp);
+    return { ok: true, path: fp, count: rows.length, message: `PDF امروز (${rows.length} نفر) ذخیره شد!` };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در ساخت PDF' };
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+  }
+}
+
 ipcMain.handle('community-sync-now', (_e, force = true) => runCommunitySync(Boolean(force)));
 ipcMain.handle('community-get-board', () => communitySync.fetchBoard(loadConfig().community));
+ipcMain.handle('community-export-pdf', () => exportClassPdfReport());
 
 ipcMain.handle('set-ignore-mouse', (_e, ignore) => {
   if (!islandWin || islandWin.isDestroyed()) return;
@@ -955,10 +1047,10 @@ app.whenReady().then(() => {
   registerHotkeys();
   startPolling();
 
-  // Mandatory auto-update check immediately (3s after launch) and every 10 minutes!
-  setTimeout(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 3000);
+  // Mandatory auto-update check immediately (2s after launch) and every 3 minutes!
+  setTimeout(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 2000);
   if (updateTimer) clearInterval(updateTimer);
-  updateTimer = setInterval(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 10 * 60 * 1000);
+  updateTimer = setInterval(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 3 * 60 * 1000);
 });
 
 app.on('before-quit', () => {

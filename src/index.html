@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studyfa Island v4.4.0 — by Arshnous</title>
+  <title>Studyfa Island v4.5.0 — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -118,8 +118,8 @@
           <div class="chip-strip" id="hubLessons"></div>
         </div>
 
-        <!-- TAB 2: LEAGUE & FRIENDS QUICK CHEER -->
-        <div class="tab-pane" data-pane="league" hidden>
+        <!-- TAB 2: LEAGUE, DAILY CLASS RANK & FRIENDS QUICK CHEER -->
+        <div class="tab-pane scroll-pane" data-pane="league" hidden>
           <div class="card league-card">
             <div class="card-top">
               <div>
@@ -131,6 +131,20 @@
             </div>
             <div class="goal-bar"><div class="goal-fill gold" id="lgGapBar"></div></div>
             <div class="podium-list" id="lgPodium"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <div class="card-kicker">رتبه روزانه کلاس Arshnous</div>
+                <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button id="dailyPdfBtn" class="text-link" type="button" title="دانلود گزارش PDF امروز">PDF ↓</button>
+                <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی رتبه روزانه">↻</button>
+              </div>
+            </div>
+            <div class="podium-list" id="dailyBoardList"></div>
           </div>
 
           <div class="card">
@@ -411,6 +425,7 @@
             </form>
             <div class="inline-btns">
               <button id="commSyncBtn" class="btn-solid sm" type="button">ارسال آمار الان</button>
+              <button id="commPdfBtn" class="btn-soft sm" type="button">خروجی PDF کلاس</button>
             </div>
             <p class="card-sub" id="commStatusText" style="margin-top:4px;"></p>
           </div>
@@ -478,7 +493,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v4.4.0</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v4.5.0</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>

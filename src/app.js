@@ -10,8 +10,9 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.4.0';
+  let appVersion = '4.5.0';
   let updateBlocking = false;
+  let updateStartPlayed = false;
   let updateReadyPlayed = false;
 
   let mode = 'idle';
@@ -73,7 +74,9 @@
     task_done: ['task_done'],
     league_tab: ['league_tab'],
     rank_1: ['rank_1'],
+    update_start: ['update_start', 'update_start_2'],
     update_ready: ['update_ready'],
+    pdf_ready: ['pdf_ready'],
     voice_miss: ['voice_miss'],
     sound_rain: ['sound_rain'],
     error_generic: ['error_generic'],
@@ -245,6 +248,48 @@
     $('pillPauseBtn').textContent = liveState.timerRunning ? '⏸' : '▶';
   }
 
+  let dailyBoard = [];
+  let dailyBoardLoading = false;
+  async function loadDailyBoard(silent = true) {
+    if (dailyBoardLoading) return;
+    dailyBoardLoading = true;
+    if (!silent) $('dailyRankHeadline').textContent = 'در حال به‌روزرسانی رتبه امروز…';
+    try {
+      const r = await window.studyfaAPI.communityGetBoard();
+      if (r?.ok && Array.isArray(r.board)) {
+        dailyBoard = r.board.slice().sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+      }
+    } catch { /* ignore */ }
+    dailyBoardLoading = false;
+    renderDailyBoard();
+  }
+
+  function renderDailyBoard() {
+    const list = $('dailyBoardList');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!dailyBoard.length) {
+      $('dailyRankHeadline').textContent = 'هنوز آماری برای امروز ثبت نشده';
+      list.innerHTML = `<div class="card-sub" style="text-align:center;padding:6px;">روی ↻ بزن تا رتبه‌بندی امروز کلاس دریافت شه</div>`;
+      return;
+    }
+    const myName = normalizeFa(config.community?.displayName || social.userName || '');
+    const myIdx = myName ? dailyBoard.findIndex((r) => normalizeFa(r.displayName) === myName) : -1;
+    $('dailyRankHeadline').textContent = myIdx >= 0
+      ? `رتبه ${toFa(myIdx + 1)} امروز بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
+      : `برترین‌های امروز (${toFa(dailyBoard.length)} نفر)`;
+    dailyBoard.slice(0, 10).forEach((r, i) => {
+      const row = document.createElement('div');
+      row.className = 'podium-row';
+      const badge = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : toFa(i + 1);
+      const isMe = myIdx === i;
+      row.innerHTML = `<span>${badge}</span><strong></strong><span></span>`;
+      row.querySelector('strong').textContent = `${r.displayName || 'کاربر'}${isMe ? ' (شما)' : ''}`;
+      row.querySelectorAll('span')[1].textContent = `${fmtWords((r.todayMinutes || 0) * 60)}${r.streakDays ? ` • ${toFa(r.streakDays)} روز` : ''}`;
+      list.appendChild(row);
+    });
+  }
+
   function renderHub() {
     syncTabs();
     renderPills();
@@ -307,7 +352,8 @@
       strip.appendChild(b);
     }
 
-    // Tab 2: League & Friends
+    // Tab 2: League, Daily Class Rank & Friends
+    renderDailyBoard();
     const lg = social.league;
     if (lg && lg.myRank) {
       $('lgTier').textContent = `${lg.leagueName || 'لیگ هفتگی'}${lg.timeLeft ? ` • ${lg.timeLeft} تا پایان` : ''}`;
@@ -986,6 +1032,7 @@
       renderHub();
       if (activeTab === 'league') {
         window.studyfaAPI.syncSocial(['leaderboard', 'friends']);
+        loadDailyBoard(true);
         playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
       }
     });
@@ -996,15 +1043,23 @@
   $('hubPauseBtn').addEventListener('click', () => perform(liveState.timerRunning ? 'pause_timer' : 'resume_timer'));
   $('hubSwitchBtn').addEventListener('click', () => openAsk('switch'));
   $('hubFinishBtn').addEventListener('click', () => perform('finish_session'));
-  $('hubLeagueStrip').addEventListener('click', () => { activeTab = 'league'; renderHub(); window.studyfaAPI.syncSocial(['leaderboard', 'friends']); });
+  $('hubLeagueStrip').addEventListener('click', () => { activeTab = 'league'; renderHub(); window.studyfaAPI.syncSocial(['leaderboard', 'friends']); loadDailyBoard(true); });
 
   $('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmdInput').value.trim(); if (!v) return; $('cmdInput').value = ''; routeText(v, false); });
   $('cmdMicBtn').addEventListener('click', () => startListening('command'));
 
   $('lgRefreshBtn').addEventListener('click', async () => {
     showStatus('در حال به‌روزرسانی لیگ و دوستان…', '', 'ok', 1800);
-    await window.studyfaAPI.syncSocial(['app', 'leaderboard', 'friends']);
+    await Promise.all([window.studyfaAPI.syncSocial(['app', 'leaderboard', 'friends']), loadDailyBoard(false)]);
     activeTab = 'league'; setMode('hub');
+  });
+  $('dailyRefreshBtn').addEventListener('click', () => loadDailyBoard(false));
+  $('dailyPdfBtn').addEventListener('click', async () => {
+    $('dailyPdfBtn').disabled = true;
+    const r = await window.studyfaAPI.communityExportPdf();
+    $('dailyPdfBtn').disabled = false;
+    if (r?.ok) { playVoiceLine('pdf_ready'); showStatus('گزارش PDF کلاس ساخته شد!', r.message || '', 'ok', 2800); }
+    else { playVoiceLine('error_generic'); showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200); }
   });
   $('openFriendsBtn').addEventListener('click', () => window.studyfaAPI.showStudyfa('https://studyfa.ir/friends'));
 
@@ -1122,6 +1177,18 @@
     showStatus(r?.ok ? 'آمار ارسال شد!' : 'ارسال نشد', r?.message || '', r?.ok ? 'ok' : 'warn', 2600);
     if (r?.ok && r.lastSentAt) { config.community.lastSentAt = r.lastSentAt; renderSettings(); }
   });
+  $('commPdfBtn').addEventListener('click', async () => {
+    $('commPdfBtn').disabled = true;
+    const r = await window.studyfaAPI.communityExportPdf();
+    $('commPdfBtn').disabled = false;
+    if (r?.ok) {
+      playVoiceLine('pdf_ready');
+      showStatus('گزارش PDF کلاس ساخته شد!', r.message || '', 'ok', 2800);
+    } else {
+      playVoiceLine('error_generic');
+      showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200);
+    }
+  });
   $('updForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = $('updRepoInput').value.trim();
@@ -1173,6 +1240,10 @@
       $('updModalInstallBtn').hidden = s.state !== 'ready';
       $('updModalRetryBtn').hidden = s.state !== 'error';
       setMode('update', { focus: true });
+      if (s.state === 'downloading' && !updateStartPlayed) {
+        updateStartPlayed = true;
+        playVoiceLine('update_start');
+      }
       if (s.state === 'ready' && !updateReadyPlayed) {
         updateReadyPlayed = true;
         playVoiceLine('update_ready');
@@ -1238,7 +1309,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.4.0';
+    extDir = boot.extDir; appVersion = boot.version || '4.5.0';
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);

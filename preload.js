@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('studyfaAPI', {
   updateGetFeed: () => ipcRenderer.invoke('update-get-feed'),
   communitySyncNow: (force = true) => ipcRenderer.invoke('community-sync-now', force),
   communityGetBoard: () => ipcRenderer.invoke('community-get-board'),
+  communityExportPdf: () => ipcRenderer.invoke('community-export-pdf'),
   setIgnoreMouse: (ignore) => ipcRenderer.invoke('set-ignore-mouse', ignore),
   setExpanded: (expanded, focus = false) => ipcRenderer.invoke('set-expanded', expanded, focus),
   quitApp: () => ipcRenderer.invoke('quit-app'),
