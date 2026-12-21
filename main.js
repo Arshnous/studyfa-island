@@ -14,6 +14,7 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { BridgeServer } = require('./bridge-server');
 const { VoiceManager } = require('./voice-manager');
@@ -28,6 +29,10 @@ const STUDYFA_APP_URL = 'https://studyfa.ir/app';
 const STUDYFA_TIMER_URL = 'https://studyfa.ir/timer';
 const STUDYFA_LEADERBOARD_URL = 'https://studyfa.ir/leaderboard';
 const STUDYFA_FRIENDS_URL = 'https://studyfa.ir/friends';
+const STUDYFA_GROUPS_URL = 'https://studyfa.ir/groups';
+const ADMIN_PIN_SALT = 'studyfa-abadi-v6::';
+const ADMIN_PIN_HASH = 'e8ab33a2805241d7886737cff8eb726a4fba00fc0a130f5bf428a327e5e435cf';
+let adminUnlocked = false;
 const STUDYFA_PWA_ID = 'ojjaefegnehboiecdpnehjhnlkeicjfh';
 const CHROME_PROXY_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe';
 const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -79,6 +84,8 @@ let socialCache = {
   recordSeconds: 0,
   league: null,
   friends: [],
+  group: null,
+  myGroups: [],
   lastSocialSyncAt: 0,
 };
 
@@ -344,6 +351,14 @@ function handleIncomingState(next, source) {
     socialCache.friends = next.friends;
     cacheChanged = true;
   }
+  if (next.group && next.group.name) {
+    socialCache.group = next.group;
+    cacheChanged = true;
+  }
+  if (Array.isArray(next.myGroups) && next.myGroups.length > 0) {
+    socialCache.myGroups = next.myGroups;
+    cacheChanged = true;
+  }
   if (cacheChanged) {
     socialCache.lastSocialSyncAt = Date.now();
     saveJson(cachePath(), socialCache);
@@ -367,7 +382,9 @@ function handleIncomingState(next, source) {
   if (liveState.needsVerification && !lastVerificationFlag && cfg.settings.verificationAlert) {
     if (source === 'embedded' && studyfaWin && !studyfaWin.isDestroyed()) {
       studyfaWin.show();
+      studyfaWin.setAlwaysOnTop(true, 'floating');
       studyfaWin.focus();
+      setTimeout(() => { if (studyfaWin && !studyfaWin.isDestroyed()) studyfaWin.setAlwaysOnTop(false); }, 3500);
     }
     if (Notification.isSupported()) {
       const n = new Notification({
@@ -538,22 +555,82 @@ async function runBackgroundSocialSync(routes = ['app', 'leaderboard', 'friends'
 
 let lastCheerHttp = { status: 0, at: 0 };
 
+async function runGroupSync() {
+  const cfg = loadConfig();
+  if (cfg.settings.connectionMode !== 'embedded') return socialCache.group;
+  const waitUntil = Date.now() + 9000;
+  while (syncBusy && Date.now() < waitUntil) await wait(200);
+  if (syncBusy) return socialCache.group;
+  syncBusy = true;
+  try {
+    const win = getSyncWindow();
+    let targetUrl = socialCache.group?.url || socialCache.myGroups?.[0]?.url || '';
+    if (!targetUrl) {
+      await win.loadURL(STUDYFA_GROUPS_URL);
+      for (let i = 0; i < 16; i++) {
+        await wait(600);
+        const ready = await win.webContents.executeJavaScript(`document.querySelectorAll('a[href*="/groups/"]').length`, true).catch(() => 0);
+        if (ready > 0) { await wait(500); break; }
+      }
+      await injectDriver(win.webContents);
+      const listRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'list_my_groups' })`, true).catch(() => null);
+      if (listRes?.myGroups?.length) {
+        socialCache.myGroups = listRes.myGroups;
+        targetUrl = listRes.myGroups[0].url;
+        saveJson(cachePath(), socialCache);
+      }
+    }
+    if (targetUrl) {
+      await win.loadURL(targetUrl);
+      for (let i = 0; i < 16; i++) {
+        await wait(600);
+        const h1 = await win.webContents.executeJavaScript(`(document.querySelector('main h1')?.innerText || '').trim()`, true).catch(() => '');
+        if (h1 && !h1.includes('بارگذاری')) { await wait(600); break; }
+      }
+      await injectDriver(win.webContents);
+      const grpRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_group_room' })`, true).catch(() => null);
+      if (grpRes?.group?.name) {
+        socialCache.group = grpRes.group;
+        socialCache.lastSocialSyncAt = Date.now();
+        saveJson(cachePath(), socialCache);
+        pushPayload();
+      }
+    }
+  } catch { /* ignore */ }
+  finally { syncBusy = false; }
+  return socialCache.group;
+}
+
 async function runCheerFriend(friendName, cheerTitle) {
   const cfg = loadConfig();
   if (cfg.settings.connectionMode === 'chrome') {
     return bridgeServer.sendCommand('cheer_friend', { friendName, cheerTitle }, 9000);
   }
-  // Serialize access to syncWin so background sync never hijacks /friends mid-cheer!
-  const waitUntil = Date.now() + 10000;
-  while (syncBusy && Date.now() < waitUntil) await wait(200);
+  const waitUntil = Date.now() + 9000;
+  while (syncBusy && Date.now() < waitUntil) await wait(180);
   if (syncBusy) {
     return { ok: false, status: 'busy', message: 'در حال همگام‌سازی استادیفا هستم — ۲ ثانیه دیگه دوباره بزن' };
   }
   syncBusy = true;
   try {
     const win = getSyncWindow();
-    await win.loadURL(STUDYFA_FRIENDS_URL);
-    await wait(4500);
+    const curUrl = win.webContents.getURL() || '';
+    const onCheerablePage = curUrl.includes('/friends') || /\/groups\/[0-9a-f-]{8,}/i.test(curUrl);
+    let alreadyHasBtn = false;
+    if (onCheerablePage) {
+      alreadyHasBtn = await win.webContents.executeJavaScript(
+        `Array.from(document.querySelectorAll('button[aria-label*="برای"]')).some(b => (b.getAttribute('aria-label')||'').toLowerCase().includes(${JSON.stringify(String(friendName || '').toLowerCase())}))`,
+        true
+      ).catch(() => false);
+    }
+    if (!alreadyHasBtn) {
+      await win.loadURL(STUDYFA_FRIENDS_URL);
+      for (let i = 0; i < 16; i++) {
+        await wait(350);
+        const cnt = await win.webContents.executeJavaScript(`document.querySelectorAll('button[aria-label*="برای"]').length`, true).catch(() => 0);
+        if (cnt > 0) break;
+      }
+    }
     await injectDriver(win.webContents);
     const startedAt = Date.now();
     const res = await win.webContents.executeJavaScript(
@@ -561,13 +638,11 @@ async function runCheerFriend(friendName, cheerTitle) {
       true
     ).catch(() => ({ ok: false, status: 'exec_error', message: 'خطا در ارسال تشویق' }));
 
-    // Wait briefly if slow HTTP POST hasn't completed yet
-    const httpWaitEnd = Date.now() + 3000;
+    const httpWaitEnd = Date.now() + 2600;
     while (lastCheerHttp.at < startedAt - 50 && res?.status === 'clicked' && Date.now() < httpWaitEnd) {
-      await wait(150);
+      await wait(120);
     }
 
-    // Authoritative server HTTP status verification!
     if (lastCheerHttp.at >= startedAt - 50) {
       if (lastCheerHttp.status === 429) {
         return { ok: false, status: 'cooldown', httpStatus: 429, message: `همین چند دقیقه پیش ${friendName} رو تشویق کردی؛ کمی بعد دوباره بزن` };
@@ -804,7 +879,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v5.0.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v6.0.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -858,6 +933,7 @@ ipcMain.handle('save-tasks', (_e, list) => {
 
 ipcMain.handle('studyfa-action', (_e, { action, lesson, finishPrevious } = {}) => executeStudyfaAction(action, { lesson, finishPrevious }));
 ipcMain.handle('sync-social', (_e, routes) => runBackgroundSocialSync(routes || ['app', 'leaderboard', 'friends']));
+ipcMain.handle('sync-group', () => runGroupSync());
 ipcMain.handle('cheer-friend', (_e, { name, cheer }) => runCheerFriend(name, cheer));
 ipcMain.handle('show-studyfa', (_e, url) => { showStudyfaWindow(url || null); return { ok: true }; });
 ipcMain.handle('focus-guard-snooze', (_e, { procName, minutes }) => { focusGuard.snoozeApp(procName, minutes || 10); return { ok: true }; });
@@ -907,7 +983,7 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
   const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
   const fontUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Regular.ttf').replace(/\\/g, '/')}`;
   const fontBoldUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Bold.ttf').replace(/\\/g, '/')}`;
-  const colSpan = showCounselorCol ? 7 : 6;
+  const colSpan = showCounselorCol ? 8 : 7;
   const trs = rows.length
     ? rows.map((r, i) => `
       <tr>
@@ -915,6 +991,7 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
         <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
         ${showCounselorCol ? `<td class="num">${escHtml(r.isAbadi ? 'آقای ابدی' : 'سایر')}</td>` : ''}
         <td class="time">${escHtml(fmtMinFa(r.todayMinutes))}</td>
+        <td class="lessons">${escHtml(r.lessonsText || '—')}</td>
         <td class="num">${faNum(r.streakDays || 0)} روز</td>
         <td>${escHtml([r.leagueName, r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : ''].filter(Boolean).join(' • ') || '—')}</td>
         <td class="muted">${escHtml(String(r.updatedAt || '').slice(0, 21))}</td>
@@ -939,6 +1016,7 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
     .num { text-align: center; width: 66px; }
     .name { font-weight: 700; }
     .time { font-weight: 700; color: #047857; }
+    .lessons { font-size: 10px; color: #334155; max-width: 170px; }
     .muted { color: #64748b; font-size: 10px; direction: ltr; text-align: left; }
     .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   </style></head><body>
@@ -952,7 +1030,7 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
       <div class="kpi"><span>نفر اول امروز</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
     </div>
     <table>
-      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
+      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th>درس‌های امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
       <tbody>${trs}</tbody>
     </table>
     <div class="foot">تولید‌شده توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
@@ -995,9 +1073,30 @@ async function exportClassPdfReport() {
   }
 }
 
+function checkAdminPassword(pw) {
+  const hash = crypto.createHash('sha256').update(ADMIN_PIN_SALT + String(pw || ''), 'utf8').digest('hex');
+  return hash === ADMIN_PIN_HASH;
+}
+
+ipcMain.handle('admin-unlock', (_e, pw) => {
+  if (checkAdminPassword(pw)) {
+    adminUnlocked = true;
+    return { ok: true };
+  }
+  return { ok: false, message: 'رمز ادمین اشتباه است' };
+});
+ipcMain.handle('admin-lock', () => { adminUnlocked = false; return { ok: true }; });
+ipcMain.handle('admin-cleanup-test', async () => {
+  if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'ابتدا با رمز ادمین وارد شو' };
+  return communitySync.adminAction(loadConfig().community, 'cleanup_test', ADMIN_PIN_HASH);
+});
+
 ipcMain.handle('community-sync-now', (_e, force = true) => runCommunitySync(Boolean(force)));
 ipcMain.handle('community-get-board', () => communitySync.fetchBoard(loadConfig().community));
-ipcMain.handle('community-export-pdf', () => exportClassPdfReport());
+ipcMain.handle('community-export-pdf', () => {
+  if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'خروجی PDF فقط مخصوص ادمین (Arshnous) است' };
+  return exportClassPdfReport();
+});
 
 ipcMain.handle('set-ignore-mouse', (_e, ignore) => {
   if (!islandWin || islandWin.isDestroyed()) return;

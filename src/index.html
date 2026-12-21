@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studyfa Island v5.0.0 — by Arshnous</title>
+  <title>Studyfa Island v6.0.0 — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -60,11 +60,12 @@
           </div>
         </header>
 
-        <!-- Clean 3-tab segmented switcher -->
+        <!-- Clean 4-tab segmented switcher -->
         <nav class="seg-tabs" role="tablist">
           <button class="seg active" data-tab="study" type="button">مطالعه</button>
-          <button class="seg" data-tab="league" type="button">لیگ و دوستان</button>
-          <button class="seg" data-tab="plan" type="button">برنامه و آمار</button>
+          <button class="seg" data-tab="league" type="button">لیگ</button>
+          <button class="seg" data-tab="group" type="button">گروه</button>
+          <button class="seg" data-tab="plan" type="button">آمار</button>
         </nav>
 
         <!-- TAB 1: STUDY (Calm, Spacious, B+ Focal Point!) -->
@@ -140,8 +141,7 @@
                 <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button id="dailyPdfBtn" class="text-link" type="button" title="دانلود ۲ گزارش PDF (آقای ابدی + کل کاربران)">۲ PDF ↓</button>
-                <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی رتبه روزانه">↻</button>
+                <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ کلاسی">↻</button>
               </div>
             </div>
             <div class="podium-list" id="dailyBoardList"></div>
@@ -153,6 +153,47 @@
               <button id="openFriendsBtn" class="text-link" type="button">صفحه دوستان ↗</button>
             </div>
             <div id="friendsList" class="friends-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: LIVE GROUP ROOM (REAL STUDYFA /groups!) -->
+        <div class="tab-pane scroll-pane" data-pane="group" hidden>
+          <div class="card">
+            <div class="card-top">
+              <div>
+                <div class="card-kicker" id="grpMeta">گروه مطالعه در استادیفا</div>
+                <strong class="card-big" id="grpName">در حال دریافت گروه…</strong>
+                <span class="card-sub" id="grpSub">یک لحظه صبر کن یا روی ↻ بزن</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button id="grpCopyCodeBtn" class="text-link" type="button" hidden>کپی کد</button>
+                <button id="grpRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی گروه">↻</button>
+              </div>
+            </div>
+            <div class="grp-stats">
+              <div class="kpi"><span>این هفته</span><strong id="grpWeek">—</strong></div>
+              <div class="kpi"><span>این ماه</span><strong id="grpMonth">—</strong></div>
+              <div class="kpi"><span>میانگین هفته</span><strong id="grpAvg">—</strong></div>
+            </div>
+            <div class="inline-btns" style="margin-top:8px;">
+              <button id="grpOpenRoomBtn" class="btn-soft sm" type="button">ورود به اتاق مطالعه گروه ↗</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">الان در حال مطالعه</strong>
+              <span class="card-sub" id="grpLiveCount">۰ نفر</span>
+            </div>
+            <div id="grpLiveList" class="friends-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">سایر اعضای گروه</strong>
+              <span class="card-sub">مطالعه امروز</span>
+            </div>
+            <div id="grpOfflineList" class="podium-list"></div>
           </div>
         </div>
 
@@ -425,8 +466,8 @@
             </form>
             <div class="inline-btns">
               <button id="commSyncBtn" class="btn-solid sm" type="button">ارسال آمار الان</button>
-              <button id="commPdfBtn" class="btn-soft sm" type="button">دریافت ۲ PDF گزارش</button>
               <button id="commCounselorBtn" class="btn-soft sm" type="button">تغییر وضعیت مشاور</button>
+              <button id="openAdminBtn" class="btn-soft sm" type="button">پنل مدیریت</button>
             </div>
             <p class="card-sub" id="commStatusText" style="margin-top:4px;"></p>
           </div>
@@ -494,7 +535,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v5.0.0</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v6.0.0</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>
@@ -542,6 +583,23 @@
           <button type="submit" class="btn-solid sm">تأیید</button>
         </form>
         <p class="card-sub" id="cnsHint" style="margin-top:8px;">دانش‌آموزان آقای ابدی با اسم دانش‌آموزی داخل لیگ کلاسی قرار می‌گیرند. با انتخاب «خیر»، فقط وارد برنامه می‌شوید و در لیگ کلاسی نمایش داده نمی‌شوید.</p>
+      </section>
+      <!-- 14. ADMIN-ONLY PANEL (SHA-256 PROTECTED, ARSHNOUS ONLY!) -->
+      <section class="view view-pad" data-view="admin" hidden>
+        <header class="hub-head">
+          <strong>پنل مدیریت Arshnous</strong>
+          <button id="adminBackBtn" class="ico-btn" type="button">→</button>
+        </header>
+        <form id="adminLoginForm" class="inline-form" autocomplete="off">
+          <input id="adminPwInput" type="password" placeholder="رمز ادمین" dir="ltr" />
+          <button type="submit" class="btn-solid sm">ورود</button>
+        </form>
+        <p class="card-sub" id="adminMsg" style="margin-top:6px;">خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.</p>
+        <div id="adminTools" hidden style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <button id="adminPdfBtn" class="btn-solid wide" type="button">دریافت ۲ گزارش PDF (آقای ابدی + کل کاربران)</button>
+          <button id="adminCleanBtn" class="btn-danger wide" type="button">پاک‌کردن ردیف‌های تست از شیت</button>
+          <button id="adminLockBtn" class="btn-soft wide" type="button">قفل پنل مدیریت</button>
+        </div>
       </section>
     </main>
   </div>

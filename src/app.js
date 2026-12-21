@@ -10,7 +10,8 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '5.0.0';
+  let appVersion = '6.0.0';
+  let adminUnlocked = false;
   let updateBlocking = false;
   let updateStartPlayed = false;
   let updateReadyPlayed = false;
@@ -68,7 +69,8 @@
     cheer: ['cheer', 'cheer_2'],
     cheer_cooldown: ['cheer_cooldown'],
     break: ['break', 'break_2'],
-    verify: ['verify', 'verify_2'],
+    verify: ['math_verify', 'verify', 'verify_2'],
+    math_verify: ['math_verify'],
     summary: ['summary'],
     task_add: ['task_add'],
     task_done: ['task_done'],
@@ -79,6 +81,7 @@
     pdf_ready: ['pdf_ready'],
     ask_abadi: ['ask_abadi'],
     ask_student_name: ['ask_student_name'],
+    group_tab: ['group_tab', 'group_tab_2'],
     voice_miss: ['voice_miss'],
     sound_rain: ['sound_rain'],
     error_generic: ['error_generic'],
@@ -289,16 +292,103 @@
     $('dailyRankHeadline').textContent = myIdx >= 0
       ? `رتبه ${toFa(myIdx + 1)} در لیگ کلاسی بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
       : `برترین‌های کلاس آقای ابدی (${toFa(dailyBoard.length)} نفر)`;
-    dailyBoard.slice(0, 10).forEach((r, i) => {
+    dailyBoard.slice(0, 12).forEach((r, i) => {
       const row = document.createElement('div');
       row.className = 'podium-row';
+      row.style.flexDirection = 'column';
+      row.style.alignItems = 'stretch';
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;';
       const badge = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : toFa(i + 1);
       const isMe = myIdx === i;
-      row.innerHTML = `<span>${badge}</span><strong></strong><span></span>`;
-      row.querySelector('strong').textContent = `${r.displayName || 'کاربر'}${isMe ? ' (شما)' : ''}`;
-      row.querySelectorAll('span')[1].textContent = `${fmtWords((r.todayMinutes || 0) * 60)}${r.streakDays ? ` • ${toFa(r.streakDays)} روز` : ''}`;
+      const left = document.createElement('span');
+      left.style.cssText = 'display:flex;align-items:center;gap:6px;';
+      left.innerHTML = `<span>${badge}</span><strong></strong>`;
+      left.querySelector('strong').textContent = `${r.displayName || 'کاربر'}${isMe ? ' (شما)' : ''}`;
+      const right = document.createElement('span');
+      right.textContent = `${fmtWords((r.todayMinutes || 0) * 60)}${r.streakDays ? ` • ${toFa(r.streakDays)} روز` : ''}`;
+      top.appendChild(left); top.appendChild(right);
+      row.appendChild(top);
+      if (r.lessonsText) {
+        const ls = document.createElement('span');
+        ls.className = 'lesson-sub';
+        ls.textContent = `درس‌ها: ${r.lessonsText}`;
+        row.appendChild(ls);
+      }
       list.appendChild(row);
     });
+  }
+
+  function renderGroupTab() {
+    const g = social.group;
+    if (!g || !g.name) {
+      $('grpName').textContent = 'در حال دریافت گروه…';
+      $('grpMeta').textContent = 'گروه مطالعه در استادیفا';
+      $('grpSub').textContent = 'روی ↻ بزن تا اعضای زنده اتاق مطالعه لود بشن';
+      $('grpCopyCodeBtn').hidden = true;
+      $('grpWeek').textContent = '—'; $('grpMonth').textContent = '—'; $('grpAvg').textContent = '—';
+      $('grpLiveCount').textContent = '۰ نفر';
+      $('grpLiveList').innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز گروهی لود نشده — اگر عضو گروهی هستی روی ↻ بزن</div>`;
+      $('grpOfflineList').innerHTML = '';
+      return;
+    }
+    $('grpName').textContent = g.name;
+    $('grpMeta').textContent = [g.levelText, g.membersText ? `${g.membersText} عضو` : ''].filter(Boolean).join(' • ') || 'گروه مطالعه';
+    $('grpSub').textContent = g.inviteCode ? `کد دعوت: ${g.inviteCode}` : `${g.liveCountText || 'آنلاین'}`;
+    $('grpCopyCodeBtn').hidden = !g.inviteCode;
+    $('grpWeek').textContent = g.weekText || '—';
+    $('grpMonth').textContent = g.monthText || '—';
+    $('grpAvg').textContent = g.avgWeekText || '—';
+    const live = g.liveMembers || [];
+    $('grpLiveCount').textContent = `${toFa(live.length)} نفر زنده`;
+    const liveEl = $('grpLiveList');
+    liveEl.innerHTML = '';
+    if (!live.length) {
+      liveEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">الان کسی توی اتاق مطالعه نیست</div>`;
+    } else {
+      for (const m of live) {
+        const row = document.createElement('div');
+        row.className = 'friend-row';
+        const info = document.createElement('div');
+        info.className = 'friend-info';
+        info.innerHTML = `<strong></strong><span><span class="grp-clock"></span><i style="font-style:normal;"></i></span>`;
+        info.querySelector('strong').textContent = m.name;
+        info.querySelector('.grp-clock').textContent = m.elapsed || '';
+        info.querySelector('i').textContent = m.lesson || 'در حال مطالعه';
+        row.appendChild(info);
+        if (Array.isArray(m.cheers) && m.cheers.length > 0) {
+          const cRow = document.createElement('div');
+          cRow.className = 'cheer-row';
+          for (const ch of m.cheers.slice(0, 5)) {
+            const cb = document.createElement('button');
+            cb.type = 'button'; cb.className = 'cheer-btn';
+            cb.textContent = ch.emoji; cb.title = ch.title;
+            cb.addEventListener('click', async () => {
+              cb.disabled = true;
+              const res = await window.studyfaAPI.cheerFriend({ name: m.name, cheer: ch.title || 'آفرین' });
+              cb.disabled = false;
+              showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2000);
+              if (res?.ok) playVoiceLine('cheer');
+              else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
+              else playVoiceLine('error_generic');
+            });
+            cRow.appendChild(cb);
+          }
+          row.appendChild(cRow);
+        }
+        liveEl.appendChild(row);
+      }
+    }
+    const offEl = $('grpOfflineList');
+    offEl.innerHTML = '';
+    for (const o of (g.offlineMembers || []).slice(0, 12)) {
+      const r = document.createElement('div');
+      r.className = 'podium-row';
+      r.innerHTML = `<strong></strong><span></span>`;
+      r.querySelector('strong').textContent = o.name;
+      r.querySelector('span').textContent = o.todayText || '';
+      offEl.appendChild(r);
+    }
   }
 
   function renderHub() {
@@ -365,6 +455,7 @@
 
     // Tab 2: League, Daily Class Rank & Friends
     renderDailyBoard();
+    renderGroupTab();
     const lg = social.league;
     if (lg && lg.myRank) {
       $('lgTier').textContent = `${lg.leagueName || 'لیگ هفتگی'}${lg.timeLeft ? ` • ${lg.timeLeft} تا پایان` : ''}`;
@@ -413,7 +504,9 @@
           cb.textContent = ch.emoji;
           cb.title = ch.title;
           cb.addEventListener('click', async () => {
+            cb.disabled = true;
             const res = await window.studyfaAPI.cheerFriend({ name: f.name, cheer: ch.title || 'آفرین' });
+            cb.disabled = false;
             showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2200);
             if (res?.ok) playVoiceLine('cheer');
             else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
@@ -722,8 +815,8 @@
     if (res?.status === 'needs_login') {
       showStatus('اول وارد حساب استادیفا شو', '', 'warn', 0, 'ورود', () => window.studyfaAPI.showStudyfa(), true);
     } else if (res?.status === 'needs_user_verification') {
-      showStatus('سؤال تأیید حضور استادیفا!', 'تا ۳ دقیقه وقت داری خودت جواب بدی', 'warn', 0, 'رفتن به استادیفا', () => window.studyfaAPI.showStudyfa(), true);
-      playVoiceLine('verify');
+      showStatus('سؤال ریاضی تأیید حضور استادیفا!', 'تا ۳ دقیقه وقت داری خودت حساب کنی و بزنی', 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true);
+      playVoiceLine('math_verify');
     } else if (res?.status === 'missing_lesson') {
       openAsk('start');
     } else if (res?.status === 'needs_finish_previous' || res?.status === 'paused_other_lesson') {
@@ -1045,6 +1138,9 @@
         window.studyfaAPI.syncSocial(['leaderboard', 'friends']);
         loadDailyBoard(true);
         playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
+      } else if (activeTab === 'group') {
+        window.studyfaAPI.syncGroup();
+        playVoiceLine('group_tab');
       }
     });
   });
@@ -1065,13 +1161,19 @@
     activeTab = 'league'; setMode('hub');
   });
   $('dailyRefreshBtn').addEventListener('click', () => loadDailyBoard(false));
-  $('dailyPdfBtn').addEventListener('click', async () => {
-    $('dailyPdfBtn').disabled = true;
-    const r = await window.studyfaAPI.communityExportPdf();
-    $('dailyPdfBtn').disabled = false;
-    if (r?.ok) { playVoiceLine('pdf_ready'); showStatus('گزارش PDF کلاس ساخته شد!', r.message || '', 'ok', 2800); }
-    else { playVoiceLine('error_generic'); showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200); }
+  $('grpRefreshBtn').addEventListener('click', async () => {
+    $('grpSub').textContent = 'در حال به‌روزرسانی اتاق مطالعه…';
+    const g = await window.studyfaAPI.syncGroup();
+    if (g) social.group = g;
+    renderGroupTab();
   });
+  $('grpCopyCodeBtn').addEventListener('click', async () => {
+    const code = social.group?.inviteCode;
+    if (!code) return;
+    await window.studyfaAPI.copyText(code);
+    showStatus('کد دعوت کپی شد!', code, 'ok', 1800);
+  });
+  $('grpOpenRoomBtn').addEventListener('click', () => window.studyfaAPI.showStudyfa(social.group?.url || 'https://studyfa.ir/groups'));
   $('openFriendsBtn').addEventListener('click', () => window.studyfaAPI.showStudyfa('https://studyfa.ir/friends'));
 
   $('taskForm').addEventListener('submit', async (e) => {
@@ -1188,16 +1290,52 @@
     showStatus(r?.ok ? 'آمار ارسال شد!' : 'ارسال نشد', r?.message || '', r?.ok ? 'ok' : 'warn', 2600);
     if (r?.ok && r.lastSentAt) { config.community.lastSentAt = r.lastSentAt; renderSettings(); }
   });
-  $('commPdfBtn').addEventListener('click', async () => {
-    $('commPdfBtn').disabled = true;
-    const r = await window.studyfaAPI.communityExportPdf();
-    $('commPdfBtn').disabled = false;
+  $('openAdminBtn').addEventListener('click', () => {
+    $('adminPwInput').value = '';
+    $('adminLoginForm').hidden = adminUnlocked;
+    $('adminTools').hidden = !adminUnlocked;
+    $('adminMsg').textContent = adminUnlocked ? 'مدیریت باز است (مخصوص Arshnous)' : 'خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.';
+    setMode('admin', { focus: !adminUnlocked });
+  });
+  $('adminBackBtn').addEventListener('click', () => setMode('settings'));
+  $('adminLoginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await window.studyfaAPI.adminUnlock($('adminPwInput').value);
+    $('adminPwInput').value = '';
     if (r?.ok) {
-      playVoiceLine('pdf_ready');
-      showStatus('گزارش PDF کلاس ساخته شد!', r.message || '', 'ok', 2800);
+      adminUnlocked = true;
+      $('adminLoginForm').hidden = true;
+      $('adminTools').hidden = false;
+      $('adminMsg').textContent = 'خوش اومدی Arshnous! ابزارهای مدیریت فعال شدند.';
+      playChime('ok');
     } else {
+      $('adminMsg').textContent = r?.message || 'رمز اشتباه است';
       playVoiceLine('error_generic');
-      showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200);
+    }
+  });
+  $('adminLockBtn').addEventListener('click', async () => {
+    await window.studyfaAPI.adminLock();
+    adminUnlocked = false;
+    $('adminLoginForm').hidden = false;
+    $('adminTools').hidden = true;
+    $('adminMsg').textContent = 'پنل مدیریت قفل شد.';
+  });
+  $('adminPdfBtn').addEventListener('click', async () => {
+    $('adminPdfBtn').disabled = true;
+    const r = await window.studyfaAPI.communityExportPdf();
+    $('adminPdfBtn').disabled = false;
+    if (r?.ok) { playVoiceLine('pdf_ready'); showStatus('۲ گزارش PDF ساخته شد!', r.message || '', 'ok', 3000); }
+    else { playVoiceLine('error_generic'); showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200); }
+  });
+  $('adminCleanBtn').addEventListener('click', async () => {
+    $('adminCleanBtn').disabled = true;
+    const r = await window.studyfaAPI.adminCleanupTest();
+    $('adminCleanBtn').disabled = false;
+    if (r?.ok) {
+      loadDailyBoard(false);
+      showStatus('ردیف‌های تست پاک شدند', `${r.removedUsers || 0} ردیف از Users`, 'ok', 2800);
+    } else {
+      showStatus('پاک‌سازی انجام نشد', r?.message || '', 'warn', 3400);
     }
   });
   $('commCounselorBtn').addEventListener('click', () => setMode('counselor', { focus: true }));
@@ -1220,10 +1358,10 @@
     if (nm.length < 2) { $('cnsNameInput').focus(); return; }
     config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: true, displayName: nm, enabled: true };
     await window.studyfaAPI.saveConfig(config);
-    await window.studyfaAPI.communitySyncNow(true);
-    loadDailyBoard(true);
+    // Instant non-blocking UI transition (sync runs smoothly in background!)
     if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
-    else showStatus('ثبت شد!', `${nm} به لیگ کلاسی آقای ابدی اضافه شد`, 'ok', 2800);
+    else showStatus('ثبت شد!', `${nm} به لیگ کلاسی آقای ابدی اضافه شد`, 'ok', 2400);
+    window.studyfaAPI.communitySyncNow(true).then(() => loadDailyBoard(true)).catch(() => {});
   });
   $('updForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1292,7 +1430,7 @@
     if (e.key === 'Escape') {
       if (updateBlocking) return;
       if (isListening) stopRecording(false);
-      else if (['settings', 'ask', 'summary'].includes(mode)) setMode('hub');
+      else if (['settings', 'ask', 'summary', 'admin'].includes(mode)) setMode('hub');
       else if (mode !== 'onboarding') collapse();
     }
   });
@@ -1316,7 +1454,7 @@
     playVoiceLine('guard');
   });
   window.studyfaAPI.onIslandAlert((a) => {
-    if (a.type === 'verification') { showStatus(a.title, a.desc, 'warn', 0, 'رفتن به استادیفا', () => window.studyfaAPI.showStudyfa(), true); playVoiceLine('verify'); }
+    if (a.type === 'verification') { showStatus(a.title, a.desc, 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true); playVoiceLine('math_verify'); }
     else if (a.type === 'break') { showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true); playVoiceLine('break'); }
   });
   window.studyfaAPI.onIslandCommand((c) => {
@@ -1346,7 +1484,8 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '5.0.0';
+    extDir = boot.extDir; appVersion = boot.version || '6.0.0';
+    setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); }, 2500);
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);

@@ -134,6 +134,7 @@ html, body {
 .island[data-mode="guard"] { inline-size: 484px; border-radius: 28px; border-color: rgba(251, 191, 36, 0.45); }
 .island[data-mode="update"] { inline-size: 484px; border-radius: 28px; border-color: rgba(52, 211, 153, 0.55); }
 .island[data-mode="counselor"] { inline-size: 484px; border-radius: 28px; border-color: rgba(251, 191, 36, 0.45); }
+.island[data-mode="admin"] { inline-size: 468px; border-radius: 28px; border-color: rgba(52, 211, 153, 0.4); }
 .island[data-mode="listening"] { inline-size: 456px; border-radius: 999px; border-color: rgba(52, 211, 153, 0.5); }
 .island[data-mode="thinking"] { inline-size: 284px; border-radius: 999px; }
 .island[data-mode="status"] { inline-size: 456px; border-radius: 24px; }
@@ -243,8 +244,8 @@ html, body {
 .ico-btn.sm { width: 26px; height: 26px; font-size: 13px; }
 
 .seg-tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
-  padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 16px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  padding: 4px; border-radius: 14px; background: var(--card); margin-bottom: 14px;
 }
 .seg {
   padding: 7px 6px; border-radius: 10px; border: 0; background: transparent;
@@ -381,6 +382,9 @@ kbd {
 }
 .friend-info strong { display: block; font-size: 12.5px; }
 .friend-info span { font-size: 10.5px; color: var(--muted); }
+.grp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.grp-clock { font-size: 11px; font-weight: 800; color: var(--accent); direction: ltr; font-variant-numeric: tabular-nums; display: inline-block; margin-left: 6px; }
+.lesson-sub { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; }
 .cheer-row { display: flex; gap: 4px; }
 .cheer-btn {
   width: 30px; height: 30px; border-radius: 10px;

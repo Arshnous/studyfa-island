@@ -174,6 +174,7 @@ class CommunitySync {
       if (res.statusCode >= 200 && res.statusCode < 300 && res.json?.ok && Array.isArray(res.json.board)) {
         const board = res.json.board.map((r) => ({
           ...r,
+          lessonsText: String(r.lessonsText || ''),
           counselor: String(r.counselor || (r.isAbadi ? 'آقای ابدی' : 'سایر')),
           isAbadi: Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی')),
         }));
@@ -182,6 +183,22 @@ class CommunitySync {
       return { ok: false, board: [] };
     } catch {
       return { ok: false, board: [] };
+    }
+  }
+
+  async adminAction(communityCfg, action, adminHash) {
+    const endpoint = this.getEndpoint(communityCfg);
+    if (!endpoint) return { ok: false, message: 'لینک سرور تنظیم نشده' };
+    try {
+      const res = await httpPostFollowRedirect(endpoint, JSON.stringify({ action, adminHash }));
+      let parsed = null;
+      try { parsed = JSON.parse(res.text); } catch { /* ignore */ }
+      if (res.statusCode >= 200 && res.statusCode < 300 && parsed?.ok) {
+        return { ok: true, ...parsed };
+      }
+      return { ok: false, message: parsed?.error === 'unauthorized' ? 'ابتدا نسخه جدید Code.gs را روی شیت Deploy کن' : (parsed?.error || `HTTP ${res.statusCode}`) };
+    } catch (err) {
+      return { ok: false, message: err.message || 'خطای شبکه' };
     }
   }
 }
