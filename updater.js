@@ -23,6 +23,7 @@ const DEFAULT_FEED = {
 class UpdateManager {
   constructor(userDataDir, onStatus, onBeforeInstall = null) {
     this.configPath = path.join(userDataDir, 'update-config.json');
+    this.logPath = path.join(userDataDir, 'update-debug.log');
     this.onStatus = onStatus;
     this.onBeforeInstall = onBeforeInstall;
     this.status = { state: 'idle', message: '', version: app.getVersion(), availableVersion: '', progress: 0 };
@@ -48,8 +49,13 @@ class UpdateManager {
     fs.writeFileSync(this.configPath, JSON.stringify(feed || {}, null, 2), 'utf8');
   }
 
+  _log(msg) {
+    try { fs.appendFileSync(this.logPath, `[${new Date().toISOString()}] ${msg}\n`, 'utf8'); } catch { /* ignore */ }
+  }
+
   _emit(patch) {
     this.status = { ...this.status, ...patch };
+    this._log(`${this.status.state} | v=${this.status.availableVersion || '-'} | p=${this.status.progress || 0}% | ${this.status.message || ''}`);
     if (this.onStatus) this.onStatus(this.status);
   }
 
@@ -62,7 +68,7 @@ class UpdateManager {
     }
     try {
       autoUpdater.autoDownload = true;
-      autoUpdater.autoInstallOnAppQuit = true;
+      autoUpdater.autoInstallOnAppQuit = false; // Handled explicitly via silent quitAndInstall(true, true)
       const feedKey = feed.provider === 'github' ? `gh:${feed.owner}/${feed.repo}` : `url:${feed.url}`;
       if (this._activeFeedKey !== feedKey) {
         if (feed.provider === 'github') {
@@ -136,9 +142,13 @@ class UpdateManager {
 
   installNow() {
     if (autoUpdater && this.status.state === 'ready') {
+      this._log('Calling quitAndInstall(true, true)...');
       if (typeof this.onBeforeInstall === 'function') this.onBeforeInstall();
-      // isSilent=true (no setup wizard!), isForceRunAfter=true (auto-relaunch updated app!)
-      setImmediate(() => autoUpdater.quitAndInstall(true, true));
+      // isSilent=true (zero setup wizard!), isForceRunAfter=true (auto-relaunch updated app!)
+      setTimeout(() => {
+        try { autoUpdater.quitAndInstall(true, true); }
+        catch (err) { this._log('quitAndInstall ERR: ' + err.message); }
+      }, 200);
     }
   }
 }

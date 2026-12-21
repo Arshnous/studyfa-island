@@ -133,6 +133,7 @@ html, body {
 .island[data-mode="ask"] { inline-size: 468px; border-radius: 28px; }
 .island[data-mode="guard"] { inline-size: 484px; border-radius: 28px; border-color: rgba(251, 191, 36, 0.45); }
 .island[data-mode="update"] { inline-size: 484px; border-radius: 28px; border-color: rgba(52, 211, 153, 0.55); }
+.island[data-mode="counselor"] { inline-size: 484px; border-radius: 28px; border-color: rgba(251, 191, 36, 0.45); }
 .island[data-mode="listening"] { inline-size: 456px; border-radius: 999px; border-color: rgba(52, 211, 153, 0.5); }
 .island[data-mode="thinking"] { inline-size: 284px; border-radius: 999px; }
 .island[data-mode="status"] { inline-size: 456px; border-radius: 24px; }

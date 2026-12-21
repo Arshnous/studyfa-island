@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studyfa Island v4.5.0 — by Arshnous</title>
+  <title>Studyfa Island v5.0.0 — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -136,11 +136,11 @@
           <div class="card">
             <div class="card-top">
               <div>
-                <div class="card-kicker">رتبه روزانه کلاس Arshnous</div>
+                <div class="card-kicker">لیگ کلاسی آقای ابدی (امروز)</div>
                 <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button id="dailyPdfBtn" class="text-link" type="button" title="دانلود گزارش PDF امروز">PDF ↓</button>
+                <button id="dailyPdfBtn" class="text-link" type="button" title="دانلود ۲ گزارش PDF (آقای ابدی + کل کاربران)">۲ PDF ↓</button>
                 <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی رتبه روزانه">↻</button>
               </div>
             </div>
@@ -425,7 +425,8 @@
             </form>
             <div class="inline-btns">
               <button id="commSyncBtn" class="btn-solid sm" type="button">ارسال آمار الان</button>
-              <button id="commPdfBtn" class="btn-soft sm" type="button">خروجی PDF کلاس</button>
+              <button id="commPdfBtn" class="btn-soft sm" type="button">دریافت ۲ PDF گزارش</button>
+              <button id="commCounselorBtn" class="btn-soft sm" type="button">تغییر وضعیت مشاور</button>
             </div>
             <p class="card-sub" id="commStatusText" style="margin-top:4px;"></p>
           </div>
@@ -493,7 +494,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v4.5.0</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v5.0.0</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>
@@ -521,6 +522,26 @@
           <button id="updModalInstallBtn" class="btn-solid wide" type="button" hidden>نصب و ریستارت بی‌سروصدا</button>
           <button id="updModalRetryBtn" class="btn-soft wide" type="button" hidden>تلاش مجدد</button>
         </div>
+      </section>
+
+      <!-- 13. MR. ABADI COUNSELOR CHECK (WITH ARSHNISA VOICE) -->
+      <section class="view view-pad" data-view="counselor" hidden>
+        <div class="guard-wrap">
+          <div class="guard-icon">🎓</div>
+          <div class="guard-copy">
+            <strong>یک سؤال مهم قبل از شروع!</strong>
+            <p>آیا مشاور شما <b>آقای ابدی</b> هست؟</p>
+          </div>
+        </div>
+        <div class="act-row" id="cnsChoiceRow">
+          <button id="cnsYesBtn" class="btn-solid wide" type="button">بله، آقای ابدی</button>
+          <button id="cnsNoBtn" class="btn-soft wide" type="button">خیر</button>
+        </div>
+        <form id="cnsNameForm" class="inline-form" autocomplete="off" hidden style="margin-top:10px;">
+          <input id="cnsNameInput" type="text" placeholder="نام و نام خانوادگی دانش‌آموزی (مثلاً مهدی رضایی)" />
+          <button type="submit" class="btn-solid sm">تأیید</button>
+        </form>
+        <p class="card-sub" id="cnsHint" style="margin-top:8px;">دانش‌آموزان آقای ابدی با اسم دانش‌آموزی داخل لیگ کلاسی قرار می‌گیرند. با انتخاب «خیر»، فقط وارد برنامه می‌شوید و در لیگ کلاسی نمایش داده نمی‌شوید.</p>
       </section>
     </main>
   </div>

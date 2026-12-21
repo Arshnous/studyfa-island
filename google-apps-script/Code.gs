@@ -1,15 +1,11 @@
 /**
- * Studyfa Island — Google Sheets Opt-In Community Stats Backend (by Arshnous)
+ * Studyfa Island v5.0 — Google Sheets Backend (by Arshnous)
+ * Supports Mr. Abadi (آقای ابدی) counselor filtering for BOTH class leaderboard & dual PDFs!
  *
- * نحوه نصب (فقط یک‌بار، کمتر از ۲ دقیقه):
- * 1. یک فایل جدید در Google Sheets بساز (مثلاً: Studyfa Island Stats).
- * 2. از منوی بالا برو به: Extensions -> Apps Script
- * 3. همه متن قبلی را پاک کن و کل این فایل را Paste کن، بعد Save بزن.
- * 4. بالا سمت راست بزن: Deploy -> New deployment
- * 5. Select type -> Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 6. Deploy بزن، اجازه دسترسی بده و لینک /exec را کپی کن و به برنامه بده!
+ * نحوه به‌روزرسانی روی همان لینک قبلی (۲۰ ثانیه، لینک عوض نمی‌شود!):
+ * 1. Google Sheet خودت را باز کن -> Extensions -> Apps Script
+ * 2. Ctrl+A -> Delete -> Ctrl+V -> Ctrl+S
+ * 3. Deploy -> Manage deployments -> آیکون مداد (Edit) -> Version: New version -> Deploy
  */
 
 var USERS_SHEET = 'Users';
@@ -21,7 +17,6 @@ var MAX_ROWS_USERS = 2000;
 function safeCell(val) {
   var s = String(val == null ? '' : val).replace(/[\r\n\t]+/g, ' ').trim();
   if (s.length > 160) s = s.slice(0, 160);
-  // Prevent spreadsheet formula injection (=, +, -, @)
   if (/^[=+\-@]/.test(s)) return "'" + s;
   return s;
 }
@@ -39,6 +34,15 @@ function ensureSheet(ss, name, headers) {
     sh = ss.insertSheet(name);
     sh.appendRow(headers);
     sh.setFrozenRows(1);
+    return sh;
+  }
+  // Ensure new counselor column header exists if upgrading from v4.x sheet
+  var lastCol = Math.max(1, sh.getLastColumn());
+  var curHeaders = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  if (curHeaders.length < headers.length) {
+    for (var i = curHeaders.length; i < headers.length; i++) {
+      sh.getRange(1, i + 1).setValue(headers[i]);
+    }
   }
   return sh;
 }
@@ -70,6 +74,8 @@ function doPost(e) {
     var leagueName = safeCell(data.leagueName || '').slice(0, 32);
     var leagueRank = clampInt(data.leagueRank, 0, 10000);
     var appVersion = safeCell(data.appVersion || '').slice(0, 20);
+    var isAbadi = data.isAbadiStudent === true || String(data.counselor || '').indexOf('ابدی') >= 0;
+    var counselorLabel = isAbadi ? 'آقای ابدی' : 'سایر';
 
     var lessonPairs = [];
     if (data.byLessonMinutes && typeof data.byLessonMinutes === 'object') {
@@ -98,6 +104,7 @@ function doPost(e) {
       'درس‌های امروز',
       'نسخه برنامه',
       'شناسه یکتا',
+      'مشاور',
     ]);
 
     var dailySh = ensureSheet(ss, DAILY_SHEET, [
@@ -109,10 +116,10 @@ function doPost(e) {
       'رتبه لیگ',
       'درس‌ها',
       'شناسه یکتا',
+      'مشاور',
     ]);
 
-    // 1. Upsert into Users sheet (1 live row per deviceId)
-    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId];
+    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel];
     var uVals = usersSh.getDataRange().getValues();
     var foundUserRow = -1;
     for (var r = 1; r < uVals.length; r++) {
@@ -127,8 +134,7 @@ function doPost(e) {
       usersSh.appendRow(userRow);
     }
 
-    // 2. Upsert into DailyLog sheet (1 row per date + deviceId)
-    var dailyRow = [dateStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, deviceId];
+    var dailyRow = [dateStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, deviceId, counselorLabel];
     var dVals = dailySh.getDataRange().getValues();
     var foundDailyRow = -1;
     for (var d = dVals.length - 1; d >= Math.max(1, dVals.length - 1500); d--) {
@@ -143,7 +149,7 @@ function doPost(e) {
       dailySh.appendRow(dailyRow);
     }
 
-    return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr });
+    return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr, counselor: counselorLabel });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
@@ -152,7 +158,6 @@ function doPost(e) {
 }
 
 function doGet() {
-  // Public group leaderboard (never exposes deviceId!)
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(USERS_SHEET);
   if (!sh) return jsonOut({ ok: true, count: 0, board: [] });
@@ -160,6 +165,7 @@ function doGet() {
   var vals = sh.getDataRange().getValues();
   var board = [];
   for (var i = 1; i < vals.length; i++) {
+    var counselor = String(vals[i][9] || 'سایر');
     board.push({
       displayName: String(vals[i][1] || 'کاربر'),
       todayMinutes: Number(vals[i][2]) || 0,
@@ -167,8 +173,10 @@ function doGet() {
       leagueName: String(vals[i][4] || ''),
       leagueRank: Number(vals[i][5]) || 0,
       updatedAt: String(vals[i][0] || ''),
+      counselor: counselor,
+      isAbadi: counselor.indexOf('ابدی') >= 0,
     });
   }
   board.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
-  return jsonOut({ ok: true, count: board.length, board: board.slice(0, 50) });
+  return jsonOut({ ok: true, count: board.length, board: board.slice(0, 200) });
 }

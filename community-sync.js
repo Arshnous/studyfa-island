@@ -117,11 +117,14 @@ class CommunitySync {
       const m = Math.round((Number(sec) || 0) / 60);
       if (k && m > 0) byLessonMinutes[String(k).slice(0, 28)] = m;
     }
+    const isAbadi = Boolean(communityCfg?.isAbadiStudent);
     const name = String(communityCfg?.displayName || social?.userName || 'کاربر بدون نام').trim().slice(0, 40) || 'کاربر بدون نام';
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       deviceId: String(communityCfg?.deviceId || ''),
       displayName: name,
+      isAbadiStudent: isAbadi,
+      counselor: isAbadi ? 'آقای ابدی' : 'سایر',
       todayMinutes: Math.max(0, Math.round((Number(stats?.totalSeconds) || 0) / 60)),
       streakDays: Math.max(0, Math.round(Number(stats?.streak) || 0)),
       leagueName: String(social?.league?.leagueName || '').slice(0, 32),
@@ -169,7 +172,12 @@ class CommunitySync {
     try {
       const res = await httpGetJson(endpoint);
       if (res.statusCode >= 200 && res.statusCode < 300 && res.json?.ok && Array.isArray(res.json.board)) {
-        return { ok: true, count: res.json.count || res.json.board.length, board: res.json.board };
+        const board = res.json.board.map((r) => ({
+          ...r,
+          counselor: String(r.counselor || (r.isAbadi ? 'آقای ابدی' : 'سایر')),
+          isAbadi: Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی')),
+        }));
+        return { ok: true, count: res.json.count || board.length, board };
       }
       return { ok: false, board: [] };
     } catch {

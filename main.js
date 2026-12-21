@@ -51,6 +51,7 @@ let updateManager = null;
 let communitySync = null;
 let communityTimer = null;
 let updateTimer = null;
+let updateBlocking = false;
 let pollTimer = null;
 let socialTimer = null;
 let isQuitting = false;
@@ -134,6 +135,9 @@ function defaultConfig() {
     community: {
       enabled: true, // Default ON for Arshnous class mode (transparently disclosed in onboarding & Settings)
       classPolicyVersion: 1,
+      counselorPolicyVersion: 1,
+      counselorCheckDone: false,
+      isAbadiStudent: false,
       displayName: '',
       deviceId: generateDeviceId(),
       endpointUrl: '',
@@ -169,6 +173,7 @@ function loadConfig() {
     ? parsed.lessons.filter(isCleanLesson)
     : def.lessons;
   const upgradedClassPolicy = Number(parsed.community?.classPolicyVersion || 0) < 1;
+  const upgradedCounselorPolicy = Number(parsed.community?.counselorPolicyVersion || 0) < 1;
   return {
     ...def,
     ...parsed,
@@ -183,6 +188,10 @@ function loadConfig() {
       ...(parsed.community || {}),
       enabled: upgradedClassPolicy ? true : Boolean(parsed.community?.enabled),
       classPolicyVersion: 1,
+      counselorPolicyVersion: 1,
+      counselorCheckDone: upgradedCounselorPolicy ? false : Boolean(parsed.community?.counselorCheckDone),
+      isAbadiStudent: upgradedCounselorPolicy ? false : Boolean(parsed.community?.isAbadiStudent),
+      lastSentAt: upgradedCounselorPolicy ? 0 : Number(parsed.community?.lastSentAt || 0),
       deviceId: parsed.community?.deviceId || def.community.deviceId,
     },
     studyfaWindowBounds: { ...def.studyfaWindowBounds, ...(parsed.studyfaWindowBounds || {}) },
@@ -608,7 +617,21 @@ function launchChromeStudyfa() {
   shell.openExternal(STUDYFA_TIMER_URL);
 }
 
+function focusMandatoryUpdate() {
+  if (!islandWin || islandWin.isDestroyed()) return;
+  if (studyfaWin && !studyfaWin.isDestroyed()) studyfaWin.hide();
+  islandWin.setAlwaysOnTop(true, 'screen-saver');
+  islandWin.setIgnoreMouseEvents(false);
+  islandWin.show();
+  islandWin.focus();
+  if (updateManager) islandWin.webContents.send('update-status', updateManager.status);
+}
+
 async function executeStudyfaAction(action, payload = {}) {
+  if (updateBlocking) {
+    focusMandatoryUpdate();
+    return { ok: false, status: 'update_required', message: 'ابتدا باید آپدیت اجباری برنامه را نصب کنی!' };
+  }
   const cfg = loadConfig();
   if (cfg.settings.connectionMode === 'chrome') {
     const snap = bridgeServer.getSnapshot();
@@ -740,7 +763,8 @@ function createIslandWindow() {
 
   islandWin.once('ready-to-show', () => {
     const cfg = loadConfig();
-    const needsGuide = !cfg.onboardingDone || Number(cfg.onboardingVersion || 0) < ONBOARDING_VERSION;
+    const needsCounselor = !cfg.community?.counselorCheckDone || Number(cfg.community?.counselorPolicyVersion || 0) < 1;
+    const needsGuide = needsCounselor || !cfg.onboardingDone || Number(cfg.onboardingVersion || 0) < ONBOARDING_VERSION;
     if (needsGuide || process.argv.includes('--open')) {
       islandWin.setIgnoreMouseEvents(false);
       islandWin.show();
@@ -757,17 +781,21 @@ function createIslandWindow() {
 
 function registerHotkeys() {
   globalShortcut.register('Alt+Space', () => {
+    if (updateBlocking) return focusMandatoryUpdate();
     islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
     islandWin.webContents.send('island-command', { type: 'toggle' });
   }) || globalShortcut.register('CommandOrControl+Shift+Space', () => {
+    if (updateBlocking) return focusMandatoryUpdate();
     islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
     islandWin.webContents.send('island-command', { type: 'toggle' });
   });
   globalShortcut.register('Alt+V', () => {
+    if (updateBlocking) return focusMandatoryUpdate();
     islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
     islandWin.webContents.send('island-command', { type: 'voice' });
   });
   globalShortcut.register('Alt+S', () => {
+    if (updateBlocking) return focusMandatoryUpdate();
     if (studyfaWin && !studyfaWin.isDestroyed() && studyfaWin.isVisible()) studyfaWin.hide();
     else showStudyfaWindow();
   });
@@ -776,7 +804,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v4.5.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v5.0.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -873,54 +901,49 @@ const fmtMinFa = (m) => {
   return `${fa(r)} دقیقه`;
 };
 
-async function exportClassPdfReport() {
-  const res = await communitySync.fetchBoard(loadConfig().community);
-  if (!res?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد — اینترنت را بررسی کن' };
-  const rows = (res.board || []).slice().sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename) {
   const totalMin = rows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
   const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
   const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
   const fontUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Regular.ttf').replace(/\\/g, '/')}`;
   const fontBoldUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Bold.ttf').replace(/\\/g, '/')}`;
-
+  const colSpan = showCounselorCol ? 7 : 6;
   const trs = rows.length
     ? rows.map((r, i) => `
       <tr>
         <td class="num">${faNum(i + 1)}</td>
         <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
+        ${showCounselorCol ? `<td class="num">${escHtml(r.isAbadi ? 'آقای ابدی' : 'سایر')}</td>` : ''}
         <td class="time">${escHtml(fmtMinFa(r.todayMinutes))}</td>
         <td class="num">${faNum(r.streakDays || 0)} روز</td>
         <td>${escHtml([r.leagueName, r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : ''].filter(Boolean).join(' • ') || '—')}</td>
         <td class="muted">${escHtml(String(r.updatedAt || '').slice(0, 21))}</td>
       </tr>`).join('')
-    : `<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">هنوز گزارشی ثبت نشده است.</td></tr>`;
+    : `<tr><td colspan="${colSpan}" style="text-align:center;padding:24px;color:#64748b;">هنوز گزارشی ثبت نشده است.</td></tr>`;
 
   const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
     @font-face { font-family: Vazirmatn; src: url('${fontUrl}'); font-weight: 400; }
     @font-face { font-family: Vazirmatn; src: url('${fontBoldUrl}'); font-weight: 700; }
     body { font-family: Vazirmatn, Tahoma, sans-serif; margin: 28px; color: #0f172a; background: #ffffff; }
     .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #10b981; padding-bottom: 14px; margin-bottom: 18px; }
-    h1 { margin: 0; font-size: 22px; font-weight: 700; color: #064e3b; }
+    h1 { margin: 0; font-size: 21px; font-weight: 700; color: #064e3b; }
     .sub { color: #475569; font-size: 12px; margin-top: 4px; }
     .kpis { display: flex; gap: 12px; margin-bottom: 18px; }
     .kpi { flex: 1; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px; }
     .kpi span { display: block; font-size: 11px; color: #475569; }
     .kpi strong { font-size: 16px; color: #065f46; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #0f172a; color: #ffffff; padding: 10px 8px; text-align: right; font-weight: 700; }
-    td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th { background: #0f172a; color: #ffffff; padding: 9px 7px; text-align: right; font-weight: 700; }
+    td { padding: 8px 7px; border-bottom: 1px solid #e2e8f0; }
     tr:nth-child(even) td { background: #f8fafc; }
-    .num { text-align: center; width: 64px; }
+    .num { text-align: center; width: 66px; }
     .name { font-weight: 700; }
     .time { font-weight: 700; color: #047857; }
-    .muted { color: #64748b; font-size: 10.5px; direction: ltr; text-align: left; }
+    .muted { color: #64748b; font-size: 10px; direction: ltr; text-align: left; }
     .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   </style></head><body>
     <div class="hdr">
-      <div>
-        <h1>گزارش مطالعه کلاس Arshnous</h1>
-        <div class="sub">تاریخ گزارش: ${escHtml(dateFa)}</div>
-      </div>
+      <div><h1>${escHtml(title)}</h1><div class="sub">${escHtml(subtitle)} • ${escHtml(dateFa)}</div></div>
       <div class="sub">Studyfa Island • @Arshnous</div>
     </div>
     <div class="kpis">
@@ -929,27 +952,46 @@ async function exportClassPdfReport() {
       <div class="kpi"><span>نفر اول امروز</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
     </div>
     <table>
-      <thead><tr><th class="num">رتبه</th><th>نام دانش‌آموز</th><th>مطالعه امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
+      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
       <tbody>${trs}</tbody>
     </table>
-    <div class="foot">تولید‌شده به‌صورت خودکار توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
+    <div class="foot">تولید‌شده توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
   </body></html>`;
 
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
   try {
     await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    await wait(250);
+    await wait(240);
     const pdfBuf = await win.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
     const outDir = path.join(app.getPath('pictures'), 'Studyfa Island');
     fs.mkdirSync(outDir, { recursive: true });
-    const fp = path.join(outDir, `class-report-${todayKey()}.pdf`);
+    const fp = path.join(outDir, filename);
     fs.writeFileSync(fp, pdfBuf);
-    await shell.showItemInFolder(fp);
-    return { ok: true, path: fp, count: rows.length, message: `PDF امروز (${rows.length} نفر) ذخیره شد!` };
-  } catch (err) {
-    return { ok: false, message: err.message || 'خطا در ساخت PDF' };
+    return fp;
   } finally {
     if (!win.isDestroyed()) win.destroy();
+  }
+}
+
+async function exportClassPdfReport() {
+  const res = await communitySync.fetchBoard(loadConfig().community);
+  if (!res?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد — اینترنت را بررسی کن' };
+  const allRows = (res.board || []).slice().sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+  const abadiRows = allRows.filter((r) => Boolean(r.isAbadi));
+  const dk = todayKey();
+  try {
+    const pAbadi = await renderSinglePdf('گزارش دانش‌آموزان آقای ابدی', 'لیگ کلاسی آقای ابدی', abadiRows, false, `abadi-students-${dk}.pdf`);
+    const pAll = await renderSinglePdf('گزارش کل کاربران Studyfa Island', 'تمام کاربران ثبت‌شده', allRows, true, `all-users-${dk}.pdf`);
+    await shell.showItemInFolder(pAbadi);
+    return {
+      ok: true,
+      paths: [pAbadi, pAll],
+      abadiCount: abadiRows.length,
+      allCount: allRows.length,
+      message: `۲ فایل PDF ذخیره شد: آقای ابدی (${abadiRows.length} نفر) و کل کاربران (${allRows.length} نفر)`,
+    };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در ساخت ۲ فایل PDF' };
   }
 }
 
@@ -979,6 +1021,7 @@ ipcMain.handle('quit-app', () => { isQuitting = true; app.quit(); });
 // Lifecycle
 // ---------------------------------------------------------------------------
 app.on('second-instance', () => {
+  if (updateBlocking) return focusMandatoryUpdate();
   islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
   islandWin.webContents.send('island-command', { type: 'open' });
 });
@@ -998,12 +1041,10 @@ app.whenReady().then(() => {
   updateManager = new UpdateManager(
     app.getPath('userData'),
     (status) => {
-      if (islandWin && !islandWin.isDestroyed()) {
-        if (status.state === 'downloading' || status.state === 'ready') {
-          islandWin.setIgnoreMouseEvents(false);
-          islandWin.show();
-          islandWin.focus();
-        }
+      if (status.state === 'downloading' || status.state === 'ready') {
+        updateBlocking = true;
+        focusMandatoryUpdate();
+      } else if (islandWin && !islandWin.isDestroyed()) {
         islandWin.webContents.send('update-status', status);
       }
     },

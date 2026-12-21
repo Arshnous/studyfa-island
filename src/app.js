@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.5.0';
+  let appVersion = '5.0.0';
   let updateBlocking = false;
   let updateStartPlayed = false;
   let updateReadyPlayed = false;
@@ -77,6 +77,8 @@
     update_start: ['update_start', 'update_start_2'],
     update_ready: ['update_ready'],
     pdf_ready: ['pdf_ready'],
+    ask_abadi: ['ask_abadi'],
+    ask_student_name: ['ask_student_name'],
     voice_miss: ['voice_miss'],
     sound_rain: ['sound_rain'],
     error_generic: ['error_generic'],
@@ -166,6 +168,12 @@
     else if (next === 'ask') { renderAsk(); if (opts.focus) setTimeout(() => $('askInput').focus(), 60); }
     else if (next === 'settings') renderSettings();
     else if (next === 'onboarding') { renderAcademy(); welcomePlayed = true; playVoiceLine('welcome'); }
+    else if (next === 'counselor') {
+      $('cnsChoiceRow').hidden = false;
+      $('cnsNameForm').hidden = true;
+      $('cnsNameInput').value = config.community?.isAbadiStudent ? (config.community?.displayName || '') : '';
+      playVoiceLine('ask_abadi');
+    }
     else if (next === 'summary') { drawSummaryCard(); playVoiceLine('summary'); }
   }
 
@@ -257,7 +265,10 @@
     try {
       const r = await window.studyfaAPI.communityGetBoard();
       if (r?.ok && Array.isArray(r.board)) {
-        dailyBoard = r.board.slice().sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+        // Strictly show ONLY Mr. Abadi students in the class leaderboard!
+        dailyBoard = r.board
+          .filter((x) => Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')))
+          .sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
       }
     } catch { /* ignore */ }
     dailyBoardLoading = false;
@@ -269,15 +280,15 @@
     if (!list) return;
     list.innerHTML = '';
     if (!dailyBoard.length) {
-      $('dailyRankHeadline').textContent = 'هنوز آماری برای امروز ثبت نشده';
-      list.innerHTML = `<div class="card-sub" style="text-align:center;padding:6px;">روی ↻ بزن تا رتبه‌بندی امروز کلاس دریافت شه</div>`;
+      $('dailyRankHeadline').textContent = 'هنوز دانش‌آموزی از آقای ابدی ثبت نشده';
+      list.innerHTML = `<div class="card-sub" style="text-align:center;padding:6px;">دانش‌آموزانی که «آقای ابدی» را انتخاب کنند اینجا نمایش داده می‌شوند</div>`;
       return;
     }
-    const myName = normalizeFa(config.community?.displayName || social.userName || '');
+    const myName = config.community?.isAbadiStudent ? normalizeFa(config.community?.displayName || '') : '';
     const myIdx = myName ? dailyBoard.findIndex((r) => normalizeFa(r.displayName) === myName) : -1;
     $('dailyRankHeadline').textContent = myIdx >= 0
-      ? `رتبه ${toFa(myIdx + 1)} امروز بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
-      : `برترین‌های امروز (${toFa(dailyBoard.length)} نفر)`;
+      ? `رتبه ${toFa(myIdx + 1)} در لیگ کلاسی بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
+      : `برترین‌های کلاس آقای ابدی (${toFa(dailyBoard.length)} نفر)`;
     dailyBoard.slice(0, 10).forEach((r, i) => {
       const row = document.createElement('div');
       row.className = 'podium-row';
@@ -1189,6 +1200,31 @@
       showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200);
     }
   });
+  $('commCounselorBtn').addEventListener('click', () => setMode('counselor', { focus: true }));
+  $('cnsNoBtn').addEventListener('click', async () => {
+    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: false, enabled: true };
+    await window.studyfaAPI.saveConfig(config);
+    window.studyfaAPI.communitySyncNow(true);
+    if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
+    else setMode('hub', { focus: true });
+  });
+  $('cnsYesBtn').addEventListener('click', () => {
+    $('cnsChoiceRow').hidden = true;
+    $('cnsNameForm').hidden = false;
+    setTimeout(() => $('cnsNameInput').focus(), 40);
+    playVoiceLine('ask_student_name');
+  });
+  $('cnsNameForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nm = $('cnsNameInput').value.trim();
+    if (nm.length < 2) { $('cnsNameInput').focus(); return; }
+    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: true, displayName: nm, enabled: true };
+    await window.studyfaAPI.saveConfig(config);
+    await window.studyfaAPI.communitySyncNow(true);
+    loadDailyBoard(true);
+    if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
+    else showStatus('ثبت شد!', `${nm} به لیگ کلاسی آقای ابدی اضافه شد`, 'ok', 2800);
+  });
   $('updForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = $('updRepoInput').value.trim();
@@ -1252,6 +1288,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if (updateBlocking) return;
     if (e.key === 'Escape') {
       if (updateBlocking) return;
       if (isListening) stopRecording(false);
@@ -1283,7 +1320,7 @@
     else if (a.type === 'break') { showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true); playVoiceLine('break'); }
   });
   window.studyfaAPI.onIslandCommand((c) => {
-    if (!c) return;
+    if (!c || updateBlocking) return;
     if (c.type === 'toggle') (mode === 'idle' || mode === 'timer') ? (setMode('hub', { focus: true }), playChime('open'), (!welcomePlayed && (welcomePlayed = true, playVoiceLine('welcome')))) : collapse();
     else if (c.type === 'open') { setMode('hub', { focus: true }); playChime('open'); if (!welcomePlayed) { welcomePlayed = true; playVoiceLine('welcome'); } }
     else if (c.type === 'voice') startListening('command');
@@ -1309,12 +1346,13 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.5.0';
+    extDir = boot.extDir; appVersion = boot.version || '5.0.0';
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
-    if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
+    if (!config.community?.counselorCheckDone || Number(config.community?.counselorPolicyVersion || 0) < 1) { setMode('counselor', { focus: true }); }
+    else if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
     else setMode(restingMode());
   })();
 })();
