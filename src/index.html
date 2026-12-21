@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="obsidian">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Studyfa Island v4.2.2 — by Arshnous</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stage" id="stage">
+    <main id="island" class="island" data-mode="idle" aria-label="استادیفا آیلند">
+      <!-- 1. COLLAPSED PILL (IDLE) -->
+      <section class="view" data-view="idle">
+        <button id="idlePillBtn" class="pill-btn-shell" type="button" title="باز کردن (Alt+Space)">
+          <span class="dot" id="idleDot"></span>
+          <span class="pill-title">استادیفا</span>
+          <span class="pill-rank" id="idleRank" hidden>#۱</span>
+          <span class="pill-eq" id="idleEq" hidden><i></i><i></i><i></i></span>
+          <span class="pill-sep"></span>
+          <span class="pill-time" id="idleClock">۰۰:۰۰</span>
+        </button>
+      </section>
+
+      <!-- 2. COLLAPSED FOCUS PILL (RUNNING / PAUSED) -->
+      <section class="view" data-view="timer" hidden>
+        <div class="focus-pill">
+          <button id="timerOpenBtn" class="focus-pill-main" type="button" title="باز کردن مرکز مطالعه">
+            <span class="dot" id="timerDot"></span>
+            <span class="pill-title" id="timerLesson">مطالعه</span>
+            <span class="pill-digits" id="timerDigits">00:00:00</span>
+            <span class="pill-rank" id="timerRank" hidden>#۱</span>
+            <span class="pill-eq" id="timerEq" hidden><i></i><i></i><i></i></span>
+          </button>
+          <div class="focus-pill-acts">
+            <button id="pillPauseBtn" class="micro-btn" type="button" title="مکث / ادامه">⏸</button>
+            <button id="pillSwitchBtn" class="micro-btn" type="button" title="تعویض درس">↻</button>
+            <button id="pillFinishBtn" class="micro-btn pri" type="button" title="پایان جلسه">✓</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MAIN EXPANDED HUB (B+ ULTRA-CLEAN MINIMAL OBSIDIAN) -->
+      <section class="view view-pad" data-view="hub" hidden>
+        <header class="hub-head">
+          <div class="brand">
+            <img src="assets/icons/app.png" alt="" class="logo" />
+            <div>
+              <strong id="hubGreeting">استادیفا آیلند</strong>
+              <span class="sub" id="hubMeta">by Arshnous</span>
+            </div>
+          </div>
+          <div class="head-right">
+            <span class="conn-chip" id="connChip"><i class="mini-dot"></i><span id="connText">در حال اتصال</span></span>
+            <button id="btnSettings" class="ico-btn" type="button" title="تنظیمات">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button id="btnCollapse" class="ico-btn" type="button" title="جمع کردن (Esc)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Clean 3-tab segmented switcher -->
+        <nav class="seg-tabs" role="tablist">
+          <button class="seg active" data-tab="study" type="button">مطالعه</button>
+          <button class="seg" data-tab="league" type="button">لیگ و دوستان</button>
+          <button class="seg" data-tab="plan" type="button">برنامه و آمار</button>
+        </nav>
+
+        <!-- TAB 1: STUDY (Calm, Spacious, B+ Focal Point!) -->
+        <div class="tab-pane" data-pane="study">
+          <div class="timer-stage">
+            <div class="timer-kicker" id="hubStateLabel">آماده شروع مطالعه</div>
+            <div class="timer-giant" id="hubBigDigits">00:00:00</div>
+            <div class="goal-line">
+              <div class="goal-bar"><div class="goal-fill" id="hubGoalFill"></div></div>
+              <span id="hubGoalText">۰ از ۴ ساعت</span>
+            </div>
+          </div>
+
+          <div class="act-row" id="hubIdleActions">
+            <button id="hubStartBtn" class="btn-solid wide" type="button">شروع مطالعه</button>
+            <button id="hubShowStudyfaBtn" class="btn-soft" type="button">پنجره استادیفا</button>
+          </div>
+          <div class="act-row tri" id="hubActiveActions" hidden>
+            <button id="hubPauseBtn" class="btn-soft" type="button">مکث</button>
+            <button id="hubSwitchBtn" class="btn-soft" type="button">تعویض درس</button>
+            <button id="hubFinishBtn" class="btn-solid" type="button">پایان جلسه</button>
+          </div>
+
+          <!-- Minimal League Strip -->
+          <button id="hubLeagueStrip" class="info-row" type="button">
+            <span class="info-label" id="hubLeagueLabel">لیگ هفتگی</span>
+            <span class="info-val accent" id="hubLeagueVal">در حال خواندن…</span>
+          </button>
+
+          <!-- Voice / Command Bar -->
+          <form id="cmdForm" class="cmd-pill" autocomplete="off">
+            <input id="cmdInput" type="text" placeholder="بگو یا بنویس: «ریاضی»، «مکث»، «عوض کن به فیزیک»، «تموم»…" spellcheck="false" />
+            <button id="cmdMicBtn" class="mic-dot" type="button" title="دستور صوتی فارسی (Alt+V)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
+          </form>
+
+          <!-- One-time offline voice pack prompt (hidden automatically once ready!) -->
+          <div id="voiceBanner" class="voice-banner" hidden>
+            <div class="vb-top">
+              <div class="vb-copy">
+                <strong id="vbTitle">بسته صدای فارسی آفلاین (۱۸۱MB)</strong>
+                <span class="sub" id="vbSub">فقط یک‌بار دانلود می‌شه و توی آپدیت‌ها می‌مونه</span>
+              </div>
+              <button id="vbBtn" class="btn-solid sm" type="button">دانلود</button>
+            </div>
+            <div class="goal-bar" id="vbProgWrap" hidden><div class="goal-fill" id="vbProgFill"></div></div>
+          </div>
+
+          <!-- Calm Quick Lessons Row -->
+          <div class="chip-strip" id="hubLessons"></div>
+        </div>
+
+        <!-- TAB 2: LEAGUE & FRIENDS QUICK CHEER -->
+        <div class="tab-pane" data-pane="league" hidden>
+          <div class="card league-card">
+            <div class="card-top">
+              <div>
+                <div class="card-kicker" id="lgTier">لیگ هفتگی</div>
+                <strong class="card-big" id="lgHeadline">در حال همگام‌سازی رتبه…</strong>
+                <span class="card-sub" id="lgSub">یک لحظه صبر کن یا روی به‌روزرسانی بزن</span>
+              </div>
+              <button id="lgRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ و دوستان">↻</button>
+            </div>
+            <div class="goal-bar"><div class="goal-fill gold" id="lgGapBar"></div></div>
+            <div class="podium-list" id="lgPodium"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">دوستان در حال مطالعه — تشویق سریع</strong>
+              <button id="openFriendsBtn" class="text-link" type="button">صفحه دوستان ↗</button>
+            </div>
+            <div id="friendsList" class="friends-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: TASKS, STATS, BADGES, NIGHTLY CARD & SOUNDS -->
+        <div class="tab-pane scroll-pane" data-pane="plan" hidden>
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">چک‌لیست مباحث امروز</strong>
+              <span class="card-sub" id="taskCountTag">۰ از ۰</span>
+            </div>
+            <form id="taskForm" class="inline-form" autocomplete="off">
+              <input id="taskInput" type="text" placeholder="مثلاً: فیزیک فصل ۳ تست ۲۰ تا ۴۰" />
+              <button type="submit" class="btn-solid sm">افزودن</button>
+            </form>
+            <div id="taskList" class="task-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">آمار هفته و ماه</strong>
+              <span class="card-sub" id="monthTotalTag">ماه: ۰ ساعت</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi"><span>امروز</span><strong id="kpiToday">۰۰:۰۰</strong></div>
+              <div class="kpi"><span>استریک</span><strong id="kpiStreak">۰ روز</strong></div>
+              <div class="kpi"><span>رکورد</span><strong id="kpiRecord">—</strong></div>
+            </div>
+            <div class="week-chart" id="weekChart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">نشان‌ها و دستاوردها</strong>
+              <button id="shareCardBtn" class="text-link" type="button">ساخت کارت شبانه ↗</button>
+            </div>
+            <div class="badges-grid" id="badgesGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">صدای تمرکز آفلاین</strong>
+              <input id="ambVol" type="range" min="0" max="100" value="35" class="vol-slider" />
+            </div>
+            <div class="sound-row">
+              <button class="snd-btn active" data-sound="none" type="button">خاموش</button>
+              <button class="snd-btn" data-sound="rain" type="button">باران</button>
+              <button class="snd-btn" data-sound="brown" type="button">تمرکز</button>
+              <button class="snd-btn" data-sound="wind" type="button">نسیم</button>
+              <button class="snd-btn" data-sound="fireplace" type="button">شومینه</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="hub-foot">
+          <span class="foot-hint"><kbd>Alt+Space</kbd> آیلند • <kbd>Alt+S</kbd> استادیفا • <kbd>Alt+V</kbd> صدا</span>
+          <span class="credit">ساخته‌شده توسط <strong>Arshnous</strong></span>
+        </footer>
+      </section>
+
+      <!-- 4. ASK / SWITCH LESSON -->
+      <section class="view view-pad" data-view="ask" hidden>
+        <header class="hub-head">
+          <div class="brand">
+            <img src="assets/icons/app.png" alt="" class="logo" />
+            <div>
+              <strong id="askTitle">کدوم درس رو شروع کنم؟</strong>
+              <span class="sub" id="askSub">انتخاب کن، تایپ کن یا بگو</span>
+            </div>
+          </div>
+          <button id="askCloseBtn" class="ico-btn" type="button">×</button>
+        </header>
+        <form id="askForm" class="cmd-pill" autocomplete="off">
+          <input id="askInput" type="text" placeholder="اسم درس… مثلاً ریاضی یا فیزیک" spellcheck="false" />
+          <button id="askMicBtn" class="mic-dot" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+        </form>
+        <label class="check-row" id="askFinishPrevRow" hidden>
+          <input id="askFinishPrev" type="checkbox" />
+          <span>اول جلسه قبلی پایان و ثبت بشه</span>
+        </label>
+        <div class="chip-strip wrap" id="askChips"></div>
+      </section>
+
+      <!-- 5. FOCUS GUARD (APP-SWITCH INTERVENTION!) -->
+      <section class="view view-pad" data-view="guard" hidden>
+        <div class="guard-wrap">
+          <div class="guard-icon">🎯</div>
+          <div class="guard-copy">
+            <strong id="guardTitle">الان داری درس می‌خونیا!</strong>
+            <p id="guardDesc">مطمئنی می‌خوای تایمر رو استپ کنی و بری؟</p>
+          </div>
+        </div>
+        <div class="act-row tri">
+          <button id="guardStayBtn" class="btn-solid" type="button">برگرد سر درس</button>
+          <button id="guardSnoozeBtn" class="btn-soft" type="button">۱۰ دقیقه مجوز</button>
+          <button id="guardPauseBtn" class="btn-danger" type="button">استپ و رفتن</button>
+        </div>
+      </section>
+
+      <!-- 6. LISTENING -->
+      <section class="view" data-view="listening" hidden>
+        <div class="listen-row">
+          <span class="mic-live"></span>
+          <div class="listen-copy">
+            <strong id="listenTitle">گوش می‌دهم…</strong>
+            <span id="listenSub">بگو مثلاً «ریاضی»، «مکث» یا «تموم»</span>
+          </div>
+          <div class="eq-bars" id="eqBars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <button id="listenStopBtn" class="btn-solid sm" type="button">توقف</button>
+          <button id="listenCancelBtn" class="ico-btn sm" type="button">×</button>
+        </div>
+      </section>
+
+      <!-- 7. THINKING -->
+      <section class="view" data-view="thinking" hidden>
+        <div class="think-row">
+          <span class="spinner"></span>
+          <span id="thinkText">در حال انجام…</span>
+        </div>
+      </section>
+
+      <!-- 8. STATUS / ALERT -->
+      <section class="view view-pad" data-view="status" hidden>
+        <div class="status-row">
+          <span class="st-dot" id="stDot"></span>
+          <div class="st-copy">
+            <strong id="stTitle">انجام شد</strong>
+            <span id="stDesc"></span>
+          </div>
+          <button id="stActBtn" class="btn-solid sm" type="button" hidden>باز کردن</button>
+          <button id="stCloseBtn" class="btn-soft sm" type="button" hidden>باشه</button>
+        </div>
+      </section>
+
+      <!-- 9. NIGHTLY SHAREABLE SUMMARY CARD -->
+      <section class="view view-pad" data-view="summary" hidden>
+        <header class="hub-head">
+          <strong>کارت خلاصه شبانه <bdi dir="ltr">@Arshnous</bdi></strong>
+          <button id="sumBackBtn" class="ico-btn" type="button">×</button>
+        </header>
+        <div class="sum-preview-wrap">
+          <canvas id="summaryCanvas" width="720" height="900" class="sum-canvas"></canvas>
+        </div>
+        <div class="act-row">
+          <button id="sumSaveBtn" class="btn-solid wide" type="button">ذخیره تصویر PNG</button>
+          <button id="sumCopyBtn" class="btn-soft" type="button">کپی در کلیپ‌بورد</button>
+        </div>
+      </section>
+
+      <!-- 10. INTERACTIVE 4-SLIDE FIRST-RUN ACADEMY -->
+      <section class="view view-pad" data-view="onboarding" hidden>
+        <div class="acad-dots" id="acadDots"><i class="active"></i><i></i><i></i><i></i></div>
+
+        <div class="acad-slide" data-slide="0">
+          <img src="assets/icons/app.png" alt="" class="acad-logo" />
+          <h2>به Studyfa Island خوش اومدی</h2>
+          <p class="acad-p">دستیار مینیمال و هوشمند استادیفا — طراحی و ساخت توسط <strong>Arshnous</strong>. همین الان ظاهر مورد علاقه‌ت رو انتخاب کن:</p>
+          <div class="theme-picker">
+            <button class="theme-opt active" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>مشکی مینیمال</button>
+            <button class="theme-opt" data-pick-theme="sage" type="button"><span class="sw sg"></span>روشن گیاهی</button>
+            <button class="theme-opt" data-pick-theme="cozy" type="button"><span class="sw cz"></span>استادیفا گرم</button>
+          </div>
+        </div>
+
+        <div class="acad-slide" data-slide="1" hidden>
+          <h2>همه‌چیز بدون افزونه!</h2>
+          <div class="acad-list">
+            <div class="acad-item"><b>۱</b><div><strong>ورود یک‌باره داخل اپ</strong><span>استادیفا مستقیم داخل خود برنامه باز می‌شه؛ دیگه نه افزونه کروم لازمه نه تنظیم دستی.</span></div></div>
+            <div class="acad-item"><b>۲</b><div><strong>کنترل کامل و هوشمند تایمر</strong><span>شروع، مکث، تعویض درس و پایان جلسه — به‌همراه رصد واقعی رتبه لیگ و تشویق سریع دوستان!</span></div></div>
+          </div>
+        </div>
+
+        <div class="acad-slide" data-slide="2" hidden>
+          <h2>حالت فوکوس سختگیرانه 🎯</h2>
+          <div class="acad-list">
+            <div class="acad-item"><b>!</b><div><strong>هشدار سوییچ بین برنامه‌ها</strong><span>وقتی تایمر روشنه و می‌ری سراغ یه برنامه غیرمجاز، آیلند می‌پرسه: «مطمئنی می‌خوای استپ کنی و بری؟»</span></div></div>
+            <div class="acad-item"><b>✓</b><div><strong>سؤال تأیید حضور منصفانه</strong><span>اگر استادیفا سؤال ریاضی تأیید حضور بپرسه، برنامه فقط فوری خبرت می‌کنه تا توی ۳ دقیقه خودت جواب بدی.</span></div></div>
+          </div>
+        </div>
+
+        <div class="acad-slide" data-slide="3" hidden>
+          <h2>صدای فارسی آفلاین و میانبرها</h2>
+          <div class="acad-list">
+            <div class="acad-item"><b>🎙</b><div><strong>نسخه سبک + صدای فارسی آفلاین</strong><span>فایل نصب خیلی کم‌حجمه! فقط یک‌بار داخل برنامه بسته ویس فارسی (۱۸۱MB، با قابلیت ادامه دانلود) رو بگیر تا همیشه آفلاین کار کنه. صدای فان <b>Arshnisa</b> و بقیه امکانات همین الان آماده‌ان!</span></div></div>
+            <div class="acad-item"><b>⌘</b><div><strong>میانبرهای سریع</strong><span><kbd>Alt+Space</kbd> باز/بسته آیلند • <kbd>Alt+S</kbd> پنجره استادیفا • <kbd>Alt+V</kbd> ویس</span></div></div>
+          </div>
+          <div class="inline-btns" style="margin-top:8px;">
+            <button id="acadDlVoiceBtn" class="btn-soft sm" type="button" hidden>دانلود بسته ویس فارسی (۱۸۱MB)</button>
+          </div>
+          <div class="goal-bar" id="acadProgWrap" hidden style="margin-top:6px;"><div class="goal-fill" id="acadProgFill"></div></div>
+        </div>
+
+        <div class="act-row" style="margin-top:14px;">
+          <button id="acadPrevBtn" class="btn-soft" type="button" hidden>قبلی</button>
+          <button id="acadNextBtn" class="btn-solid wide" type="button">بعدی</button>
+        </div>
+      </section>
+
+      <!-- 11. SETTINGS -->
+      <section class="view view-pad" data-view="settings" hidden>
+        <header class="hub-head">
+          <strong>تنظیمات و درباره Arshnous</strong>
+          <button id="setBackBtn" class="ico-btn" type="button">→</button>
+        </header>
+
+        <div class="settings-scroll">
+          <div class="card">
+            <strong class="card-title">ظاهر و جایگاه داینامیک آیلند</strong>
+            <div class="theme-picker sm">
+              <button class="theme-opt active" data-pick-theme="obsidian" type="button">مشکی مینیمال</button>
+              <button class="theme-opt" data-pick-theme="sage" type="button">روشن گیاهی</button>
+              <button class="theme-opt" data-pick-theme="cozy" type="button">استادیفا گرم</button>
+            </div>
+            <div class="field-row">
+              <span>مکان روی صفحه</span>
+              <select id="optPosition">
+                <option value="top-center">بالا وسط</option>
+                <option value="top-right">بالا راست</option>
+                <option value="top-left">بالا چپ</option>
+                <option value="bottom-right">پایین راست</option>
+              </select>
+            </div>
+            <label class="sw-row"><span>جمع‌شدن خودکار تا روی تب‌ها نره</span><input id="optAutoHide" type="checkbox" /></label>
+          </div>
+
+          <div class="card">
+            <strong class="card-title">حالت فوکوس سختگیرانه (Focus Guard)</strong>
+            <div class="field-row">
+              <span>شدت هشدار سوییچ برنامه</span>
+              <select id="optGuardMode">
+                <option value="strict">سختگیرانه (همیشه سؤال کن)</option>
+                <option value="gentle">ملایم (هر ۱۰ دقیقه یک‌بار)</option>
+                <option value="off">خاموش</option>
+              </select>
+            </div>
+            <form id="wlForm" class="inline-form" autocomplete="off">
+              <input id="wlInput" type="text" placeholder="نام برنامه مجاز درسی (مثلاً acrobat، code)" />
+              <button type="submit" class="btn-solid sm">افزودن</button>
+            </form>
+            <div id="wlChips" class="chip-strip wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">فرمان صوتی فارسی (آفلاین — دانلود یک‌باره)</strong>
+              <span class="conn-chip online" id="vBadge"><i class="mini-dot"></i><span id="vBadgeText">آماده</span></span>
+            </div>
+            <p class="card-sub" id="vDesc">بسته صدای فارسی دقیق (Whisper small، ۱۸۱MB) فقط یک‌بار دانلود می‌شه و با آپدیت‌های بعدی برنامه پاک نمی‌شه!</p>
+            <div class="goal-bar" id="vProgWrap" hidden><div class="goal-fill" id="vProgFill"></div></div>
+            <div class="inline-btns">
+              <button id="vDownloadBtn" class="btn-solid sm" type="button" hidden>دانلود بسته ویس (۱۸۱MB)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <strong class="card-title">آپدیت خودکار برای همه کاربرها</strong>
+              <span class="card-sub" id="updStatus">آماده اتصال</span>
+            </div>
+            <p class="card-sub">آپدیت خودکار به‌صورت پیش‌فرض به <code>Arshnous/studyfa-island</code> وصله و هر نسخه جدیدی را خودکار دانلود می‌کنه:</p>
+            <form id="updForm" class="inline-form" autocomplete="off">
+              <input id="updRepoInput" type="text" placeholder="Arshnous/studyfa-island" dir="ltr" />
+              <button type="submit" class="btn-soft sm">ذخیره</button>
+            </form>
+            <div class="inline-btns">
+              <button id="updCheckBtn" class="btn-soft sm" type="button">بررسی آپدیت</button>
+              <button id="updInstallBtn" class="btn-solid sm" type="button" hidden>نصب نسخه جدید</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <strong class="card-title">هدف، پومودورو و اتصال</strong>
+            <div class="field-row">
+              <span>هدف روزانه</span>
+              <select id="optGoal">
+                <option value="120">۲ ساعت</option>
+                <option value="180">۳ ساعت</option>
+                <option value="240">۴ ساعت</option>
+                <option value="300">۵ ساعت</option>
+                <option value="360">۶ ساعت</option>
+                <option value="480">۸ ساعت</option>
+                <option value="600">۱۰ ساعت</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <span>یادآور استراحت</span>
+              <select id="optBreak">
+                <option value="0">خاموش</option>
+                <option value="25">هر ۲۵ دقیقه</option>
+                <option value="45">هر ۴۵ دقیقه</option>
+                <option value="50">هر ۵۰ دقیقه</option>
+                <option value="60">هر ۶۰ دقیقه</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <span>روش اتصال استادیفا</span>
+              <select id="optConn">
+                <option value="embedded">داخل برنامه (بدون افزونه)</option>
+                <option value="chrome">مرورگر کروم + افزونه</option>
+              </select>
+            </div>
+            <div id="extRow" class="inline-btns" hidden>
+              <button id="copyExtBtn" class="btn-soft sm" type="button">کپی مسیر افزونه</button>
+              <button id="openExtBtn" class="btn-soft sm" type="button">باز کردن پوشه</button>
+            </div>
+            <label class="sw-row"><span>هشدار سؤال تأیید حضور</span><input id="optVerify" type="checkbox" /></label>
+            <label class="sw-row"><span>شنیدن خودکار بعد از سؤال درس</span><input id="optAutoListen" type="checkbox" /></label>
+            <label class="sw-row"><span>صدای گوینده فان (Arshnisa)</span><input id="optVoicePrompts" type="checkbox" /></label>
+            <label class="sw-row"><span>افکت صوتی ملایم</span><input id="optChimes" type="checkbox" /></label>
+            <label class="sw-row"><span>اجرا با روشن شدن ویندوز</span><input id="optLogin" type="checkbox" /></label>
+          </div>
+
+          <div class="card about-card">
+            <div class="card-top">
+              <div class="brand">
+                <img src="assets/icons/app.png" alt="" class="logo" />
+                <div>
+                  <strong>Studyfa Island <span id="verTag">v4.2.2</span></strong>
+                  <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
+                </div>
+              </div>
+              <button id="copyCreatorBtn" class="btn-soft sm" type="button">@Arshnous</button>
+            </div>
+            <div class="inline-btns">
+              <button id="replayAcadBtn" class="btn-soft sm" type="button">آموزش شروع دوباره</button>
+              <button id="inspectBtn" class="btn-soft sm" type="button">گزارش فنی صفحه</button>
+              <button id="quitBtn" class="btn-danger sm" type="button">خروج</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="soundscapes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

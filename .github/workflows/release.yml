@@ -1,0 +1,53 @@
+name: Build & Release Studyfa Island
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-win:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Download whisper.cpp v1.7.6 Windows x64 binaries
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\whisper-bin-x64.zip"
+          $ext = "$env:RUNNER_TEMP\whisper-extract"
+          Invoke-WebRequest -Uri "https://github.com/ggml-org/whisper.cpp/releases/download/v1.7.6/whisper-bin-x64.zip" -OutFile $zip -MaximumRedirection 8
+          Expand-Archive -Path $zip -DestinationPath $ext -Force
+          $dest = "resources/whisper/Release"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $cli = Get-ChildItem -Path $ext -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
+          if (-not $cli) { throw "whisper-cli.exe not found inside whisper-bin-x64.zip!" }
+          Copy-Item -Path (Join-Path $cli.DirectoryName "*") -Destination $dest -Force
+          Get-ChildItem $dest | Select-Object Name, Length
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          npm ci
+          if (-not (Test-Path "node_modules/electron/dist/electron.exe")) {
+            node node_modules/electron/install.js
+          }
+
+      - name: Build and publish Windows Setup installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis --x64 --publish always

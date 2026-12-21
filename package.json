@@ -1,0 +1,102 @@
+{
+  "name": "studyfa-island",
+  "productName": "Studyfa Island",
+  "version": "4.2.2",
+  "description": "داینامیک آیلند اختصاصی استادیفا — ساخته‌شده توسط Arshnous",
+  "author": {
+    "name": "Arshnous"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:dir": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.arshnous.studyfa-island",
+    "productName": "Studyfa Island",
+    "copyright": "Copyright © 2026 Arshnous",
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "fa"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Arshnous",
+        "repo": "studyfa-island",
+        "releaseType": "release"
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "shared/**/*",
+      "src/**/*",
+      "focus-guard.js",
+      "updater.js",
+      "voice-manager.js",
+      "bridge-server.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "studyfa-extension",
+        "to": "studyfa-extension"
+      },
+      {
+        "from": "resources/whisper/Release",
+        "to": "whisper",
+        "filter": [
+          "whisper-cli.exe",
+          "whisper.dll",
+          "ggml.dll",
+          "ggml-base.dll",
+          "ggml-cpu.dll",
+          "SDL2.dll"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Studyfa Island",
+      "artifactName": "Studyfa-Island-${version}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Studyfa-Island-${version}-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

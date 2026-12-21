@@ -1,0 +1,115 @@
+/**
+ * Auto-Updater Wrapper (electron-updater) — Created by Arshnous
+ * Works seamlessly once Arshnous sets a GitHub Releases repo (or generic HTTP update URL).
+ * Gracefully reports "unconfigured" without errors until a feed URL/repo is configured.
+ */
+const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require('electron-updater'));
+} catch {
+  autoUpdater = null;
+}
+
+const DEFAULT_FEED = {
+  provider: 'github',
+  owner: 'Arshnous',
+  repo: 'studyfa-island',
+};
+
+class UpdateManager {
+  constructor(userDataDir, onStatus) {
+    this.configPath = path.join(userDataDir, 'update-config.json');
+    this.onStatus = onStatus;
+    this.status = { state: 'idle', message: '', version: app.getVersion(), availableVersion: '', progress: 0 };
+    this._listenersAttached = false;
+    this._activeFeedKey = '';
+  }
+
+  loadFeedConfig() {
+    if (fs.existsSync(this.configPath)) {
+      try {
+        const cfg = JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
+        if (cfg?.url && /^https?:\/\//i.test(cfg.url)) return cfg;
+        if (cfg?.provider === 'github' && cfg?.owner && cfg?.repo) return cfg;
+      } catch { /* fall back to default */ }
+    }
+    return { ...DEFAULT_FEED };
+  }
+
+  saveFeedConfig(feed) {
+    fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
+    fs.writeFileSync(this.configPath, JSON.stringify(feed || {}, null, 2), 'utf8');
+  }
+
+  _emit(patch) {
+    this.status = { ...this.status, ...patch };
+    if (this.onStatus) this.onStatus(this.status);
+  }
+
+  init() {
+    if (!autoUpdater || !app.isPackaged) return;
+    const feed = this.loadFeedConfig();
+    if (!feed) {
+      this._emit({ state: 'unconfigured', message: 'آدرس سرور آپدیت هنوز تنظیم نشده' });
+      return;
+    }
+    try {
+      autoUpdater.autoDownload = true;
+      autoUpdater.autoInstallOnAppQuit = true;
+      const feedKey = feed.provider === 'github' ? `gh:${feed.owner}/${feed.repo}` : `url:${feed.url}`;
+      if (this._activeFeedKey !== feedKey) {
+        if (feed.provider === 'github') {
+          autoUpdater.setFeedURL({ provider: 'github', owner: feed.owner, repo: feed.repo });
+        } else {
+          autoUpdater.setFeedURL({ provider: 'generic', url: feed.url });
+        }
+        this._activeFeedKey = feedKey;
+      }
+      if (!this._listenersAttached) {
+        this._listenersAttached = true;
+        autoUpdater.on('checking-for-update', () => this._emit({ state: 'checking', message: 'در حال بررسی نسخه جدید…' }));
+        autoUpdater.on('update-available', (info) => this._emit({ state: 'downloading', availableVersion: info.version, message: `در حال دریافت نسخه ${info.version}…` }));
+        autoUpdater.on('download-progress', (p) => this._emit({ state: 'downloading', progress: Math.round(p.percent || 0) }));
+        autoUpdater.on('update-downloaded', (info) => this._emit({ state: 'ready', availableVersion: info.version, progress: 100, message: `نسخه ${info.version} آماده نصب است!` }));
+        autoUpdater.on('update-not-available', () => this._emit({ state: 'latest', message: 'به‌روزترین نسخه نصبه' }));
+        autoUpdater.on('error', (err) => this._emit({ state: 'error', message: err?.message || 'خطا در بررسی آپدیت' }));
+      }
+      if (this.status.state === 'idle' || this.status.state === 'unconfigured') {
+        this._emit({ state: 'ready_feed', message: `متصل به ${feed.owner ? `${feed.owner}/${feed.repo}` : feed.url}` });
+      }
+    } catch (err) {
+      this._emit({ state: 'error', message: err?.message || 'خطا' });
+    }
+  }
+
+  async checkNow() {
+    if (!autoUpdater || !app.isPackaged) {
+      this._emit({ state: 'unconfigured', message: 'بررسی خودکار فقط در نسخه نصب‌شده با سرور آپدیت فعال می‌شه' });
+      return this.status;
+    }
+    const feed = this.loadFeedConfig();
+    if (!feed) {
+      this._emit({ state: 'unconfigured', message: 'برای آپدیت خودکار همه کاربرها، یک لینک GitHub Releases یا سرور تنظیم کن' });
+      return this.status;
+    }
+    try {
+      this.init();
+      await autoUpdater.checkForUpdates();
+    } catch (err) {
+      this._emit({ state: 'error', message: err?.message || 'خطا در اتصال به سرور آپدیت' });
+    }
+    return this.status;
+  }
+
+  installNow() {
+    if (autoUpdater && this.status.state === 'ready') {
+      autoUpdater.quitAndInstall(false, true);
+    }
+  }
+}
+
+module.exports = { UpdateManager };

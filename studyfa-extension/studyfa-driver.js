@@ -1,0 +1,889 @@
+/*
+ * Studyfa Island v4.0 — Real-DOM Verified Studyfa Driver (by Arshnous)
+ * Built directly from verified Studyfa routes: /app, /timer, /leaderboard, /friends, /park, /groups
+ *
+ * FAIR-PLAY GUARANTEE:
+ *   - Only acts on explicit user commands.
+ *   - Never reads, solves, clicks, or bypasses Studyfa math/presence verification checks.
+ *   - Only detects verification dialogs to alert the user gently.
+ */
+(() => {
+  if (window.__studyfaIslandDriverVersion === '4.0.0') return;
+  window.__studyfaIslandDriverVersion = '4.0.0';
+
+  const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+  let lastTimerText = '';
+  let lastTimerChangedAt = 0;
+
+  const toEn = (s) =>
+    String(s || '')
+      .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+  const normalizeFa = (s) =>
+    toEn(s)
+      .replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+      .replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670]/g, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim().toLowerCase();
+
+  const isVisible = (el) => {
+    if (!el || !(el instanceof Element)) return false;
+    const st = getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 4 && r.height > 4;
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function parsePersianDurationSeconds(text) {
+    const s = toEn(String(text || ''));
+    let total = 0;
+    const h = s.match(/(\d+)\s*ساعت/);
+    const m = s.match(/(\d+)\s*دقیقه/);
+    const sec = s.match(/(\d+)\s*ثانیه/);
+    if (h) total += parseInt(h[1], 10) * 3600;
+    if (m) total += parseInt(m[1], 10) * 60;
+    if (sec) total += parseInt(sec[1], 10);
+    if (total > 0) return total;
+    const colon = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (colon) {
+      if (colon[3] !== undefined) return parseInt(colon[1], 10) * 3600 + parseInt(colon[2], 10) * 60 + parseInt(colon[3], 10);
+      return parseInt(colon[1], 10) * 60 + parseInt(colon[2], 10);
+    }
+    return 0;
+  }
+
+  function formatTimerReadout(raw) {
+    const s = toEn(clean(raw));
+    const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return '';
+    if (m[3] !== undefined) {
+      return `${String(m[1]).padStart(2, '0')}:${m[2]}:${m[3]}`;
+    }
+    return `00:${String(m[1]).padStart(2, '0')}:${m[2]}`;
+  }
+
+  function parseFirstInt(text) {
+    const m = toEn(String(text || '')).replace(/[,٬]/g, '').match(/\d+/);
+    return m ? parseInt(m[0], 10) : 0;
+  }
+
+  function detectPageType() {
+    const p = location.pathname.toLowerCase();
+    if (p.includes('/login') || p.includes('/auth') || p.includes('/register')) return 'login';
+    if (p.includes('/timer')) return 'timer';
+    if (p.includes('/leaderboard')) return 'leaderboard';
+    if (p.includes('/friends')) return 'friends';
+    if (p.includes('/park')) return 'park';
+    if (p.includes('/groups')) return 'groups';
+    if (p.includes('/planner')) return 'planner';
+    if (p.includes('/statistics')) return 'statistics';
+    if (p.includes('/app')) return 'app';
+    return 'other';
+  }
+
+  // Known Studyfa UI/theme options that must NEVER be mistaken for lesson names!
+  const NON_LESSON_EXACT = new Set([
+    'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته',
+    'حالت روشن', 'حالت تیره', 'حالت تمرکز', 'اعلان ها', 'بستن', 'بعدا', 'فعلا نشان نده',
+    'شروع', 'شروع مطالعه', 'شروع تایمر', 'مکث', 'توقف', 'ادامه', 'ادامه مطالعه',
+    'پایان', 'پایان جلسه', 'پایان مطالعه', 'اتمام', 'ثبت', 'لغو', 'انصراف', 'ذخیره',
+    'خانه', 'پلنر', 'آمار', 'هدف ها', 'فلش کارت', 'تاریخچه', 'گروه ها', 'دوستان',
+    'پارک تمرکز', 'مشاوره من', 'دیدن طرح ها', 'خرید اشتراک ویژه', 'دریافت از مایکت',
+    'انتخاب موضوع', 'موضوع مطالعه', 'لیگ', 'همه', 'گروه', 'برنزی', 'نقره ای', 'طلایی',
+    'یاقوتی', 'زمردی', 'الماسی', 'کپی لینک', 'برنامه ریزی امروز', 'ترک پارک', 'خالی',
+    'قبلی', 'بعدی', 'ساختن گروه', 'درخواست عضویت', 'عضو شدن', 'نتایج ماه های گذشته',
+    'دوستان ۴', 'دنبال شده ها', 'دنبال کننده ها', 'ویژه', 'تنظیمات', 'پروفایل',
+    'مدیریت', 'افزودن', 'ویرایش', 'حذف', 'حالت ضبط',
+  ]);
+
+  function isLikelyLesson(raw) {
+    const label = clean(raw);
+    if (!label || label.length < 2 || label.length > 34) return false;
+    const norm = normalizeFa(label);
+    if (!norm || norm.length < 2) return false;
+    if (NON_LESSON_EXACT.has(norm)) return false;
+    if (/^\d[\d:\s/·-]*$/.test(norm)) return false;
+    if (norm.includes('استادیفا') || norm.includes('studyfa') || norm.includes('تخفیف') || norm.includes('سکه')) return false;
+    if (norm.includes('دوستان') || norm.includes('دنبال')) return false;
+    if (norm.includes('ساعت') || norm.includes('دقیقه') || norm.includes('ثانیه') || norm.includes('مایکت')) return false;
+    if (norm.includes('پیاپی') || norm.includes('رتبه') || norm.includes('لیگ') || norm.includes('اشتراك') || norm.includes('اشتراک')) return false;
+    if (norm.includes('تومان') || norm.includes('یلدا') || norm.includes('مشاوره') || norm.includes('هوش مصنوعی')) return false;
+    return true;
+  }
+
+  const faPhonetic = (s) =>
+    normalizeFa(s)
+      .replace(/[آأإ]/g, 'ا')
+      .replace(/[ذضظ]/g, 'ز')
+      .replace(/[صث]/g, 'س')
+      .replace(/ط/g, 'ت')
+      .replace(/ق/g, 'غ')
+      .replace(/ح/g, 'ه')
+      .replace(/[ئؤ]/g, 'ی');
+
+  function levenshtein(a, b) {
+    const m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+    }
+    return dp[m][n];
+  }
+
+  function simScore(queryRaw, candRaw) {
+    const q = normalizeFa(queryRaw);
+    const c = normalizeFa(candRaw);
+    if (!q || !c) return 0;
+    if (q === c) return 100;
+    const pq = faPhonetic(q);
+    const pc = faPhonetic(c);
+    if (pq && pq === pc) return 96;
+    if (c.startsWith(q) || q.startsWith(c) || pc.startsWith(pq) || pq.startsWith(pc)) return 88;
+    if (c.includes(q) || q.includes(c) || pc.includes(pq) || pq.includes(pc)) return 78;
+    const qt = pq.split(' ').filter(Boolean);
+    const ct = pc.split(' ').filter(Boolean);
+    let hits = 0;
+    for (const w of qt) {
+      if (ct.some((cw) => cw === w || cw.includes(w) || w.includes(cw) || (w.length >= 3 && cw.length >= 3 && levenshtein(w, cw) <= 1))) hits++;
+    }
+    if (hits > 0) return 48 + Math.round((hits / Math.max(qt.length, ct.length)) * 30);
+    const dist = levenshtein(pq.replace(/\s+/g, ''), pc.replace(/\s+/g, ''));
+    const ratio = 1 - dist / Math.max(pq.length, pc.length);
+    return ratio >= 0.62 ? Math.round(ratio * 78) : 0;
+  }
+
+  const getBtnLabel = (btn) =>
+    clean(`${btn.innerText || btn.textContent || ''} ${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`);
+
+  function findButton(scoreFn, skipPromoAndAlerts = true) {
+    let best = null;
+    let bestScore = 0;
+    for (const btn of document.querySelectorAll('button, [role="button"]')) {
+      if (!isVisible(btn) || btn.disabled) continue;
+      if (skipPromoAndAlerts && btn.closest('[role="alertdialog"]')) continue;
+      const lbl = normalizeFa(getBtnLabel(btn));
+      const sc = scoreFn(lbl, btn);
+      if (sc > bestScore) { bestScore = sc; best = btn; }
+    }
+    return best;
+  }
+
+  // Strictly detect ONLY Studyfa presence/math verification modals (ignore Yalda/promo modals!)
+  function detectVerificationPrompt() {
+    for (const dlg of document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal, .dialog')) {
+      if (!isVisible(dlg)) continue;
+      const txt = normalizeFa(dlg.innerText || dlg.textContent || '');
+      if (txt.includes('تخفیف') || txt.includes('اشتراک') || txt.includes('بسته سکه') || txt.includes('یلدا')) {
+        continue;
+      }
+      if (
+        txt.includes('هنوز هستی') ||
+        txt.includes('تایید حضور') ||
+        txt.includes('پشت تایمر') ||
+        txt.includes('سوال ریاضی') ||
+        txt.includes('سوال تصادفی') ||
+        txt.includes('۳ دقیقه') ||
+        txt.includes('3 دقیقه') ||
+        (txt.includes('حاصل') && txt.includes('جواب'))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Real Global Timer Parser (works on /app, /timer, /leaderboard, /friends, /park, /groups!)
+  // -------------------------------------------------------------------------
+  function parseActiveTimerState() {
+    const pageType = detectPageType();
+    let timerText = '';
+    let activeLesson = '';
+    let timerRunning = false;
+    let timerPaused = false;
+
+    // 1. Global floating timer bar present on /leaderboard, /friends, /park, /groups!
+    // Real HTML: <a class="active-timer-indicator" aria-label="در مکث (ریاضی)؛ بازگشت..."><span>در مکث</span><strong>00:04</strong></a>
+    const indicator = document.querySelector('a.active-timer-indicator');
+    const wrap = document.querySelector('.active-timer-wrap');
+    if ((indicator && isVisible(indicator)) || (wrap && isVisible(wrap))) {
+      const aria = indicator?.getAttribute('aria-label') || '';
+      const lessonInParen = aria.match(/\(([^)]+)\)/);
+      if (lessonInParen && lessonInParen[1]) {
+        activeLesson = clean(lessonInParen[1]);
+      }
+      const strong = (indicator || wrap).querySelector('strong');
+      const rawTxt = clean((strong?.textContent || '') + ' ' + (wrap?.innerText || indicator?.innerText || ''));
+      const formatted = formatTimerReadout(rawTxt);
+      if (formatted) timerText = formatted;
+      const norm = normalizeFa(`${aria} ${rawTxt}`);
+      if (norm.includes('در مکث') || norm.includes('مکث شده') || norm.includes('متوقف')) {
+        timerRunning = false;
+        timerPaused = true;
+      } else if (norm.includes('در حال مطالعه')) {
+        timerRunning = true;
+        timerPaused = false;
+      }
+    }
+
+    // 2. Real /app and /timer main study card lines
+    const main = document.querySelector('main') || document.body;
+    const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
+
+    if (!timerText || !activeLesson || (!timerRunning && !timerPaused)) {
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        const norm = normalizeFa(ln);
+        if (norm === 'در حال مطالعه' || norm === 'در مکث' || norm === 'متوقف' || norm === 'مکث شده') {
+          if (!activeLesson && i > 0 && isLikelyLesson(lines[i - 1])) {
+            activeLesson = lines[i - 1];
+          }
+          if (i + 1 < lines.length) {
+            const ft = formatTimerReadout(lines[i + 1]);
+            if (ft && !timerText) timerText = ft;
+          }
+          if (norm === 'در حال مطالعه') { timerRunning = true; timerPaused = false; }
+          else { timerRunning = false; timerPaused = true; }
+          break;
+        }
+      }
+    }
+
+    // 3. Authoritative button-based override (always right even if scrolled!)
+    const hasPauseBtn = Boolean(findButton((l) => (l === 'مکث' || l === 'pause' ? 100 : 0)));
+    const hasResumeBtn = Boolean(findButton((l) => (l === 'ادامه' || l === 'ادامه مطالعه' || l === 'resume' ? 100 : 0)));
+    if (hasPauseBtn && !hasResumeBtn) { timerRunning = true; timerPaused = false; }
+    else if (hasResumeBtn && !hasPauseBtn) { timerRunning = false; timerPaused = true; }
+
+    if (timerText && timerText !== lastTimerText) {
+      lastTimerText = timerText;
+      lastTimerChangedAt = Date.now();
+    }
+    if (!timerRunning && !timerPaused && timerText && timerText !== '00:00:00' && Date.now() - lastTimerChangedAt < 3200) {
+      timerRunning = true;
+    }
+
+    return { pageType, timerText: timerText || '00:00:00', activeLesson, timerRunning, timerPaused };
+  }
+
+  async function waitForState(predicate, timeoutMs = 4200) {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      const st = parseActiveTimerState();
+      if (predicate(st)) return st;
+      await sleep(220);
+    }
+    return parseActiveTimerState();
+  }
+
+  // -------------------------------------------------------------------------
+  // Real /app Home Stats Parser
+  // -------------------------------------------------------------------------
+  function parseAppStats() {
+    const main = document.querySelector('main') || document.body;
+    const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
+    let userName = '';
+    let todayText = '';
+    let todaySeconds = 0;
+    let streakDays = 0;
+    let recordText = '';
+    let recordSeconds = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (!userName && (ln.startsWith('سلام،') || ln.startsWith('سلام,'))) {
+        userName = clean(ln.replace(/^سلام[،,]\s*/, ''));
+      }
+      if (!todayText && normalizeFa(ln) === 'امروز' && i + 1 < lines.length) {
+        const val = lines[i + 1];
+        const sec = parsePersianDurationSeconds(val);
+        if (sec > 0) { todayText = val; todaySeconds = sec; }
+      }
+      if (!streakDays && normalizeFa(ln) === 'پیاپی' && i > 0 && lines[i - 1].includes('روز')) {
+        streakDays = parseFirstInt(lines[i - 1]);
+      }
+      if (!recordText && normalizeFa(ln) === 'رکورد' && i + 1 < lines.length) {
+        const val = lines[i + 1];
+        const sec = parsePersianDurationSeconds(val);
+        if (sec > 0) { recordText = val; recordSeconds = sec; }
+      }
+      // Also capture history subjects on /app (e.g. "ریاضی۳۰/۰۹/۱۴۰۵ · ۱۶:۴۰")
+    }
+
+    // Recent lesson names from /app history cards
+    const recentLessons = [];
+    for (const ln of lines) {
+      const m = ln.match(/^([^\d·]{2,22}?)(?:\d|[۰-۹]){2}\/(?:\d|[۰-۹]){2}\//);
+      if (m && isLikelyLesson(m[1])) {
+        const cleanName = clean(m[1]);
+        if (!recentLessons.includes(cleanName)) recentLessons.push(cleanName);
+      }
+    }
+
+    return { userName, todayText, todaySeconds, streakDays, recordText, recordSeconds, recentLessons };
+  }
+
+  // -------------------------------------------------------------------------
+  // Real /leaderboard League Parser
+  // -------------------------------------------------------------------------
+  function parseLeaderboard() {
+    const main = document.querySelector('main') || document.body;
+    const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
+
+    let leagueName = '';
+    let timeLeft = '';
+    let totalMembers = 0;
+    let myRank = 0;
+    let myWeeklyText = '';
+    let myWeeklySeconds = 0;
+    let statusMessage = '';
+    let rewardCoins = 0;
+    const podium = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (!leagueName && ln.startsWith('لیگ ') && !ln.includes('هفتگی')) {
+        leagueName = ln;
+      }
+      if (!timeLeft && ln.includes('تا پایان هفته')) {
+        timeLeft = ln.replace(/\s*تا پایان هفته\s*/, '').trim();
+      }
+      if (!totalMembers && ln.includes('نفر این هفته مطالعه')) {
+        totalMembers = parseFirstInt(ln);
+      }
+      if (normalizeFa(ln) === 'جایگاه شما') {
+        if (i + 1 < lines.length) myRank = parseFirstInt(lines[i + 1]);
+        for (let j = i + 2; j < Math.min(lines.length, i + 8); j++) {
+          const jl = lines[j];
+          if (!myWeeklySeconds && jl.includes('مطالعه این هفته')) {
+            myWeeklyText = jl.replace(/\s*مطالعه این هفته\s*/, '').trim();
+            myWeeklySeconds = parsePersianDurationSeconds(jl);
+          } else if (!statusMessage && (jl.includes('صدرنشینی') || jl.includes('فاصله') || jl.includes('صعود') || jl.includes('ادامه بده'))) {
+            statusMessage = jl;
+          } else if (!rewardCoins && jl.includes('سکه')) {
+            rewardCoins = parseFirstInt(jl);
+          }
+        }
+      }
+      // Podium entries look like: ["۱", "Arshnous", "۲۹ ساعت و ۵۳ دقیقه", ("شما"), "150 سکه", "رتبهٔ ۱"]
+      if (ln.startsWith('رتبهٔ') || ln.startsWith('رتبه ')) {
+        const rank = parseFirstInt(ln);
+        if (rank >= 1 && rank <= 3 && i >= 3) {
+          let timeStr = '';
+          let nameStr = '';
+          for (let k = i - 1; k >= Math.max(0, i - 5); k--) {
+            const kl = lines[k];
+            if (!timeStr && (kl.includes('ساعت') || kl.includes('دقیقه')) && !kl.includes('سکه')) {
+              timeStr = kl;
+            } else if (timeStr && !nameStr && kl !== 'شما' && !/^\d+$/.test(toEn(kl)) && !kl.includes('سکه') && !kl.includes('محدوده')) {
+              nameStr = kl;
+              break;
+            }
+          }
+          if (nameStr && timeStr && !podium.some((p) => p.rank === rank)) {
+            podium.push({ rank, name: nameStr, timeText: timeStr, seconds: parsePersianDurationSeconds(timeStr) });
+          }
+        }
+      }
+    }
+
+    podium.sort((a, b) => a.rank - b.rank);
+    const first = podium.find((p) => p.rank === 1) || null;
+    const second = podium.find((p) => p.rank === 2) || null;
+    const gapToFirstSeconds = first && myRank > 1 && myWeeklySeconds > 0
+      ? Math.max(0, first.seconds - myWeeklySeconds)
+      : 0;
+    const leadOverSecondSeconds = myRank === 1 && second && myWeeklySeconds > 0
+      ? Math.max(0, myWeeklySeconds - second.seconds)
+      : 0;
+
+    return {
+      leagueName,
+      timeLeft,
+      totalMembers,
+      myRank,
+      myWeeklyText,
+      myWeeklySeconds,
+      statusMessage,
+      rewardCoins,
+      firstPlace: first,
+      secondPlace: second,
+      gapToFirstSeconds,
+      leadOverSecondSeconds,
+      podium,
+      updatedAt: Date.now(),
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Real /friends Online Studying Friends + Cheer Buttons Parser
+  // -------------------------------------------------------------------------
+  function parseFriends() {
+    const friends = [];
+    const rows = document.querySelectorAll('.person-row.is-live, [class*="person-row"]');
+    for (const row of rows) {
+      if (!isVisible(row)) continue;
+      const cheerBtns = Array.from(row.querySelectorAll('button[aria-label*="برای"]'));
+      if (cheerBtns.length === 0) continue;
+      const firstLabel = cheerBtns[0].getAttribute('aria-label') || '';
+      const nameMatch = firstLabel.match(/برای\s+(.+)$/);
+      const name = nameMatch ? clean(nameMatch[1]) : '';
+      if (!name || friends.some((f) => f.name === name)) continue;
+
+      const txt = clean(row.innerText || '');
+      const timeMatch = toEn(txt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+      const parts = txt.split('·').map(clean);
+      const lesson = parts.length >= 3 && isLikelyLesson(parts[2].replace(/[👏🔥💪⭐💚]/g, '').trim())
+        ? clean(parts[2].replace(/[👏🔥💪⭐💚]/g, ''))
+        : '';
+
+      friends.push({
+        name,
+        isLive: row.classList.contains('is-live') || txt.includes('در حال مطالعه'),
+        elapsed: timeMatch ? timeMatch[1] : '',
+        lesson,
+        cheers: cheerBtns.map((b) => ({
+          emoji: clean(b.textContent),
+          title: b.getAttribute('title') || '',
+          ariaLabel: b.getAttribute('aria-label') || '',
+        })),
+      });
+    }
+    return friends.slice(0, 12);
+  }
+
+  async function cheerFriend(friendName, cheerTitle = 'آفرین') {
+    // Wait up to 7.5s for Studyfa /friends buttons to finish rendering from API
+    const waitEnd = Date.now() + 7500;
+    let btns = [];
+    while (Date.now() < waitEnd) {
+      btns = Array.from(document.querySelectorAll('button[aria-label*="برای"]'));
+      if (btns.length > 0) break;
+      await sleep(250);
+    }
+    const targetName = normalizeFa(friendName);
+    const targetTitle = normalizeFa(cheerTitle);
+    const btn = btns.find((b) => {
+      const al = normalizeFa(b.getAttribute('aria-label') || '');
+      return al.includes(targetName) && (!targetTitle || al.includes(targetTitle));
+    }) || btns.find((b) => normalizeFa(b.getAttribute('aria-label') || '').includes(targetName));
+
+    if (!btn) {
+      return { ok: false, status: 'friend_not_found', message: `دوست «${friendName}» پیدا نشد` };
+    }
+    if (btn.disabled) {
+      return { ok: false, status: 'cooldown', message: `همین چند دقیقه پیش ${friendName} رو تشویق کردی` };
+    }
+    btn.scrollIntoView({ behavior: 'instant', block: 'center' });
+    await sleep(80);
+    btn.click();
+    await sleep(950);
+    const pageText = normalizeFa(document.body.innerText || '');
+    if (pageText.includes('چند دقیقه پیش') || pageText.includes('کمی بعد دوباره')) {
+      showToast(`همین چند دقیقه پیش ${friendName} رو تشویق کردی`, 'warn');
+      return { ok: false, status: 'cooldown', message: `همین چند دقیقه پیش ${friendName} رو تشویق کردی؛ کمی بعد دوباره بزن` };
+    }
+    return { ok: true, status: 'clicked', message: `درخواست «${cheerTitle}» برای ${friendName} ارسال شد` };
+  }
+
+  // -------------------------------------------------------------------------
+  // Real /timer Subject <select> (STRICTLY excludes Theme/پوسته <select>!)
+  // -------------------------------------------------------------------------
+  function findSubjectSelect() {
+    for (const sel of document.querySelectorAll('select')) {
+      if (!isVisible(sel)) continue;
+      const optTexts = Array.from(sel.options).map((o) => normalizeFa(o.textContent));
+      if (optTexts.includes('روشن کلاسیک') || optTexts.includes('تمرکز تیره') || optTexts.includes('مطالعه شبانه')) {
+        continue; // Theme selector — skip!
+      }
+      const lblText = normalizeFa(sel.closest('label')?.innerText || '');
+      if (lblText.includes('موضوع مطالعه') || optTexts.includes('انتخاب موضوع') || sel.classList.contains('input')) {
+        return sel;
+      }
+    }
+    return null;
+  }
+
+  function getRealSubjectOptions() {
+    const sel = findSubjectSelect();
+    if (!sel) return [];
+    return Array.from(sel.options)
+      .map((opt) => ({ value: opt.value, label: clean(opt.textContent) }))
+      .filter((o) => o.value && isLikelyLesson(o.label));
+  }
+
+  function setNativeSelectValue(sel, value) {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
+    if (setter) setter.call(sel, value);
+    else sel.value = value;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function collectLessonButtons() {
+    const items = [];
+    const seen = new Set();
+    // 1. Real Studyfa native <select class="input"> options FIRST!
+    const sel = findSubjectSelect();
+    if (sel) {
+      for (const opt of Array.from(sel.options)) {
+        const lbl = clean(opt.textContent);
+        if (!opt.value || !isLikelyLesson(lbl)) continue;
+        const norm = normalizeFa(lbl);
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        items.push({ label: lbl, kind: 'select-option', select: sel, value: opt.value });
+      }
+      return items;
+    }
+    // 2. Fallback: custom listbox/options
+    const selectors = ['[role="option"]', '[role="radio"]', '[role="listbox"] button'];
+    for (const el of document.querySelectorAll(selectors.join(','))) {
+      if (!isVisible(el)) continue;
+      if (el.closest('nav, header, footer, aside, [role="alertdialog"], .active-timer-wrap')) continue;
+      const lbl = clean(el.innerText || el.textContent || '');
+      if (!isLikelyLesson(lbl)) continue;
+      const norm = normalizeFa(lbl);
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      items.push({ label: lbl, kind: 'element', el });
+    }
+    return items;
+  }
+
+  function findSubjectDropdownTrigger() {
+    const sel = findSubjectSelect();
+    if (sel) return sel;
+    for (const el of document.querySelectorAll('button, [role="combobox"], [role="button"]')) {
+      if (!isVisible(el)) continue;
+      const lbl = normalizeFa(el.innerText || el.textContent || '');
+      if (lbl === 'انتخاب موضوع' || lbl === 'انتخاب درس' || lbl.includes('موضوع را انتخاب')) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  async function waitForSubjectsLoaded(timeoutMs = 8500) {
+    const end = Date.now() + timeoutMs;
+    const settleUntil = Date.now() + 1900; // Wait past Studyfa's transient empty stopped-form mount (~1.2s)
+    while (Date.now() < end) {
+      const st = parseActiveTimerState();
+      if (st.timerRunning || st.timerPaused) return { state: st, items: [] };
+      const items = collectLessonButtons();
+      if (items.length > 0 && Date.now() >= settleUntil) return { state: st, items };
+      await sleep(250);
+    }
+    return { state: parseActiveTimerState(), items: collectLessonButtons() };
+  }
+
+  async function waitForEnabledStartButton(timeoutMs = 3000) {
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      const b = findButton((l) => (l === 'ادامه مطالعه' || l === 'ادامه' || l === 'شروع مطالعه' || l === 'شروع تایمر' ? 100 : l === 'شروع' ? 92 : l.includes('شروع مطالعه') ? 85 : 0));
+      if (b && !b.disabled) return b;
+      await sleep(180);
+    }
+    return null;
+  }
+
+  async function selectSubject(lessonName) {
+    let { items } = await waitForSubjectsLoaded(7500);
+    const pick = (list) => {
+      let best = null; let max = 0;
+      for (const it of list) {
+        const s = simScore(lessonName, it.label);
+        if (s > max) { max = s; best = it; }
+      }
+      return max >= 55 ? best : null;
+    };
+
+    let match = pick(items);
+    if (!match) {
+      const trigger = findSubjectDropdownTrigger();
+      if (trigger && trigger.tagName !== 'SELECT') {
+        trigger.click();
+        await sleep(380);
+        items = collectLessonButtons();
+        match = pick(items);
+      }
+    }
+    if (match) {
+      if (match.kind === 'select-option') {
+        setNativeSelectValue(match.select, match.value);
+        await sleep(450);
+      } else {
+        match.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        await sleep(100);
+        match.el.click();
+        await sleep(420);
+      }
+      return { matched: match.label, lessons: items.map((i) => i.label).slice(0, 32) };
+    }
+    return { matched: '', lessons: items.map((i) => i.label).slice(0, 32) };
+  }
+
+  // -------------------------------------------------------------------------
+  // Toast inside Studyfa
+  // -------------------------------------------------------------------------
+  let toastEl = null; let toastTimer = null;
+  function showToast(msg, tone = 'ok') {
+    requestAnimationFrame(() => {
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.setAttribute('dir', 'rtl');
+        Object.assign(toastEl.style, {
+          position: 'fixed', top: '16px', left: '50%',
+          transform: 'translateX(-50%) translateY(-10px)', zIndex: '2147483647',
+          padding: '10px 18px', borderRadius: '999px',
+          fontFamily: 'Vazirmatn, system-ui, sans-serif', fontSize: '13px', fontWeight: '700',
+          color: '#fafafa', background: 'rgba(15,16,19,0.94)',
+          border: '1px solid rgba(52,211,153,0.45)', boxShadow: '0 14px 36px rgba(0,0,0,0.45)',
+          backdropFilter: 'blur(14px)', opacity: '0',
+          transition: 'opacity 200ms ease, transform 200ms ease', pointerEvents: 'none',
+        });
+        document.documentElement.appendChild(toastEl);
+      }
+      toastEl.textContent = msg;
+      toastEl.style.borderColor = tone === 'warn' ? 'rgba(251,191,36,0.6)' : tone === 'error' ? 'rgba(251,113,133,0.6)' : 'rgba(52,211,153,0.5)';
+      toastEl.style.opacity = '1';
+      toastEl.style.transform = 'translateX(-50%) translateY(0)';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        if (toastEl) { toastEl.style.opacity = '0'; toastEl.style.transform = 'translateX(-50%) translateY(-10px)'; }
+      }, 2800);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Snapshot (read-only across ALL Studyfa pages!)
+  // -------------------------------------------------------------------------
+  function snapshot() {
+    const t = parseActiveTimerState();
+    const needsVerification = detectVerificationPrompt();
+    // Only harvest lesson chip buttons on /timer so tabs like "دوستان ۴" are never mistaken for lessons!
+    const lessons = t.pageType === 'timer'
+      ? collectLessonButtons().map((i) => i.label).slice(0, 24)
+      : [];
+
+    const out = {
+      url: location.href,
+      pageType: t.pageType,
+      timerRunning: t.timerRunning,
+      timerPaused: t.timerPaused,
+      timerText: t.timerText,
+      activeLesson: t.activeLesson,
+      needsVerification,
+      lessons,
+    };
+
+    if (t.pageType === 'app') out.appStats = parseAppStats();
+    if (t.pageType === 'leaderboard') out.league = parseLeaderboard();
+    if (t.pageType === 'friends') out.friends = parseFriends();
+    return out;
+  }
+
+  async function maybeConfirmSimpleFinishDialog() {
+    if (detectVerificationPrompt()) return false;
+    for (const dlg of document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal, .dialog')) {
+      if (!isVisible(dlg)) continue;
+      const txt = normalizeFa(dlg.innerText || '');
+      if (txt.includes('تخفیف') || txt.includes('اشتراک') || txt.includes('یلدا')) continue;
+      if ((txt.includes('پایان') || txt.includes('ثبت') || txt.includes('اتمام')) && !txt.includes('حضور') && !txt.includes('ریاضی')) {
+        for (const b of dlg.querySelectorAll('button, [role="button"]')) {
+          const bl = normalizeFa(getBtnLabel(b));
+          if (['بله', 'تایید', 'تأیید', 'پایان', 'پایان مطالعه', 'ثبت', 'اتمام'].includes(bl)) {
+            b.click();
+            await sleep(280);
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  async function runAction(cmd) {
+    const id = cmd?.id || `cmd-${Date.now()}`;
+    const action = cmd?.action || '';
+
+    if (action === 'snapshot' || action === 'sync_lessons') {
+      return { id, ok: true, status: 'synced', ...snapshot(), message: 'همگام‌سازی انجام شد' };
+    }
+    if (action === 'cheer_friend') {
+      return { id, ...(await cheerFriend(cmd.friendName, cmd.cheerTitle || 'آفرین')) };
+    }
+    if (action === 'focus_timer') {
+      return { id, ok: true, status: 'focused', ...snapshot(), message: 'پنجره استادیفا نمایش داده شد' };
+    }
+    if (action === 'inspect') {
+      const buttons = [...new Set(Array.from(document.querySelectorAll('button, [role="button"]')).filter(isVisible).map(getBtnLabel).filter(Boolean))].slice(0, 40);
+      return { id, ok: true, status: 'inspected', url: location.href, state: snapshot(), visibleButtons: buttons };
+    }
+
+    if (detectPageType() === 'login') {
+      showToast('اول وارد حساب استادیفا شو', 'warn');
+      return { id, ok: false, status: 'needs_login', message: 'اول وارد حساب استادیفا شو' };
+    }
+    if (detectVerificationPrompt()) {
+      showToast('سؤال تأیید حضور روی استادیفا!', 'warn');
+      return { id, ok: false, status: 'needs_user_verification', needsVerification: true, message: 'اول سؤال تأیید حضور رو خودت جواب بده' };
+    }
+
+    if (action === 'pause_timer') {
+      const b = findButton((l) => (l === 'مکث' || l === 'مکث تایمر' || l === 'توقف موقت' || l === 'pause' ? 100 : 0));
+      if (!b) return { id, ok: false, status: 'not_running', ...snapshot(), message: 'تایمر فعالی برای مکث نیست' };
+      b.click();
+      await waitForState((s) => s.timerPaused && !s.timerRunning, 4000);
+      showToast('تایمر متوقف (مکث) شد', 'warn');
+      return { id, ok: true, status: 'paused', ...snapshot(), message: 'تایمر متوقف شد' };
+    }
+
+    if (action === 'resume_timer') {
+      const b = findButton((l) => (l === 'ادامه' || l === 'ادامه مطالعه' || l === 'شروع مجدد' || l === 'resume' ? 100 : l === 'شروع مطالعه' ? 85 : 0));
+      if (!b) return { id, ok: false, status: 'not_paused', ...snapshot(), message: 'دکمه ادامه پیدا نشد' };
+      b.click();
+      await waitForState((s) => s.timerRunning && !s.timerPaused, 4000);
+      showToast('ادامه مطالعه', 'ok');
+      return { id, ok: true, status: 'resumed', ...snapshot(), message: 'مطالعه ادامه پیدا کرد' };
+    }
+
+    if (action === 'finish_session') {
+      const before = parseActiveTimerState();
+      const b = findButton((l) => {
+        if (l === 'پایان مطالعه' || l === 'پایان جلسه' || l === 'اتمام مطالعه') return 100;
+        if (l === 'پایان' || l === 'اتمام' || l === 'ثبت جلسه' || l === 'ثبت مطالعه') return 95;
+        if (l.includes('پایان مطالعه') || l.includes('پایان جلسه')) return 85;
+        return 0;
+      });
+      if (!b) return { id, ok: false, status: 'finish_not_found', ...snapshot(), message: 'دکمه پایان مطالعه پیدا نشد' };
+      b.click();
+      await sleep(380);
+      await maybeConfirmSimpleFinishDialog();
+      await sleep(350);
+      showToast('جلسه مطالعه پایان یافت و ثبت شد', 'ok');
+      return { id, ok: true, status: 'finished', finishedLesson: before.activeLesson, ...snapshot(), message: 'جلسه مطالعه تموم و ثبت شد' };
+    }
+
+    if (action === 'start_timer') {
+      // Wait for real /timer page API subjects/buttons to settle past transient mount!
+      const loaded = await waitForSubjectsLoaded(8500);
+      if (loaded.state.timerRunning) {
+        return { id, ok: true, status: 'already_running', ...snapshot(), message: `تایمر «${loaded.state.activeLesson || 'مطالعه'}» همین الان در حال اجراست` };
+      }
+      if (loaded.state.timerPaused) {
+        const sameLesson = !cmd.lesson || !loaded.state.activeLesson || simScore(cmd.lesson, loaded.state.activeLesson) >= 65;
+        if (sameLesson) {
+          const rb = await waitForEnabledStartButton(3000);
+          if (rb) {
+            rb.click();
+            await waitForState((s) => s.timerRunning, 5000);
+            const after = snapshot();
+            if (!after.timerRunning) {
+              return { id, ok: false, status: 'start_failed', ...after, message: 'دکمه ادامه زده شد ولی تایمر هنوز شروع نشده' };
+            }
+            return { id, ok: true, status: 'resumed', ...after, message: `ادامه مطالعه «${after.activeLesson || cmd.lesson || ''}» شروع شد`.trim() };
+          }
+        } else {
+          return {
+            id,
+            ok: false,
+            status: 'paused_other_lesson',
+            ...snapshot(),
+            message: `الان «${loaded.state.activeLesson}» در مکثه — برای شروع «${cmd.lesson}» اول جلسه قبلی رو پایان بده`,
+          };
+        }
+      }
+      let matched = '';
+      if (cmd.lesson) {
+        const sel = await selectSubject(cmd.lesson);
+        matched = sel.matched;
+        if (!matched) {
+          return {
+            id,
+            ok: false,
+            status: 'subject_not_found',
+            lessons: sel.lessons,
+            ...snapshot(),
+            message: `درس «${cmd.lesson}» توی لیست موضوعات استادیفا پیدا نشد`,
+          };
+        }
+      } else if (loaded.items.length > 0 && !loaded.state.timerPaused) {
+        return { id, ok: false, status: 'missing_lesson', lessons: loaded.items.map((i) => i.label), ...snapshot(), message: 'کدوم درس رو شروع کنم؟' };
+      }
+      const b = await waitForEnabledStartButton(4000);
+      if (!b) {
+        return { id, ok: false, status: 'start_button_not_found', matchedLesson: matched, ...snapshot(), message: matched ? `درس «${matched}» انتخاب شد، ولی دکمه شروع هنوز فعال نشده` : 'دکمه شروع مطالعه توی استادیفا پیدا نشد' };
+      }
+      b.click();
+      await waitForState((s) => s.timerRunning, 5500);
+      const after = snapshot();
+      if (!after.timerRunning) {
+        return { id, ok: false, status: 'start_failed', matchedLesson: matched, ...after, message: `روی شروع «${matched || cmd.lesson}» کلیک شد ولی تایمر استادیفا روشن نشد` };
+      }
+      const lbl = matched || cmd.lesson || after.activeLesson || '';
+      const msg = lbl ? `تایمر «${lbl}» شروع شد` : 'تایمر شروع شد';
+      showToast(msg, 'ok');
+      return { id, ok: true, status: 'started', matchedLesson: matched, ...after, message: msg };
+    }
+
+    if (action === 'switch_lesson') {
+      const targetLesson = clean(cmd.lesson);
+      if (!targetLesson) return { id, ok: false, status: 'missing_lesson', message: 'اسم درس جدید رو انتخاب کن' };
+      const before = parseActiveTimerState();
+      if (before.timerRunning || before.timerPaused) {
+        if (!cmd.finishPrevious) {
+          return {
+            id,
+            ok: false,
+            status: 'needs_finish_previous',
+            ...snapshot(),
+            message: 'توی استادیفا برای تعویض درس باید اول جلسه فعلی پایان داده بشه — تیک «اول جلسه قبلی پایان و ثبت بشه» رو بزن',
+          };
+        }
+        const stopBtn = findButton((l) => (l === 'پایان مطالعه' || l === 'پایان جلسه' || l === 'پایان' ? 100 : 0));
+        if (!stopBtn) {
+          return { id, ok: false, status: 'finish_not_found', ...snapshot(), message: 'دکمه پایان جلسه قبلی پیدا نشد' };
+        }
+        stopBtn.click();
+        await sleep(450);
+        await maybeConfirmSimpleFinishDialog();
+        await waitForState((s) => !s.timerRunning && !s.timerPaused, 5000);
+      }
+      const sel = await selectSubject(targetLesson);
+      if (!sel.matched) {
+        return { id, ok: false, status: 'subject_not_found', lessons: sel.lessons, ...snapshot(), message: `درس «${targetLesson}» توی استادیفا پیدا نشد` };
+      }
+      const startBtn = await waitForEnabledStartButton(4000);
+      if (!startBtn) {
+        return { id, ok: false, status: 'start_button_not_found', matchedLesson: sel.matched, ...snapshot(), message: `درس «${sel.matched}» انتخاب شد ولی دکمه شروع فعال نشد` };
+      }
+      startBtn.click();
+      await waitForState((s) => s.timerRunning, 5500);
+      const after = snapshot();
+      if (!after.timerRunning) {
+        return { id, ok: false, status: 'start_failed', matchedLesson: sel.matched, ...after, message: `درس به «${sel.matched}» عوض شد ولی تایمر روشن نشد` };
+      }
+      const msg = `درس به «${sel.matched}» عوض شد و شروع شد`;
+      showToast(msg, 'ok');
+      return { id, ok: true, status: 'switched_and_started', matchedLesson: sel.matched, finishedLesson: before.activeLesson, ...after, message: msg };
+    }
+
+    return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
+  }
+
+  window.__studyfaIslandDriver = { version: '4.0.0', snapshot, runAction, showToast };
+})();
