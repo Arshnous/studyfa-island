@@ -19,6 +19,7 @@ const { BridgeServer } = require('./bridge-server');
 const { VoiceManager } = require('./voice-manager');
 const { FocusGuard } = require('./focus-guard');
 const { UpdateManager } = require('./updater');
+const { CommunitySync, generateDeviceId, DEFAULT_COMMUNITY_ENDPOINT } = require('./community-sync');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -47,6 +48,8 @@ let bridgeServer = null;
 let voiceManager = null;
 let focusGuard = null;
 let updateManager = null;
+let communitySync = null;
+let communityTimer = null;
 let pollTimer = null;
 let socialTimer = null;
 let isQuitting = false;
@@ -127,6 +130,13 @@ function defaultConfig() {
       ambientSound: 'none',
       ambientVolume: 0.35,
     },
+    community: {
+      enabled: false, // STRICTLY OPT-IN — user must explicitly enable!
+      displayName: '',
+      deviceId: generateDeviceId(),
+      endpointUrl: '',
+      lastSentAt: 0,
+    },
     studyfaWindowBounds: { width: 1140, height: 800 },
   };
 }
@@ -164,6 +174,11 @@ function loadConfig() {
       ...def.settings,
       ...(parsed.settings || {}),
       whitelistApps: Array.isArray(parsed.settings?.whitelistApps) ? parsed.settings.whitelistApps : def.settings.whitelistApps,
+    },
+    community: {
+      ...def.community,
+      ...(parsed.community || {}),
+      deviceId: parsed.community?.deviceId || def.community.deviceId,
     },
     studyfaWindowBounds: { ...def.studyfaWindowBounds, ...(parsed.studyfaWindowBounds || {}) },
   };
@@ -628,6 +643,7 @@ async function executeStudyfaAction(action, payload = {}) {
     if (res?.ok && (action === 'finish_session' || action === 'switch_lesson')) {
       recordStudySeconds(0, res.finishedLesson || liveState.activeLesson || '', true);
       if (action === 'finish_session') { continuousStudySec = 0; breakAlertSentForBlock = 0; }
+      runCommunitySync(false);
     }
     const snap = await wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
     if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
@@ -635,6 +651,24 @@ async function executeStudyfaAction(action, payload = {}) {
   } catch (err) {
     return { ok: false, message: err.message || 'خطا در اجرای دستور' };
   }
+}
+
+async function runCommunitySync(force = false) {
+  if (!communitySync) return { ok: false, status: 'not_ready', message: 'آماده نیست' };
+  const cfg = loadConfig();
+  if (!cfg.community?.enabled) return { ok: false, status: 'disabled', message: 'اشتراک‌گذاری آمار خاموش است' };
+  const res = await communitySync.syncNow({
+    communityCfg: cfg.community,
+    stats: getStatsSummary(),
+    social: socialCache,
+    appVersion: app.getVersion(),
+    force,
+  });
+  if (res?.ok && res.lastSentAt) {
+    cfg.community.lastSentAt = res.lastSentAt;
+    saveJson(cfgPath(), cfg);
+  }
+  return res;
 }
 
 function startPolling() {
@@ -657,6 +691,10 @@ function startPolling() {
   // First background sync shortly after launch, then every 4 minutes
   setTimeout(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 6500);
   socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 4 * 60 * 1000);
+
+  if (communityTimer) clearInterval(communityTimer);
+  setTimeout(() => runCommunitySync(false), 25000);
+  communityTimer = setInterval(() => runCommunitySync(false), 15 * 60 * 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -731,7 +769,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v4.2.3 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v4.3.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -754,12 +792,22 @@ ipcMain.handle('get-bootstrap', async () => ({
   tasks: loadTasks(),
   voice: await voiceManager.getStatus(),
   update: updateManager.status,
+  communityConfigured: Boolean(DEFAULT_COMMUNITY_ENDPOINT),
   extDir: EXT_DIR,
   version: app.getVersion(),
 }));
 
 ipcMain.handle('save-config', (_e, nextCfg) => {
-  const merged = { ...loadConfig(), ...nextCfg };
+  const prev = loadConfig();
+  const merged = {
+    ...prev,
+    ...nextCfg,
+    community: {
+      ...prev.community,
+      ...(nextCfg?.community || {}),
+      deviceId: nextCfg?.community?.deviceId || prev.community.deviceId,
+    },
+  };
   saveJson(cfgPath(), merged);
   positionIsland();
   if (typeof merged?.settings?.launchAtLogin === 'boolean') {
@@ -807,6 +855,8 @@ ipcMain.handle('update-check', () => updateManager.checkNow());
 ipcMain.handle('update-install', () => { updateManager.installNow(); return { ok: true }; });
 ipcMain.handle('update-save-feed', (_e, feed) => { updateManager.saveFeedConfig(feed); updateManager.init(); return { ok: true }; });
 ipcMain.handle('update-get-feed', () => updateManager.loadFeedConfig());
+ipcMain.handle('community-sync-now', (_e, force = true) => runCommunitySync(Boolean(force)));
+ipcMain.handle('community-get-board', () => communitySync.fetchBoard(loadConfig().community));
 
 ipcMain.handle('set-ignore-mouse', (_e, ignore) => {
   if (!islandWin || islandWin.isDestroyed()) return;
@@ -850,6 +900,7 @@ app.whenReady().then(() => {
     if (islandWin && !islandWin.isDestroyed()) islandWin.webContents.send('update-status', status);
   });
   updateManager.init();
+  communitySync = new CommunitySync();
 
   bridgeServer = new BridgeServer((snap) => {
     if (loadConfig().settings.connectionMode === 'chrome') handleIncomingState(snap, 'chrome');
@@ -894,6 +945,7 @@ app.on('before-quit', () => {
   isQuitting = true;
   if (pollTimer) clearInterval(pollTimer);
   if (socialTimer) clearInterval(socialTimer);
+  if (communityTimer) clearInterval(communityTimer);
   globalShortcut.unregisterAll();
   if (bridgeServer) bridgeServer.stop();
   if (focusGuard) focusGuard.stop();

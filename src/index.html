@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studyfa Island v4.2.3 — by Arshnous</title>
+  <title>Studyfa Island v4.3.0 — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -310,6 +310,10 @@
             <div class="acad-item"><b>۱</b><div><strong>ورود یک‌باره داخل اپ</strong><span>استادیفا مستقیم داخل خود برنامه باز می‌شه؛ دیگه نه افزونه کروم لازمه نه تنظیم دستی.</span></div></div>
             <div class="acad-item"><b>۲</b><div><strong>کنترل کامل و هوشمند تایمر</strong><span>شروع، مکث، تعویض درس و پایان جلسه — به‌همراه رصد واقعی رتبه لیگ و تشویق سریع دوستان!</span></div></div>
           </div>
+          <label class="sw-row" style="margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--card);">
+            <span style="font-size:11px;line-height:1.45;">اختیاری: اشتراک‌گذاری آمار مطالعه (نام، دقیقه امروز، استریک، لیگ و درس‌ها) در تابلوی گروه <b>Arshnous</b></span>
+            <input id="acadCommEnabled" type="checkbox" />
+          </label>
         </div>
 
         <div class="acad-slide" data-slide="2" hidden>
@@ -396,6 +400,23 @@
 
           <div class="card">
             <div class="card-top">
+              <strong class="card-title">اشتراک‌گذاری آمار در گروه Arshnous (اختیاری)</strong>
+              <span class="conn-chip" id="commBadge"><i class="mini-dot"></i><span id="commBadgeText">خاموش</span></span>
+            </div>
+            <p class="card-sub">با رضایت خودت فقط <b>نام نمایشی، مطالعه امروز، استریک، رتبه لیگ، درس‌ها و نسخه برنامه</b> ثبت می‌شه. رمز عبور، کوکی، نام برنامه‌های دیگر و ویس <b>هیچ‌وقت</b> فرستاده نمی‌شه.</p>
+            <label class="sw-row"><span>ثبت داوطلبانه آمار مطالعه‌ام برای Arshnous</span><input id="optCommEnabled" type="checkbox" /></label>
+            <form id="commForm" class="inline-form" autocomplete="off">
+              <input id="optCommName" type="text" placeholder="نام نمایشی (مثلاً Arshnous)" />
+              <button type="submit" class="btn-soft sm">ذخیره</button>
+            </form>
+            <div class="inline-btns">
+              <button id="commSyncBtn" class="btn-solid sm" type="button">ارسال آمار الان</button>
+            </div>
+            <p class="card-sub" id="commStatusText" style="margin-top:4px;"></p>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
               <strong class="card-title">آپدیت خودکار برای همه کاربرها</strong>
               <span class="card-sub" id="updStatus">آماده اتصال</span>
             </div>
@@ -457,7 +478,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v4.2.3</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v4.3.0</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>

@@ -1,7 +1,8 @@
 (() => {
   const soundscapes = new window.FocusSoundscapes();
 
-  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 } };
+  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: false, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
+  let communityConfigured = false;
   let liveState = { connected: false, pageType: 'unknown', lessons: [], timerRunning: false, timerPaused: false, timerText: '00:00:00', activeLesson: '', needsVerification: false };
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
   let stats = { totalSeconds: 0, byLesson: {}, sessions: 0, streak: 0, weekly: [], monthTotalSeconds: 0, badges: [] };
@@ -9,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.2.3';
+  let appVersion = '4.3.0';
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -415,6 +416,7 @@
     document.querySelectorAll('#acadDots i').forEach((d, i) => d.classList.toggle('active', i === acadSlide));
     $('acadPrevBtn').hidden = acadSlide === 0;
     $('acadNextBtn').textContent = acadSlide === 3 ? 'شروع کنیم و ورود به استادیفا' : 'بعدی';
+    $('acadCommEnabled').checked = Boolean(config.community?.enabled);
   }
 
   function renderVoiceUI(prog = null) {
@@ -531,6 +533,21 @@
     // Voice status
     voiceStatus = await window.studyfaAPI.voiceStatus();
     renderVoiceUI();
+
+    // Community Opt-In Sync
+    if (!config.community) config.community = { enabled: false, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 };
+    $('optCommEnabled').checked = Boolean(config.community.enabled);
+    $('optCommName').value = config.community.displayName || social.userName || '';
+    const commOn = Boolean(config.community.enabled);
+    $('commBadge').className = commOn && (communityConfigured || config.community.endpointUrl) ? 'conn-chip online' : 'conn-chip';
+    $('commBadgeText').textContent = !commOn ? 'خاموش' : (communityConfigured || config.community.endpointUrl) ? 'فعال' : 'منتظر لینک';
+    $('commStatusText').textContent = !commOn
+      ? 'خاموش است — هیچ آماری ارسال نمی‌شود.'
+      : !(communityConfigured || config.community.endpointUrl)
+      ? 'لینک شیت آمار هنوز روی نسخه پیش‌فرض تنظیم نشده.'
+      : config.community.lastSentAt
+      ? `آخرین ارسال: ${new Date(config.community.lastSentAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}`
+      : 'آماده ارسال خودکار آمار مطالعه امروز!';
 
     // Updater
     const feed = await window.studyfaAPI.updateGetFeed();
@@ -1036,6 +1053,36 @@
   $('vbBtn').addEventListener('click', triggerVoiceDownload);
   $('acadDlVoiceBtn').addEventListener('click', triggerVoiceDownload);
   $('vDownloadBtn').addEventListener('click', triggerVoiceDownload);
+  $('acadCommEnabled').addEventListener('change', async (e) => {
+    config.community = { ...(config.community || {}), enabled: e.target.checked, displayName: config.community?.displayName || social.userName || '' };
+    await window.studyfaAPI.saveConfig(config);
+  });
+  $('optCommEnabled').addEventListener('change', async (e) => {
+    config.community = { ...(config.community || {}), enabled: e.target.checked, displayName: $('optCommName').value.trim() || social.userName || '' };
+    await window.studyfaAPI.saveConfig(config);
+    renderSettings();
+    if (e.target.checked && (communityConfigured || config.community.endpointUrl)) {
+      const r = await window.studyfaAPI.communitySyncNow(true);
+      $('commStatusText').textContent = r?.message || '';
+    }
+  });
+  $('commForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    config.community = { ...(config.community || {}), displayName: $('optCommName').value.trim() };
+    await window.studyfaAPI.saveConfig(config);
+    showStatus('نام نمایشی ذخیره شد', config.community.displayName || 'کاربر بدون نام', 'ok', 1800);
+    renderSettings();
+  });
+  $('commSyncBtn').addEventListener('click', async () => {
+    if (!config.community?.enabled) {
+      showStatus('اول گزینه رضایت را روشن کن', 'تا آمار با اجازه خودت فرستاده شه', 'warn', 2400);
+      return;
+    }
+    const r = await window.studyfaAPI.communitySyncNow(true);
+    $('commStatusText').textContent = r?.message || '';
+    showStatus(r?.ok ? 'آمار ارسال شد!' : 'ارسال نشد', r?.message || '', r?.ok ? 'ok' : 'warn', 2600);
+    if (r?.ok && r.lastSentAt) { config.community.lastSentAt = r.lastSentAt; renderSettings(); }
+  });
   $('updForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = $('updRepoInput').value.trim();
@@ -1117,7 +1164,8 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.2.3';
+    extDir = boot.extDir; appVersion = boot.version || '4.3.0';
+    communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
