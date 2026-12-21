@@ -9,7 +9,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '4.2.2';
+  let appVersion = '4.2.3';
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -1117,7 +1117,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '4.2.2';
+    extDir = boot.extDir; appVersion = boot.version || '4.2.3';
     applyThemeAndPlacement();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);

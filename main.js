@@ -731,7 +731,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v4.2.2 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v4.2.3 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },

@@ -45,9 +45,23 @@ jobs:
             node node_modules/electron/install.js
           }
 
-      - name: Build and publish Windows Setup installer
+      - name: Build Windows Setup installer
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Publish single atomic GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder --win nsis --x64 --publish always
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag -or $tag -eq "main") {
+            $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            $tag = "v$ver"
+          }
+          $exe = (Get-ChildItem "dist/Studyfa-Island-*-Setup.exe" | Select-Object -First 1).FullName
+          $blk = (Get-ChildItem "dist/Studyfa-Island-*-Setup.exe.blockmap" | Select-Object -First 1).FullName
+          $yml = (Resolve-Path "dist/latest.yml").Path
+          gh release create $tag $exe $blk $yml --title "Studyfa Island $tag" --notes "Studyfa Island $tag — ساخته شده توسط Arshnous" --latest
