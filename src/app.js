@@ -1,7 +1,7 @@
 (() => {
   const soundscapes = new window.FocusSoundscapes();
 
-  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
+  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', glassOpacity: 0.92, ambientVisuals: true, cardTemplate: 'emerald', rivalName: '', competitiveAlerts: true, position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
   let communityConfigured = false;
   let liveState = { connected: false, pageType: 'unknown', lessons: [], timerRunning: false, timerPaused: false, timerText: '00:00:00', activeLesson: '', needsVerification: false };
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '6.0.0';
+  let appVersion = '7.0.0';
   let adminUnlocked = false;
   let updateBlocking = false;
   let updateStartPlayed = false;
@@ -140,14 +140,132 @@
     } catch { /* ignore */ }
   }
 
+  const RING_CIRC = 2 * Math.PI * 97;
+  const TAB_ORDER = ['study', 'league', 'group', 'plan'];
+  const AVATAR_GRADS = [
+    'linear-gradient(135deg,#10b981,#047857)',
+    'linear-gradient(135deg,#6366f1,#4f46e5)',
+    'linear-gradient(135deg,#ec4899,#be185d)',
+    'linear-gradient(135deg,#0ea5e9,#0369a1)',
+    'linear-gradient(135deg,#a855f7,#7e22ce)',
+    'linear-gradient(135deg,#f59e0b,#b45309)',
+    'linear-gradient(135deg,#14b8a6,#0f766e)',
+  ];
+  const BADGE_SVGS = {
+    'first-hour': '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    'four-hours': '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
+    'streak-7': '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
+    'streak-20': '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6M2 9h20"/></svg>',
+    'rank-top3': '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    'rank-1': '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M2 18h20v2H2v-2Zm1.5-2L2 6l6 4 4-6 4 6 6-4-1.5 10h-17Z"/></svg>',
+  };
+  const PAUSE_SVG = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+  const PLAY_SVG = '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>';
+  let lastConfettiAt = 0;
+
+  function hashColor(name) {
+    const s = String(name || '؟');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return AVATAR_GRADS[(h >>> 0) % AVATAR_GRADS.length];
+  }
+  function firstGlyph(name) {
+    const clean = String(name || '؟').trim();
+    return clean ? clean.charAt(0).toUpperCase() : '؟';
+  }
+  function buildAvatar(name, isLive = false, small = false) {
+    const av = document.createElement('div');
+    av.className = `avatar-circle${small ? ' sm' : ''}`;
+    av.style.background = hashColor(name);
+    av.textContent = firstGlyph(name);
+    if (isLive) {
+      const ring = document.createElement('span');
+      ring.className = 'live-ring';
+      av.appendChild(ring);
+    }
+    return av;
+  }
+
+  function renderAmbientVisuals() {
+    const layer = $('ambientLayer');
+    if (!layer) return;
+    const enabled = config.settings.ambientVisuals !== false;
+    const kind = enabled ? (config.settings.ambientSound || 'none') : 'none';
+    if (layer.dataset.kind === kind && layer.classList.contains('off') === !enabled) return;
+    layer.dataset.kind = kind;
+    layer.classList.toggle('off', !enabled);
+    layer.innerHTML = '';
+    if (!enabled || kind === 'none') return;
+    if (kind === 'rain') {
+      const drops = [
+        [10, 32, 3.8, -0.4], [22, 42, 4.4, -1.7], [34, 28, 3.5, -2.1],
+        [48, 38, 4.1, -0.9], [61, 34, 3.9, -2.8], [73, 44, 4.6, -1.2],
+        [84, 30, 3.6, -0.2], [92, 36, 4.2, -3.1], [16, 26, 4.0, -2.5],
+      ];
+      for (const [left, h, dur, delay] of drops) {
+        const d = document.createElement('div');
+        d.className = 'amb-drop';
+        d.style.cssText = `left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;`;
+        layer.appendChild(d);
+      }
+    } else if (kind === 'fireplace') {
+      const h = document.createElement('div');
+      h.className = 'amb-hearth';
+      layer.appendChild(h);
+    } else if (kind === 'wind' || kind === 'brown') {
+      const w = document.createElement('div');
+      w.className = 'amb-wave';
+      layer.appendChild(w);
+    }
+  }
+
+  function flashPillPulse() {
+    island.classList.remove('pulse-flash');
+    void island.offsetWidth;
+    island.classList.add('pulse-flash');
+    setTimeout(() => island.classList.remove('pulse-flash'), 900);
+  }
+
+  function fireConfetti(count = 18) {
+    const layer = $('confettiLayer');
+    if (!layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const now = Date.now();
+    if (now - lastConfettiAt < 900) return;
+    lastConfettiAt = now;
+    const palette = ['#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#6ee7b7', '#60a5fa'];
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('i');
+      el.className = 'cf-dot';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const dist = 62 + Math.random() * 110;
+      const dx = `${Math.round(Math.cos(angle) * dist)}px`;
+      const dy = `${Math.round(Math.sin(angle) * dist - 22)}px`;
+      const rot = `${Math.round((Math.random() - 0.5) * 320)}deg`;
+      el.style.cssText = `background:${palette[i % palette.length]};--dx:${dx};--dy:${dy};--rot:${rot};border-radius:${i % 3 === 0 ? '50%' : '2px'};animation-delay:${Math.round(Math.random() * 80)}ms;`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    }
+    flashPillPulse();
+  }
+
   function applyThemeAndPlacement() {
     const t = config.settings.theme || 'obsidian';
+    const op = Math.max(0.65, Math.min(1, Number(config.settings.glassOpacity ?? 0.92)));
     document.documentElement.dataset.theme = t;
+    document.documentElement.style.setProperty('--glass-opacity', String(op));
     stage.dataset.pos = config.settings.position || 'top-center';
     island.classList.toggle('auto-hide', Boolean(config.settings.autoHide));
     document.querySelectorAll('[data-pick-theme]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pickTheme === t);
     });
+    const tpl = config.settings.cardTemplate || 'emerald';
+    document.querySelectorAll('[data-card-tpl]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cardTpl === tpl);
+    });
+    renderAmbientVisuals();
   }
 
   function restingMode() {
@@ -157,6 +275,7 @@
   function setMode(next, opts = {}) {
     if (updateBlocking && next !== 'update') return;
     clearTimeout(statusTimer);
+    if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
     if (next !== 'listening' && isListening) stopRecording(false);
     mode = next;
     island.dataset.mode = next;
@@ -168,6 +287,7 @@
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
+    else if (next === 'idle' || next === 'timer') { renderPills(); }
     else if (next === 'ask') { renderAsk(); if (opts.focus) setTimeout(() => $('askInput').focus(), 60); }
     else if (next === 'settings') renderSettings();
     else if (next === 'onboarding') { renderAcademy(); welcomePlayed = true; playVoiceLine('welcome'); }
@@ -211,14 +331,59 @@
 
   function getLessons() {
     const out = [], seen = new Set();
-    for (const l of [...(liveState.lessons || []), ...(config.lessons || [])]) {
+    const hidden = new Set((config.hiddenLessons || []).map((x) => normalizeFa(x)));
+    // Prioritize local config.lessons so user pinning & renaming take effect immediately!
+    for (const l of [...(config.lessons || []), ...(liveState.lessons || [])]) {
       const c = String(l || '').trim();
       const n = normalizeFa(c);
-      if (!c || !n || seen.has(n)) continue;
+      if (!c || !n || hidden.has(n) || seen.has(n)) continue;
       seen.add(n);
       out.push(c);
     }
-    return out.slice(0, 18);
+    return out.slice(0, 22);
+  }
+
+  let ctxLessonName = '';
+  function closeLessonCtx() {
+    const m = $('lessonCtxMenu');
+    if (m) m.hidden = true;
+    if ($('lctxRenameForm')) $('lctxRenameForm').hidden = true;
+    ctxLessonName = '';
+  }
+  function openLessonCtx(e, lessonName) {
+    e.preventDefault();
+    e.stopPropagation();
+    const m = $('lessonCtxMenu');
+    if (!m) return;
+    ctxLessonName = lessonName;
+    $('lctxTitle').textContent = lessonName;
+    $('lctxStartLbl').textContent = liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== lessonName ? 'تعویض به این درس' : 'شروع مطالعه';
+    $('lctxRenameForm').hidden = true;
+    m.hidden = false;
+    const ir = island.getBoundingClientRect();
+    const mw = m.offsetWidth || 186;
+    const mh = m.offsetHeight || 168;
+    const left = Math.max(8, Math.min(ir.width - mw - 8, e.clientX - ir.left - mw / 2));
+    const top = Math.max(8, Math.min(ir.height - mh - 8, e.clientY - ir.top - mh - 6));
+    m.style.left = `${Math.round(left)}px`;
+    m.style.top = `${Math.round(top)}px`;
+  }
+  async function addQuickLesson(raw) {
+    const clean = String(raw || '').trim();
+    if (clean.length < 2) return false;
+    if (JUNK_LESSON_SET.has(clean)) { showStatus('این نام مجاز نیست', '', 'warn', 1800); return false; }
+    const norm = normalizeFa(clean);
+    config.hiddenLessons = (config.hiddenLessons || []).filter((x) => normalizeFa(x) !== norm);
+    const list = Array.isArray(config.lessons) ? config.lessons.slice() : [];
+    const existingIdx = list.findIndex((x) => normalizeFa(x) === norm);
+    if (existingIdx >= 0) list.splice(existingIdx, 1);
+    list.unshift(clean);
+    config.lessons = list.slice(0, 28);
+    await window.studyfaAPI.saveConfig(config);
+    renderHub();
+    if (mode === 'ask') renderAsk();
+    showStatus(`«${clean}» اضافه شد!`, 'از الان روی نوار سریع در دسترسه', 'ok', 2000);
+    return true;
   }
 
   function getLeagueShortText() {
@@ -238,6 +403,9 @@
   // Render Hub & Tabs
   // -------------------------------------------------------------------------
   function syncTabs() {
+    const idx = Math.max(0, TAB_ORDER.indexOf(activeTab));
+    const nav = document.querySelector('.seg-tabs');
+    if (nav) nav.dataset.tabIdx = String(idx);
     document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
     document.querySelectorAll('.tab-pane').forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
   }
@@ -253,14 +421,238 @@
       $('idleRank').textContent = `#${toFa(rank)}`;
       $('timerRank').textContent = `#${toFa(rank)}`;
     }
+    const grpLiveCount = Array.isArray(social.group?.liveMembers) ? social.group.liveMembers.length : 0;
+    const showGrp = grpLiveCount > 0;
+    $('idleGrp').hidden = !showGrp;
+    $('timerGrp').hidden = !showGrp;
+    if (showGrp) {
+      $('idleGrp').querySelector('span').textContent = `${toFa(grpLiveCount)} گروه`;
+      $('timerGrp').querySelector('span').textContent = `${toFa(grpLiveCount)}`;
+    }
+    const goalSec = Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60);
+    const pct = Math.min(100, Math.round(((stats.totalSeconds || 0) / goalSec) * 100));
+    if ($('idleMiniGoal')) $('idleMiniGoal').style.width = `${pct}%`;
+    if ($('timerMiniGoal')) $('timerMiniGoal').style.width = `${pct}%`;
+
     $('timerDot').className = liveState.timerPaused && !liveState.timerRunning ? 'dot paused' : 'dot';
     $('timerLesson').textContent = liveState.activeLesson || 'مطالعه';
     $('timerDigits').textContent = liveState.timerText || '00:00:00';
-    $('pillPauseBtn').textContent = liveState.timerRunning ? '⏸' : '▶';
+    const pIcon = $('pillPauseIcon');
+    if (pIcon) pIcon.innerHTML = liveState.timerRunning ? PAUSE_SVG : PLAY_SVG;
+  }
+
+  function renderPodiumAndRows(container, items, opts = {}) {
+    container.innerHTML = '';
+    if (!items.length) return;
+    // Top 3 elevated 3-column podium: RTL grid child order = #2 (right), #1 (center), #3 (left)
+    const top = items.slice(0, 3);
+    const order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : [top[0]];
+    const grid = document.createElement('div');
+    grid.className = 'podium-grid';
+    if (order.length < 3) grid.style.gridTemplateColumns = order.length === 2 ? '1fr 1.14fr' : '1fr';
+    for (const item of order) {
+      const rank = item.rank;
+      const card = document.createElement('div');
+      card.className = `pod-card${rank === 1 ? ' first' : rank === 3 ? ' r3' : ''}${item.isMe ? ' is-me' : ''}`;
+      if (rank === 1) {
+        const crown = document.createElement('div');
+        crown.className = 'pod-crown';
+        crown.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 18h20v2H2v-2Zm1.5-2L2 6l6 4 4-6 4 6 6-4-1.5 10h-17Z"/></svg>';
+        card.appendChild(crown);
+      } else {
+        const badge = document.createElement('span');
+        badge.className = `pod-rank r${rank}`;
+        badge.textContent = toFa(rank);
+        card.appendChild(badge);
+      }
+      card.appendChild(buildAvatar(item.name, Boolean(item.isLive)));
+      if (opts.onPinRival && !item.isMe) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `rival-pin-btn pod-pin${item.isRival ? ' active' : ''}`;
+        pb.title = item.isRival ? 'لغو دوئل' : 'انتخاب به‌عنوان رقیب امروز';
+        pb.innerHTML = SWORD_SVG;
+        pb.addEventListener('click', (e) => { e.stopPropagation(); opts.onPinRival(item.name); });
+        card.appendChild(pb);
+      }
+      const nm = document.createElement('strong');
+      nm.textContent = item.isMe ? `${item.name} (شما)` : item.name;
+      if (item.sub) nm.title = item.sub;
+      const val = document.createElement('span');
+      val.className = 'pod-val';
+      val.textContent = item.valText;
+      card.appendChild(nm);
+      card.appendChild(val);
+      grid.appendChild(card);
+    }
+    container.appendChild(grid);
+
+    // Ranks 4+ sleek list rows with numeric rank & optional lesson breakdown
+    for (const item of items.slice(3, opts.maxRows || 12)) {
+      const row = document.createElement('div');
+      row.className = `podium-row${item.isMe ? ' is-me' : ''}`;
+      const rNum = document.createElement('span');
+      rNum.className = 'row-rank';
+      rNum.textContent = toFa(item.rank);
+      row.appendChild(rNum);
+      row.appendChild(buildAvatar(item.name, Boolean(item.isLive), true));
+      const mid = document.createElement('div');
+      mid.className = 'row-mid';
+      const nm = document.createElement('strong');
+      nm.textContent = item.isMe ? `${item.name} (شما)` : item.name;
+      mid.appendChild(nm);
+      if (item.sub) {
+        const sub = document.createElement('span');
+        sub.className = 'lesson-sub';
+        sub.textContent = item.sub;
+        mid.appendChild(sub);
+      }
+      const right = document.createElement('span');
+      right.className = `row-right${item.rank <= 5 ? '' : ' muted'}`;
+      right.textContent = item.valText;
+      row.appendChild(mid);
+      row.appendChild(right);
+      if (opts.onPinRival && !item.isMe) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = `rival-pin-btn${item.isRival ? ' active' : ''}`;
+        pb.title = item.isRival ? 'لغو دوئل' : 'انتخاب به‌عنوان رقیب امروز';
+        pb.innerHTML = SWORD_SVG;
+        pb.addEventListener('click', (e) => { e.stopPropagation(); opts.onPinRival(item.name); });
+        row.appendChild(pb);
+      }
+      container.appendChild(row);
+    }
   }
 
   let dailyBoard = [];
   let dailyBoardLoading = false;
+  let lastBoardSnap = null;
+  const lastAlertByKey = {};
+  const SWORD_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+  const JUNK_LESSON_SET = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
+
+  function shortDurFa(mins) {
+    const n = Math.max(0, Math.round(Number(mins) || 0));
+    const h = Math.floor(n / 60), r = n % 60;
+    if (h > 0 && r > 0) return `${toFa(h)}س ${toFa(r)}د`;
+    if (h > 0) return `${toFa(h)}س`;
+    return `${toFa(r)}د`;
+  }
+
+  function parseLessonsLocal(raw) {
+    const items = [];
+    for (const part of String(raw || '').split(/[|،;\n]+/)) {
+      const m = part.trim().match(/^(.+?)\s*[:：]\s*(.+)$/);
+      if (!m) continue;
+      const name = m[1].trim();
+      if (!name || name.length < 2 || JUNK_LESSON_SET.has(name)) continue;
+      const dr = toEn(m[2]).replace('٫', '.');
+      let mins = 0;
+      const hM = dr.match(/(\d+(?:\.\d+)?)\s*(?:ساعت|س|h)/i);
+      const mM = dr.match(/(\d+)\s*(?:دقیقه|د|m)/i);
+      if (hM) mins += Math.round(parseFloat(hM[1]) * 60);
+      if (mM) mins += parseInt(mM[1], 10);
+      if (!hM && !mM) { const nM = dr.match(/(\d+)/); if (nM) mins = parseInt(nM[1], 10); }
+      if (mins > 0) items.push({ name, mins });
+    }
+    return items.sort((a, b) => b.mins - a.mins);
+  }
+
+  function alertThrottled(key, fn, cooldownMs = 30 * 60 * 1000) {
+    const now = Date.now();
+    if (lastAlertByKey[key] && now - lastAlertByKey[key] < cooldownMs) return;
+    lastAlertByKey[key] = now;
+    fn();
+  }
+
+  function checkCompetitiveAlerts(prevBoard, nextBoard) {
+    if (!prevBoard || !nextBoard.length || config.settings.competitiveAlerts === false) return;
+    const myName = config.community?.isAbadiStudent ? normalizeFa(config.community?.displayName || '') : '';
+    if (!myName) return;
+    const prevMyIdx = prevBoard.findIndex((r) => normalizeFa(r.displayName) === myName);
+    const nextMyIdx = nextBoard.findIndex((r) => normalizeFa(r.displayName) === myName);
+    if (prevMyIdx < 0 || nextMyIdx < 0) return;
+    const myMins = Number(nextBoard[nextMyIdx].todayMinutes || 0);
+
+    // 1. Climbed to #1 in Mr. Abadi class!
+    if (prevMyIdx > 0 && nextMyIdx === 0) {
+      alertThrottled('rank1', () => {
+        showStatus('قهرمان امروز کلاس شدی!', 'الان نفر اول لیگ کلاسی آقای ابدی هستی', 'ok', 4200);
+        playVoiceLine('rank_1');
+        fireConfetti(22);
+      }, 15 * 60 * 1000);
+      return;
+    }
+
+    // 2. Overtake pinned rival!
+    const rivalKey = normalizeFa(config.settings.rivalName || '');
+    if (rivalKey) {
+      const prevR = prevBoard.find((x) => normalizeFa(x.displayName) === rivalKey);
+      const nextR = nextBoard.find((x) => normalizeFa(x.displayName) === rivalKey);
+      if (prevR && nextR) {
+        const prevDiff = Number(prevBoard[prevMyIdx].todayMinutes || 0) - Number(prevR.todayMinutes || 0);
+        const nextDiff = myMins - Number(nextR.todayMinutes || 0);
+        if (prevDiff < 0 && nextDiff >= 0) {
+          alertThrottled(`beat:${rivalKey}`, () => {
+            showStatus(`از ${nextR.displayName} جلو زدی!`, `${shortDurFa(nextDiff)} جلو افتادی`, 'ok', 4200);
+            fireConfetti(20);
+          });
+        }
+      }
+    }
+
+    // 3. Someone overtook you OR crept within 15 minutes behind!
+    if (nextMyIdx > prevMyIdx) {
+      const overtaker = nextBoard[nextMyIdx - 1];
+      if (overtaker) {
+        alertThrottled(`overtake:${normalizeFa(overtaker.displayName)}`, () => {
+          showStatus(`هشدار! ${overtaker.displayName} ازت جلو زد`, `فقط ${shortDurFa(Math.max(1, (overtaker.todayMinutes || 0) - myMins))} عقبی — جبرانش کن!`, 'warn', 4200);
+        });
+      }
+    } else if (nextMyIdx + 1 < nextBoard.length) {
+      const chaser = nextBoard[nextMyIdx + 1];
+      const gap = myMins - Number(chaser.todayMinutes || 0);
+      if (gap > 0 && gap <= 15) {
+        alertThrottled(`close:${normalizeFa(chaser.displayName)}`, () => {
+          showStatus(`${chaser.displayName} نزدیکت شد!`, `فقط ${shortDurFa(gap)} باهات فاصله داره`, 'warn', 3800);
+        });
+      }
+    }
+  }
+
+  async function toggleRival(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    const isSame = normalizeFa(config.settings.rivalName || '') === normalizeFa(clean);
+    config.settings.rivalName = isSame ? '' : clean;
+    await window.studyfaAPI.saveConfig(config);
+    renderRivalBar();
+    renderDailyBoard();
+    showStatus(isSame ? 'دوئل لغو شد' : `${clean} رقیب امروزت شد!`, isSame ? '' : 'نوار مقایسه زنده توی تب مطالعه اضافه شد', 'ok', 2200);
+  }
+
+  function renderRivalBar() {
+    const bar = $('rivalBar');
+    if (!bar) return;
+    const rKey = normalizeFa(config.settings.rivalName || '');
+    if (!rKey || !dailyBoard.length) { bar.hidden = true; return; }
+    const rival = dailyBoard.find((x) => normalizeFa(x.displayName) === rKey);
+    if (!rival) { bar.hidden = true; return; }
+    const myName = config.community?.isAbadiStudent ? normalizeFa(config.community?.displayName || '') : '';
+    const meRow = myName ? dailyBoard.find((x) => normalizeFa(x.displayName) === myName) : null;
+    const myMin = Math.max(Math.round((stats.totalSeconds || 0) / 60), Number(meRow?.todayMinutes || 0));
+    const rvMin = Number(rival.todayMinutes || 0);
+    const diff = myMin - rvMin;
+    bar.hidden = false;
+    $('rivalNames').textContent = `تو ${shortDurFa(myMin)} ⇄ ${rival.displayName} ${shortDurFa(rvMin)}`;
+    const gapEl = $('rivalGap');
+    gapEl.className = `rival-gap${diff >= 0 ? ' ahead' : ''}`;
+    gapEl.textContent = diff > 0 ? `${shortDurFa(diff)} جلویی!` : diff < 0 ? `${shortDurFa(Math.abs(diff))} عقبی` : 'برابر!';
+    const pct = myMin + rvMin > 0 ? Math.max(8, Math.min(92, Math.round((myMin / (myMin + rvMin)) * 100))) : 50;
+    $('rivalFill').style.width = `${pct}%`;
+  }
+
   async function loadDailyBoard(silent = true) {
     if (dailyBoardLoading) return;
     dailyBoardLoading = true;
@@ -268,14 +660,49 @@
     try {
       const r = await window.studyfaAPI.communityGetBoard();
       if (r?.ok && Array.isArray(r.board)) {
-        // Strictly show ONLY Mr. Abadi students in the class leaderboard!
-        dailyBoard = r.board
+        const nextBoard = r.board
           .filter((x) => Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')))
           .sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+        checkCompetitiveAlerts(lastBoardSnap, nextBoard);
+        lastBoardSnap = nextBoard;
+        dailyBoard = nextBoard;
       }
     } catch { /* ignore */ }
     dailyBoardLoading = false;
     renderDailyBoard();
+    renderRivalBar();
+  }
+
+  function formatLessonsTextFa(raw) {
+    const items = parseLessonsLocal(raw);
+    if (!items.length) return String(raw || '');
+    return items.map((x) => `${x.name}: ${shortDurFa(x.mins)}`).join(' • ');
+  }
+
+  function renderSubjectKings() {
+    const box = $('subjectKingsBox');
+    const list = $('subjectKingsList');
+    if (!box || !list) return;
+    const leaders = new Map();
+    for (const r of dailyBoard) {
+      const nm = String(r.displayName || '').trim() || 'کاربر';
+      for (const it of parseLessonsLocal(r.lessonsText)) {
+        const prev = leaders.get(it.name);
+        if (!prev || it.mins > prev.mins) leaders.set(it.name, { lesson: it.name, name: nm, mins: it.mins });
+      }
+    }
+    const kings = Array.from(leaders.values()).sort((a, b) => b.mins - a.mins).slice(0, 6);
+    box.hidden = kings.length === 0;
+    list.innerHTML = '';
+    for (const k of kings) {
+      const pill = document.createElement('span');
+      pill.className = 'king-pill';
+      pill.innerHTML = `<b></b><span></span><em></em>`;
+      pill.querySelector('b').textContent = k.lesson;
+      pill.querySelector('span').textContent = k.name;
+      pill.querySelector('em').textContent = shortDurFa(k.mins);
+      list.appendChild(pill);
+    }
   }
 
   function renderDailyBoard() {
@@ -292,43 +719,35 @@
     $('dailyRankHeadline').textContent = myIdx >= 0
       ? `رتبه ${toFa(myIdx + 1)} در لیگ کلاسی بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
       : `برترین‌های کلاس آقای ابدی (${toFa(dailyBoard.length)} نفر)`;
-    dailyBoard.slice(0, 12).forEach((r, i) => {
-      const row = document.createElement('div');
-      row.className = 'podium-row';
-      row.style.flexDirection = 'column';
-      row.style.alignItems = 'stretch';
-      const top = document.createElement('div');
-      top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;';
-      const badge = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : toFa(i + 1);
-      const isMe = myIdx === i;
-      const left = document.createElement('span');
-      left.style.cssText = 'display:flex;align-items:center;gap:6px;';
-      left.innerHTML = `<span>${badge}</span><strong></strong>`;
-      left.querySelector('strong').textContent = `${r.displayName || 'کاربر'}${isMe ? ' (شما)' : ''}`;
-      const right = document.createElement('span');
-      right.textContent = `${fmtWords((r.todayMinutes || 0) * 60)}${r.streakDays ? ` • ${toFa(r.streakDays)} روز` : ''}`;
-      top.appendChild(left); top.appendChild(right);
-      row.appendChild(top);
-      if (r.lessonsText) {
-        const ls = document.createElement('span');
-        ls.className = 'lesson-sub';
-        ls.textContent = `درس‌ها: ${r.lessonsText}`;
-        row.appendChild(ls);
-      }
-      list.appendChild(row);
+    const liveSet = new Set((social.group?.liveMembers || []).map((m) => normalizeFa(m.name)));
+    const rivalKey = normalizeFa(config.settings.rivalName || '');
+    const boardItems = dailyBoard.slice(0, 12).map((r, i) => {
+      const nm = r.displayName || 'کاربر';
+      return {
+        rank: i + 1,
+        name: nm,
+        isMe: myIdx === i,
+        isRival: Boolean(rivalKey && normalizeFa(nm) === rivalKey),
+        isLive: liveSet.has(normalizeFa(nm)) || (myIdx === i && liveState.timerRunning),
+        valText: `${fmtWords((r.todayMinutes || 0) * 60)}`,
+        sub: r.lessonsText ? formatLessonsTextFa(r.lessonsText) : (r.streakDays ? `${toFa(r.streakDays)} روز استریک` : ''),
+      };
     });
+    renderPodiumAndRows(list, boardItems, { maxRows: 12, onPinRival: toggleRival });
+    renderSubjectKings();
+    renderRivalBar();
   }
 
   function renderGroupTab() {
     const g = social.group;
     if (!g || !g.name) {
-      $('grpName').textContent = 'در حال دریافت گروه…';
+      $('grpName').textContent = 'گروهی ثبت نشده';
       $('grpMeta').textContent = 'گروه مطالعه در استادیفا';
-      $('grpSub').textContent = 'روی ↻ بزن تا اعضای زنده اتاق مطالعه لود بشن';
+      $('grpSub').textContent = 'اگر عضو گروهی هستی روی به‌روزرسانی بزن تا گروه خودت لود بشه';
       $('grpCopyCodeBtn').hidden = true;
       $('grpWeek').textContent = '—'; $('grpMonth').textContent = '—'; $('grpAvg').textContent = '—';
       $('grpLiveCount').textContent = '۰ نفر';
-      $('grpLiveList').innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز گروهی لود نشده — اگر عضو گروهی هستی روی ↻ بزن</div>`;
+      $('grpLiveList').innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز عضو گروهی در استادیفا نیستی یا هنوز همگام نشده — هر کس گروه خودش را می‌بیند</div>`;
       $('grpOfflineList').innerHTML = '';
       return;
     }
@@ -340,7 +759,7 @@
     $('grpMonth').textContent = g.monthText || '—';
     $('grpAvg').textContent = g.avgWeekText || '—';
     const live = g.liveMembers || [];
-    $('grpLiveCount').textContent = `${toFa(live.length)} نفر زنده`;
+    $('grpLiveCount').textContent = `${toFa(live.length)} زنده`;
     const liveEl = $('grpLiveList');
     liveEl.innerHTML = '';
     if (!live.length) {
@@ -349,13 +768,17 @@
       for (const m of live) {
         const row = document.createElement('div');
         row.className = 'friend-row';
+        const left = document.createElement('div');
+        left.className = 'f-left';
+        left.appendChild(buildAvatar(m.name, true, true));
         const info = document.createElement('div');
         info.className = 'friend-info';
         info.innerHTML = `<strong></strong><span><span class="grp-clock"></span><i style="font-style:normal;"></i></span>`;
         info.querySelector('strong').textContent = m.name;
         info.querySelector('.grp-clock').textContent = m.elapsed || '';
         info.querySelector('i').textContent = m.lesson || 'در حال مطالعه';
-        row.appendChild(info);
+        left.appendChild(info);
+        row.appendChild(left);
         if (Array.isArray(m.cheers) && m.cheers.length > 0) {
           const cRow = document.createElement('div');
           cRow.className = 'cheer-row';
@@ -368,13 +791,19 @@
               const res = await window.studyfaAPI.cheerFriend({ name: m.name, cheer: ch.title || 'آفرین' });
               cb.disabled = false;
               showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2000);
-              if (res?.ok) playVoiceLine('cheer');
+              if (res?.ok) { playVoiceLine('cheer'); fireConfetti(14); }
               else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
               else playVoiceLine('error_generic');
             });
             cRow.appendChild(cb);
           }
           row.appendChild(cRow);
+        } else {
+          const meTag = document.createElement('span');
+          meTag.className = 'card-sub';
+          meTag.style.fontSize = '10px';
+          meTag.textContent = normalizeFa(m.name) === normalizeFa(social.userName || '') ? 'شما' : '';
+          row.appendChild(meTag);
         }
         liveEl.appendChild(row);
       }
@@ -384,9 +813,16 @@
     for (const o of (g.offlineMembers || []).slice(0, 12)) {
       const r = document.createElement('div');
       r.className = 'podium-row';
-      r.innerHTML = `<strong></strong><span></span>`;
-      r.querySelector('strong').textContent = o.name;
-      r.querySelector('span').textContent = o.todayText || '';
+      r.appendChild(buildAvatar(o.name, false, true));
+      const mid = document.createElement('div');
+      mid.className = 'row-mid';
+      const nm = document.createElement('strong');
+      nm.textContent = o.name;
+      const sub = document.createElement('span');
+      sub.className = 'lesson-sub';
+      sub.textContent = o.todayText || '';
+      mid.appendChild(nm); mid.appendChild(sub);
+      r.appendChild(mid);
       offEl.appendChild(r);
     }
   }
@@ -412,26 +848,31 @@
       $('connText').textContent = 'آماده‌سازی';
     }
 
-    // Tab 1: Study
+    // Tab 1: Study Focus Ring
     const active = liveState.timerRunning || liveState.timerPaused;
     $('hubIdleActions').hidden = active;
     $('hubActiveActions').hidden = !active;
+    const ringStage = $('ringStage');
+    if (ringStage) ringStage.dataset.state = liveState.timerRunning ? 'running' : liveState.timerPaused ? 'paused' : 'idle';
     $('hubStateLabel').textContent = liveState.timerRunning
       ? `${liveState.activeLesson || 'مطالعه'} • در حال مطالعه`
       : liveState.timerPaused
       ? `${liveState.activeLesson || 'مطالعه'} • متوقف شده`
       : 'آماده شروع مطالعه';
-    $('hubBigDigits').textContent = active ? (liveState.timerText || '00:00:00') : fmtHM(stats.totalSeconds) + ':00';
-    if (!active) $('hubBigDigits').textContent = '00:00:00';
-    $('hubPauseBtn').textContent = liveState.timerRunning ? 'مکث' : 'ادامه';
+    $('hubBigDigits').textContent = active ? (liveState.timerText || '00:00:00') : '00:00:00';
+    if ($('hubPauseLabel')) $('hubPauseLabel').textContent = liveState.timerRunning ? 'مکث' : 'ادامه';
+    if ($('hubPauseIcon')) $('hubPauseIcon').innerHTML = liveState.timerRunning ? PAUSE_SVG : PLAY_SVG;
 
     const goalSec = Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60);
     const pct = Math.min(100, Math.round(((stats.totalSeconds || 0) / goalSec) * 100));
     $('hubGoalFill').style.width = `${pct}%`;
-    $('hubGoalText').textContent = `${fmtHM(stats.totalSeconds)} از ${fmtHM(goalSec)} (${toFa(pct)}٪)`;
+    const ringArc = $('hubRingArc');
+    if (ringArc) ringArc.setAttribute('stroke-dashoffset', String(Math.max(0, RING_CIRC * (1 - pct / 100))));
+    $('hubGoalText').textContent = `هدف روزانه: ${toFa(pct)}٪ تکمیل شده`;
 
     $('hubLeagueLabel').textContent = social.league?.leagueName || 'لیگ هفتگی';
     $('hubLeagueVal').textContent = getLeagueShortText();
+    renderRivalBar();
 
     // Voice banner
     renderVoiceUI();
@@ -443,6 +884,7 @@
       b.type = 'button';
       b.className = `l-chip${active && liveState.activeLesson === l ? ' active' : ''}`;
       b.textContent = l;
+      b.title = 'کلیک: شروع/تعویض • راست‌کلیک: پین/تغییر نام/حذف';
       b.addEventListener('click', () => {
         if (liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== l) {
           perform('switch_lesson', { lesson: l, finishPrevious: false });
@@ -450,15 +892,27 @@
           perform('start_timer', { lesson: l });
         }
       });
+      b.addEventListener('contextmenu', (e) => openLessonCtx(e, l));
       strip.appendChild(b);
     }
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'l-chip add-chip';
+    addBtn.title = 'افزودن درس جدید';
+    addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+    addBtn.addEventListener('click', () => {
+      const f = $('quickLessonForm');
+      f.hidden = !f.hidden;
+      if (!f.hidden) { $('quickLessonInput').value = ''; setTimeout(() => $('quickLessonInput').focus(), 40); }
+    });
+    strip.appendChild(addBtn);
 
     // Tab 2: League, Daily Class Rank & Friends
     renderDailyBoard();
     renderGroupTab();
     const lg = social.league;
     if (lg && lg.myRank) {
-      $('lgTier').textContent = `${lg.leagueName || 'لیگ هفتگی'}${lg.timeLeft ? ` • ${lg.timeLeft} تا پایان` : ''}`;
+      $('lgTier').textContent = `${lg.leagueName || 'لیگ هفتگی'}${lg.timeLeft ? ` | ${lg.timeLeft} تا پایان` : ''}`;
       $('lgHeadline').textContent = lg.myRank === 1
         ? `نفر اول لیگ! (${lg.myWeeklyText || ''})`
         : `رتبه ${toFa(lg.myRank)} — ${fmtWords(lg.gapToFirstSeconds)} تا نفر اول`;
@@ -466,18 +920,17 @@
       const barPct = lg.myRank === 1 ? 100 : (lg.firstPlace?.seconds > 0 ? Math.min(98, Math.round((lg.myWeeklySeconds / lg.firstPlace.seconds) * 100)) : 50);
       $('lgGapBar').style.width = `${barPct}%`;
       const pod = $('lgPodium');
-      pod.innerHTML = '';
-      for (const p of lg.podium || []) {
-        const row = document.createElement('div');
-        row.className = 'podium-row';
-        const medal = p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : '🥉';
-        row.innerHTML = `<span>${medal}</span><strong></strong><span></span>`;
-        row.querySelector('strong').textContent = p.name;
-        row.querySelectorAll('span')[1].textContent = p.timeText;
-        pod.appendChild(row);
-      }
+      const liveSet = new Set((social.group?.liveMembers || []).map((m) => normalizeFa(m.name)));
+      const lgItems = (lg.podium || []).map((p, idx) => ({
+        rank: p.rank || idx + 1,
+        name: p.name,
+        isMe: normalizeFa(p.name) === normalizeFa(social.userName || ''),
+        isLive: liveSet.has(normalizeFa(p.name)),
+        valText: p.timeText || '',
+      }));
+      renderPodiumAndRows(pod, lgItems, { maxRows: 5 });
     } else {
-      $('lgHeadline').textContent = 'روی ↻ بزن تا لیگ همگام شه';
+      $('lgHeadline').textContent = 'روی به‌روزرسانی بزن تا لیگ همگام شه';
       $('lgGapBar').style.width = '10%';
       $('lgPodium').innerHTML = '';
     }
@@ -490,11 +943,15 @@
       for (const f of social.friends) {
         const row = document.createElement('div');
         row.className = 'friend-row';
+        const left = document.createElement('div');
+        left.className = 'f-left';
+        left.appendChild(buildAvatar(f.name, Boolean(f.isLive), true));
         const info = document.createElement('div');
         info.className = 'friend-info';
         info.innerHTML = `<strong></strong><span></span>`;
         info.querySelector('strong').textContent = f.name;
         info.querySelector('span').textContent = [f.lesson, f.elapsed].filter(Boolean).join(' • ') || (f.isLive ? 'در حال مطالعه' : 'آنلاین');
+        left.appendChild(info);
         const cRow = document.createElement('div');
         cRow.className = 'cheer-row';
         for (const ch of (f.cheers || []).slice(0, 5)) {
@@ -508,13 +965,13 @@
             const res = await window.studyfaAPI.cheerFriend({ name: f.name, cheer: ch.title || 'آفرین' });
             cb.disabled = false;
             showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2200);
-            if (res?.ok) playVoiceLine('cheer');
+            if (res?.ok) { playVoiceLine('cheer'); fireConfetti(14); }
             else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
             else playVoiceLine('error_generic');
           });
           cRow.appendChild(cb);
         }
-        row.appendChild(info);
+        row.appendChild(left);
         row.appendChild(cRow);
         fl.appendChild(row);
       }
@@ -525,6 +982,20 @@
     $('kpiToday').textContent = fmtHM(stats.totalSeconds);
     $('kpiStreak').textContent = `${toFa(stats.streak || 0)} روز`;
     $('kpiRecord').textContent = stats.recordSeconds > 0 ? fmtHM(stats.recordSeconds) : '—';
+    if ($('kpiFocus')) {
+      const fs = stats.focusScore;
+      $('kpiFocus').textContent = fs != null ? `${toFa(fs)}٪` : '—';
+      $('kpiFocus').title = `حواس‌پرتی امروز: ${toFa(stats.distractions || 0)} • طولانی‌ترین تمرکز: ${fmtWords(stats.longestBlockSec || 0)}`;
+    }
+    if (stats.tier && $('tierName')) {
+      $('tierName').textContent = stats.tier.name;
+      $('tierName').style.color = stats.tier.color || 'var(--accent)';
+      $('tierNext').textContent = stats.tier.nextName
+        ? `${toFa(stats.tier.hoursToNext)} ساعت تا ${stats.tier.nextName}`
+        : `بالاترین رده (${toFa(stats.tier.monthHours)} ساعت ماه)`;
+      $('tierFill').style.width = `${stats.tier.pct || 0}%`;
+      $('tierFill').style.background = `linear-gradient(90deg, ${stats.tier.color || 'var(--accent)'}, var(--accent-bright))`;
+    }
     $('monthTotalTag').textContent = `۳۰ روز اخیر: ${fmtWords(stats.monthTotalSeconds || 0)}`;
 
     const wc = $('weekChart');
@@ -550,7 +1021,8 @@
       const tile = document.createElement('div');
       tile.className = `badge-tile${b.unlocked ? ' on' : ''}`;
       tile.title = b.desc;
-      tile.innerHTML = `<i>${b.icon}</i><strong>${b.title}</strong>`;
+      tile.innerHTML = `${BADGE_SVGS[b.id] || BADGE_SVGS['first-hour']}<strong></strong>`;
+      tile.querySelector('strong').textContent = b.title;
       bg.appendChild(tile);
     }
 
@@ -568,7 +1040,7 @@
       row.className = `task-item${t.done ? ' done' : ''}`;
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.checked = Boolean(t.done);
-      cb.addEventListener('change', async () => { t.done = cb.checked; await window.studyfaAPI.saveTasks(tasks); if (t.done) playVoiceLine('task_done'); renderTasks(); });
+      cb.addEventListener('change', async () => { t.done = cb.checked; await window.studyfaAPI.saveTasks(tasks); if (t.done) { playVoiceLine('task_done'); fireConfetti(14); } renderTasks(); });
       const sp = document.createElement('span'); sp.textContent = t.text;
       const del = document.createElement('button'); del.type = 'button'; del.textContent = '×';
       del.addEventListener('click', async () => { tasks.splice(idx, 1); await window.studyfaAPI.saveTasks(tasks); renderTasks(); });
@@ -587,7 +1059,9 @@
     for (const l of getLessons()) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'l-chip'; b.textContent = l;
+      b.title = 'کلیک: انتخاب • راست‌کلیک: مدیریت';
       b.addEventListener('click', () => submitAsk(l));
+      b.addEventListener('contextmenu', (e) => openLessonCtx(e, l));
       box.appendChild(b);
     }
   }
@@ -678,6 +1152,10 @@
 
   async function renderSettings() {
     applyThemeAndPlacement();
+    const opPct = Math.round(Math.max(0.65, Math.min(1, Number(config.settings.glassOpacity ?? 0.92))) * 100);
+    if ($('optOpacity')) $('optOpacity').value = String(opPct);
+    if ($('optOpacityVal')) $('optOpacityVal').textContent = `${toFa(opPct)}٪`;
+    if ($('optAmbientVisuals')) $('optAmbientVisuals').checked = config.settings.ambientVisuals !== false;
     $('optPosition').value = config.settings.position || 'top-center';
     $('optAutoHide').checked = Boolean(config.settings.autoHide);
     $('optGuardMode').value = config.settings.focusGuardMode || 'strict';
@@ -686,6 +1164,7 @@
     $('optConn').value = config.settings.connectionMode || 'embedded';
     $('extRow').hidden = config.settings.connectionMode !== 'chrome';
     $('optVerify').checked = Boolean(config.settings.verificationAlert);
+    if ($('optCompAlerts')) $('optCompAlerts').checked = config.settings.competitiveAlerts !== false;
     $('optAutoListen').checked = Boolean(config.settings.autoListenFollowUp);
     $('optVoicePrompts').checked = config.settings.voicePrompts !== false;
     $('optChimes').checked = Boolean(config.settings.soundChimes);
@@ -738,71 +1217,155 @@
   }
 
   // -------------------------------------------------------------------------
-  // Nightly Shareable Summary Card Canvas (@Arshnous)
+  // Nightly Shareable Summary Card v2 (3 Templates + Lesson Donut Chart)
   // -------------------------------------------------------------------------
   function drawSummaryCard() {
     const canvas = $('summaryCanvas');
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
+    const tpl = config.settings.cardTemplate || 'emerald';
+    const themes = {
+      obsidian: {
+        bg: ['#111318', '#0a0c10', '#060709'],
+        border: 'rgba(255,255,255,0.18)',
+        kicker: '#a1a1aa',
+        digits: '#fafafa',
+        text: '#fafafa',
+        foot: '#6ee7b7',
+        donut: ['#34d399', '#60a5fa', '#fbbf24', '#a78bfa'],
+        gold: '#fbbf24',
+      },
+      emerald: {
+        bg: ['#07231a', '#0b3b2c', '#061310'],
+        border: 'rgba(52,211,153,0.46)',
+        kicker: '#6ee7b7',
+        digits: '#34d399',
+        text: '#ecfdf5',
+        foot: '#6ee7b7',
+        donut: ['#34d399', '#a7f3d0', '#fcd34d', '#60a5fa'],
+        gold: '#fcd34d',
+      },
+      gold: {
+        bg: ['#241908', '#141008', '#0a0907'],
+        border: 'rgba(251,191,36,0.52)',
+        kicker: '#fbbf24',
+        digits: '#fcd34d',
+        text: '#fef3c7',
+        foot: '#fcd34d',
+        donut: ['#fbbf24', '#f59e0b', '#fef08a', '#fb923c'],
+        gold: '#fde047',
+      },
+    };
+    const th = themes[tpl] || themes.emerald;
+
+    ctx.clearRect(0, 0, W, H);
     const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#090d0e');
-    grad.addColorStop(0.55, '#0f231d');
-    grad.addColorStop(1, '#090a0c');
+    grad.addColorStop(0, th.bg[0]);
+    grad.addColorStop(0.5, th.bg[1]);
+    grad.addColorStop(1, th.bg[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
     // Subtle border frame
-    ctx.strokeStyle = 'rgba(52,211,153,0.32)';
+    ctx.strokeStyle = th.border;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(36, 36, W - 72, H - 72, 42);
+    ctx.roundRect(34, 34, W - 68, H - 68, 44);
     ctx.stroke();
+
+    // Compute Abadi class rank if available
+    const myNameNorm = config.community?.isAbadiStudent ? normalizeFa(config.community?.displayName || '') : '';
+    const abadiIdx = myNameNorm ? dailyBoard.findIndex((r) => normalizeFa(r.displayName) === myNameNorm) : -1;
+    const isChamp = abadiIdx === 0 || tpl === 'gold';
 
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#34d399';
+    ctx.fillStyle = th.kicker;
     ctx.font = '700 24px Vazirmatn';
-    ctx.fillText('گزارش مطالعه امروز', W / 2, 128);
+    ctx.fillText(isChamp ? 'قهرمان امروز کلاس' : 'گزارش مطالعه امروز', W / 2, 118);
 
-    ctx.fillStyle = '#fafafa';
-    ctx.font = '900 38px Vazirmatn';
-    ctx.fillText(social.userName || 'مطالعه‌کننده پرقدرت', W / 2, 186);
+    ctx.fillStyle = th.text;
+    ctx.font = '900 40px Vazirmatn';
+    const cardName = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'مطالعه‌کننده پرقدرت';
+    ctx.fillText(cardName, W / 2, 178);
 
-    ctx.fillStyle = '#34d399';
-    ctx.font = '900 88px Vazirmatn';
-    ctx.fillText(fmtHM(stats.totalSeconds), W / 2, 340);
+    ctx.fillStyle = th.digits;
+    ctx.font = '900 94px Vazirmatn';
+    ctx.direction = 'ltr';
+    ctx.fillText(fmtHM(stats.totalSeconds).replace(/[۰-۹]/g, (d) => String(FA.indexOf(d))), W / 2, 312);
+    ctx.direction = 'rtl';
 
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '500 24px Vazirmatn';
-    ctx.fillText('ساعت مطالعه ثبت‌شده', W / 2, 392);
+    ctx.fillStyle = 'rgba(255,255,255,0.62)';
+    ctx.font = '500 22px Vazirmatn';
+    ctx.fillText('ساعت مطالعه ثبت‌شده امروز', W / 2, 356);
 
-    // Stat pills
-    const pills = [
-      { label: 'استریک', val: `${toFa(stats.streak || 0)} روز` },
-      { label: 'رتبه لیگ', val: social.league?.myRank ? `#${toFa(social.league.myRank)}` : '—' },
-      { label: 'هدف روزانه', val: `${toFa(Math.min(100, Math.round((stats.totalSeconds / Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60)) * 100)))}٪` },
-    ];
-    pills.forEach((p, i) => {
-      const px = 82 + i * 194;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.beginPath(); ctx.roundRect(px, 468, 174, 128, 24); ctx.fill();
-      ctx.fillStyle = '#a1a1aa'; ctx.font = '600 20px Vazirmatn';
-      ctx.fillText(p.label, px + 87, 514);
-      ctx.fillStyle = '#fafafa'; ctx.font = '900 30px Vazirmatn';
-      ctx.fillText(p.val, px + 87, 562);
+    // Lesson Breakdown Donut Chart
+    const entries = Object.entries(stats.byLesson || {})
+      .filter(([k, v]) => k && Number(v) > 0)
+      .sort((a, b) => Number(b[1]) - Number(a[1]));
+    const totalLessonSec = entries.reduce((s, [, v]) => s + Number(v), 0);
+    let slices = [];
+    if (totalLessonSec > 0) {
+      const top3 = entries.slice(0, 3);
+      const rest = entries.slice(3).reduce((s, [, v]) => s + Number(v), 0);
+      slices = top3.map(([k, v]) => ({ label: k, sec: Number(v) }));
+      if (rest > 0) slices.push({ label: 'سایر', sec: rest });
+    } else {
+      slices = [{ label: 'مطالعه امروز', sec: Math.max(1, stats.totalSeconds || 1) }];
+    }
+    const denom = slices.reduce((s, x) => s + x.sec, 0) || 1;
+    const cx = 232, cy = 492, rad = 84;
+    let startA = -Math.PI / 2;
+    slices.forEach((sl, idx) => {
+      const sweep = (sl.sec / denom) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, startA, startA + sweep);
+      ctx.strokeStyle = th.donut[idx % th.donut.length];
+      ctx.lineWidth = 26;
+      ctx.stroke();
+      startA += sweep;
     });
 
-    // League message
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = '700 24px Vazirmatn';
-    ctx.fillText(getLeagueShortText(), W / 2, 682);
+    // Donut Legend on right side (RTL)
+    ctx.textAlign = 'right';
+    const startLY = 492 - ((slices.length - 1) * 44) / 2;
+    slices.forEach((sl, idx) => {
+      const ly = startLY + idx * 44;
+      const pct = Math.round((sl.sec / denom) * 100);
+      ctx.fillStyle = th.donut[idx % th.donut.length];
+      ctx.beginPath(); ctx.roundRect(566, ly - 15, 16, 16, 5); ctx.fill();
+      ctx.fillStyle = th.text;
+      ctx.font = '700 22px Vazirmatn';
+      const shortName = sl.label.length > 13 ? sl.label.slice(0, 12) + '…' : sl.label;
+      ctx.fillText(`${shortName}  ${toFa(pct)}٪`, 554, ly);
+    });
 
-    // Arshnous Signature
+    // 3 Stat Chips
+    const goalPct = Math.min(100, Math.round(((stats.totalSeconds || 0) / Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60)) * 100));
+    const pills = [
+      { label: 'هدف', val: `${toFa(goalPct)}٪` },
+      { label: abadiIdx >= 0 ? 'لیگ ابدی' : 'رتبه لیگ', val: abadiIdx >= 0 ? `#${toFa(abadiIdx + 1)}` : (social.league?.myRank ? `#${toFa(social.league.myRank)}` : '—') },
+      { label: 'استریک', val: `${toFa(stats.streak || 0)} روز` },
+    ];
+    ctx.textAlign = 'center';
+    pills.forEach((p, i) => {
+      const px = 80 + i * 194;
+      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath(); ctx.roundRect(px, 636, 174, 120, 24); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.font = '600 19px Vazirmatn';
+      ctx.fillText(p.label, px + 87, 680);
+      ctx.fillStyle = th.text; ctx.font = '900 30px Vazirmatn';
+      ctx.fillText(p.val, px + 87, 728);
+    });
+
+    // Footer Signature
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(140, 748, W - 280, 1.5);
-    ctx.fillStyle = '#6ee7b7';
+    ctx.fillRect(140, 804, W - 280, 1.5);
+    ctx.fillStyle = th.foot;
     ctx.font = '800 24px Vazirmatn';
-    ctx.fillText('Studyfa Island  •  by @Arshnous', W / 2, 804);
+    ctx.direction = 'ltr';
+    ctx.fillText('Studyfa Island  •  @Arshnous', W / 2, 856);
+    ctx.direction = 'rtl';
   }
 
   // -------------------------------------------------------------------------
@@ -830,7 +1393,7 @@
       else if ((action === 'resume_timer') || (action === 'start_timer' && res.status === 'resumed')) playVoiceLine('resume');
       else if (action === 'pause_timer' && res.status === 'paused') playVoiceLine('pause');
       else if (action === 'switch_lesson' && res.status === 'switched_and_started') playVoiceLine('switch');
-      else if (action === 'finish_session') playVoiceLine('finish');
+      else if (action === 'finish_session') { playVoiceLine('finish'); fireConfetti(22); }
     } else {
       showStatus('انجام نشد', res?.message || '', 'warn', 4200, 'نمایش استادیفا', () => window.studyfaAPI.showStudyfa());
       playVoiceLine('error_generic');
@@ -969,6 +1532,7 @@
     config.settings.ambientSound = kind;
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     soundscapes.play(kind);
+    renderAmbientVisuals();
     if (kind === 'rain') playVoiceLine('sound_rain');
     await window.studyfaAPI.saveConfig(config);
     renderPills();
@@ -1138,6 +1702,7 @@
         window.studyfaAPI.syncSocial(['leaderboard', 'friends']);
         loadDailyBoard(true);
         playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
+        if (social.league?.myRank === 1) fireConfetti(16);
       } else if (activeTab === 'group') {
         window.studyfaAPI.syncGroup();
         playVoiceLine('group_tab');
@@ -1238,17 +1803,100 @@
     playChime('ok');
   });
 
+  document.querySelectorAll('[data-card-tpl]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      config.settings.cardTemplate = b.dataset.cardTpl;
+      applyThemeAndPlacement();
+      drawSummaryCard();
+      await window.studyfaAPI.saveConfig(config);
+    });
+  });
+
   // Settings
   $('setBackBtn').addEventListener('click', () => setMode('hub'));
+  if ($('optOpacity')) {
+    $('optOpacity').addEventListener('input', (e) => {
+      const pct = Math.max(65, Math.min(100, Number(e.target.value) || 92));
+      config.settings.glassOpacity = pct / 100;
+      $('optOpacityVal').textContent = `${toFa(pct)}٪`;
+      document.documentElement.style.setProperty('--glass-opacity', String(config.settings.glassOpacity));
+    });
+    $('optOpacity').addEventListener('change', async () => { await window.studyfaAPI.saveConfig(config); });
+  }
+  if ($('optAmbientVisuals')) {
+    $('optAmbientVisuals').addEventListener('change', async (e) => {
+      config.settings.ambientVisuals = e.target.checked;
+      renderAmbientVisuals();
+      await window.studyfaAPI.saveConfig(config);
+    });
+  }
   $('optPosition').addEventListener('change', async (e) => { config.settings.position = e.target.value; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
   $('optAutoHide').addEventListener('change', async (e) => { config.settings.autoHide = e.target.checked; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
   $('optGuardMode').addEventListener('change', async (e) => { config.settings.focusGuardMode = e.target.value; await window.studyfaAPI.saveConfig(config); });
   $('optGoal').addEventListener('change', async (e) => { config.settings.dailyGoalMinutes = Number(e.target.value); await window.studyfaAPI.saveConfig(config); });
   $('optBreak').addEventListener('change', async (e) => { config.settings.breakReminderMinutes = Number(e.target.value); await window.studyfaAPI.saveConfig(config); });
   $('optConn').addEventListener('change', async (e) => { config.settings.connectionMode = e.target.value; $('extRow').hidden = e.target.value !== 'chrome'; await window.studyfaAPI.saveConfig(config); });
-  for (const [id, k] of [['optVerify', 'verificationAlert'], ['optAutoListen', 'autoListenFollowUp'], ['optVoicePrompts', 'voicePrompts'], ['optChimes', 'soundChimes'], ['optLogin', 'launchAtLogin']]) {
-    $(id).addEventListener('change', async (e) => { config.settings[k] = e.target.checked; await window.studyfaAPI.saveConfig(config); });
+  for (const [id, k] of [['optVerify', 'verificationAlert'], ['optCompAlerts', 'competitiveAlerts'], ['optAutoListen', 'autoListenFollowUp'], ['optVoicePrompts', 'voicePrompts'], ['optChimes', 'soundChimes'], ['optLogin', 'launchAtLogin']]) {
+    if ($(id)) $(id).addEventListener('change', async (e) => { config.settings[k] = e.target.checked; await window.studyfaAPI.saveConfig(config); });
   }
+  if ($('rivalClearBtn')) $('rivalClearBtn').addEventListener('click', () => toggleRival(config.settings.rivalName));
+
+  // Quick Add Lesson + Right-Click Context Menu
+  $('quickLessonForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ok = await addQuickLesson($('quickLessonInput').value);
+    if (ok) { $('quickLessonInput').value = ''; $('quickLessonForm').hidden = true; }
+  });
+  $('quickLessonCancel').addEventListener('click', () => { $('quickLessonForm').hidden = true; });
+  $('lctxStart').addEventListener('click', () => {
+    const l = ctxLessonName; closeLessonCtx();
+    if (!l) return;
+    if (liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== l) perform('switch_lesson', { lesson: l, finishPrevious: false });
+    else perform('start_timer', { lesson: l });
+  });
+  $('lctxPin').addEventListener('click', async () => {
+    const l = ctxLessonName; closeLessonCtx();
+    if (!l) return;
+    const norm = normalizeFa(l);
+    config.lessons = [l, ...(config.lessons || []).filter((x) => normalizeFa(x) !== norm)].slice(0, 28);
+    await window.studyfaAPI.saveConfig(config);
+    renderHub(); if (mode === 'ask') renderAsk();
+    showStatus(`«${l}» پین شد`, '', 'ok', 1600);
+  });
+  $('lctxRename').addEventListener('click', () => {
+    $('lctxRenameForm').hidden = false;
+    $('lctxRenameInput').value = ctxLessonName;
+    setTimeout(() => $('lctxRenameInput').focus(), 30);
+  });
+  $('lctxRenameForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const oldName = ctxLessonName;
+    const nextName = $('lctxRenameInput').value.trim();
+    closeLessonCtx();
+    if (!oldName || nextName.length < 2) return;
+    const oldNorm = normalizeFa(oldName);
+    const list = (config.lessons || []).map((x) => (normalizeFa(x) === oldNorm ? nextName : x));
+    if (!list.some((x) => normalizeFa(x) === normalizeFa(nextName))) list.unshift(nextName);
+    config.lessons = list.slice(0, 28);
+    config.hiddenLessons = [...(config.hiddenLessons || []).filter((x) => normalizeFa(x) !== normalizeFa(nextName)), ...(normalizeFa(oldName) !== normalizeFa(nextName) ? [oldName] : [])];
+    await window.studyfaAPI.saveConfig(config);
+    renderHub(); if (mode === 'ask') renderAsk();
+    showStatus('نام درس تغییر کرد', `${oldName} ← ${nextName}`, 'ok', 1800);
+  });
+  $('lctxHide').addEventListener('click', async () => {
+    const l = ctxLessonName; closeLessonCtx();
+    if (!l) return;
+    const norm = normalizeFa(l);
+    config.lessons = (config.lessons || []).filter((x) => normalizeFa(x) !== norm);
+    config.hiddenLessons = [...new Set([...(config.hiddenLessons || []), l])];
+    await window.studyfaAPI.saveConfig(config);
+    renderHub(); if (mode === 'ask') renderAsk();
+    showStatus(`«${l}» از لیست حذف شد`, '', 'ok', 1600);
+  });
+  document.addEventListener('click', (e) => {
+    const m = $('lessonCtxMenu');
+    if (m && !m.hidden && !m.contains(e.target)) closeLessonCtx();
+  });
   $('wlForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = $('wlInput').value.trim().toLowerCase(); if (!v) return;
@@ -1429,6 +2077,7 @@
     if (updateBlocking) return;
     if (e.key === 'Escape') {
       if (updateBlocking) return;
+      if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) { closeLessonCtx(); return; }
       if (isListening) stopRecording(false);
       else if (['settings', 'ask', 'summary', 'admin'].includes(mode)) setMode('hub');
       else if (mode !== 'onboarding') collapse();
@@ -1484,10 +2133,12 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '6.0.0';
+    extDir = boot.extDir; appVersion = boot.version || '7.0.0';
     setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); }, 2500);
+    setInterval(() => loadDailyBoard(true), 150000);
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
+    renderPills();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
     if (!config.community?.counselorCheckDone || Number(config.community?.counselorPolicyVersion || 0) < 1) { setMode('counselor', { focus: true }); }

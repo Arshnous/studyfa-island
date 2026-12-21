@@ -111,12 +111,17 @@ class CommunitySync {
   }
 
   buildPayload({ communityCfg, stats, social, appVersion }) {
+    const JUNK = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
     const byLessonMinutes = {};
     const rawBy = stats?.byLesson || {};
-    for (const [k, sec] of Object.entries(rawBy).slice(0, 15)) {
+    for (const [k, sec] of Object.entries(rawBy)) {
+      const name = String(k || '').trim();
       const m = Math.round((Number(sec) || 0) / 60);
-      if (k && m > 0) byLessonMinutes[String(k).slice(0, 28)] = m;
+      if (!name || name.length < 2 || JUNK.has(name) || name.includes('دوستان') || name.includes('دنبال') || m <= 0) continue;
+      byLessonMinutes[name.slice(0, 28)] = m;
     }
+    const sortedEntries = Object.entries(byLessonMinutes).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const cleanedLessons = Object.fromEntries(sortedEntries);
     const isAbadi = Boolean(communityCfg?.isAbadiStudent);
     const name = String(communityCfg?.displayName || social?.userName || 'کاربر بدون نام').trim().slice(0, 40) || 'کاربر بدون نام';
     return {
@@ -129,7 +134,9 @@ class CommunitySync {
       streakDays: Math.max(0, Math.round(Number(stats?.streak) || 0)),
       leagueName: String(social?.league?.leagueName || '').slice(0, 32),
       leagueRank: Math.max(0, Math.round(Number(social?.league?.myRank) || 0)),
-      byLessonMinutes,
+      byLessonMinutes: cleanedLessons,
+      focusScore: stats?.focusScore != null ? Math.round(Number(stats.focusScore)) : null,
+      distractions: Math.max(0, Math.round(Number(stats?.distractions) || 0)),
       appVersion: String(appVersion || ''),
     };
   }

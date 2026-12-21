@@ -26,6 +26,7 @@ const { CommunitySync, generateDeviceId, DEFAULT_COMMUNITY_ENDPOINT } = require(
 // Constants
 // ---------------------------------------------------------------------------
 const STUDYFA_APP_URL = 'https://studyfa.ir/app';
+const STUDYFA_STATS_URL = 'https://studyfa.ir/statistics';
 const STUDYFA_TIMER_URL = 'https://studyfa.ir/timer';
 const STUDYFA_LEADERBOARD_URL = 'https://studyfa.ir/leaderboard';
 const STUDYFA_FRIENDS_URL = 'https://studyfa.ir/friends';
@@ -38,7 +39,7 @@ const CHROME_PROXY_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome
 const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 const ISLAND_W = 600;
-const ISLAND_H = 680;
+const ISLAND_H = 700;
 
 const DRIVER_SCRIPT = fs.readFileSync(path.join(__dirname, 'shared', 'studyfa-driver.js'), 'utf8');
 const EXT_DIR = app.isPackaged
@@ -79,6 +80,8 @@ let socialCache = {
   userName: '',
   todayText: '',
   todaySeconds: 0,
+  todayByLesson: {},
+  todayDateKey: '',
   streakDays: 0,
   recordText: '',
   recordSeconds: 0,
@@ -92,6 +95,7 @@ let socialCache = {
 let lastVerificationFlag = false;
 let lastTickAt = Date.now();
 let continuousStudySec = 0;
+let lastWasRunning = false;
 let breakAlertSentForBlock = 0;
 
 if (!app.requestSingleInstanceLock()) {
@@ -122,7 +126,12 @@ function defaultConfig() {
     onboardingVersion: 0,
     lessons: ['ریاضی', 'فیزیک', 'شیمی', 'زیست', 'ادبیات', 'عربی', 'زبان انگلیسی', 'دینی'],
     settings: {
-      theme: 'obsidian', // 'obsidian' (B+ default) | 'sage' (A) | 'cozy' (C)
+      theme: 'obsidian', // 'obsidian' | 'sage' | 'cozy' | 'violet' | 'amber' | 'arctic'
+      glassOpacity: 0.92,
+      ambientVisuals: true,
+      cardTemplate: 'emerald', // 'obsidian' | 'emerald' | 'gold'
+      rivalName: '',
+      competitiveAlerts: true,
       position: 'top-center', // top-center | top-right | top-left | bottom-right
       autoHide: false,
       connectionMode: 'embedded', // embedded | chrome
@@ -170,6 +179,59 @@ function isCleanLesson(l) {
   if (JUNK_LESSONS.has(s)) return false;
   if (s.includes('دوستان') || s.includes('دنبال')) return false;
   return true;
+}
+
+function parseLessonsMinutes(rawText, todayMinutes = 0) {
+  const toEn = (v) => String(v || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const items = [];
+  const parts = String(rawText || '').split(/[|،;\n]+/);
+  for (const part of parts) {
+    const clean = part.trim();
+    if (!clean) continue;
+    const m = clean.match(/^(.+?)\s*[:：]\s*(.+)$/);
+    if (!m) continue;
+    const name = m[1].trim();
+    const durRaw = toEn(m[2]).replace('٫', '.').trim();
+    if (!isCleanLesson(name)) continue;
+    let mins = 0;
+    const hMatch = durRaw.match(/(\d+(?:\.\d+)?)\s*(?:ساعت|س|h)/i);
+    const mMatch = durRaw.match(/(\d+)\s*(?:دقیقه|د|m)/i);
+    if (hMatch) mins += Math.round(parseFloat(hMatch[1]) * 60);
+    if (mMatch) mins += parseInt(mMatch[1], 10);
+    if (!hMatch && !mMatch) {
+      const onlyNum = durRaw.match(/(\d+)/);
+      if (onlyNum) mins = parseInt(onlyNum[1], 10);
+    }
+    if (mins > 0) items.push({ name, minutes: mins });
+  }
+  items.sort((a, b) => b.minutes - a.minutes);
+  const trackedSum = items.reduce((s, x) => s + x.minutes, 0);
+  const total = Math.max(0, Math.round(Number(todayMinutes) || 0));
+  return { items, trackedSum, remainder: total - trackedSum >= 5 ? total - trackedSum : 0 };
+}
+
+function fmtMinCompactFa(m) {
+  const n = Math.max(0, Math.round(Number(m) || 0));
+  const h = Math.floor(n / 60);
+  const r = n % 60;
+  const fa = (x) => String(x).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  if (h > 0 && r > 0) return `${fa(h)} ساعت و ${fa(r)}د`;
+  if (h > 0) return `${fa(h)} ساعت`;
+  return `${fa(r)} دقیقه`;
+}
+
+function renderLessonsHtml(rawText, todayMinutes) {
+  const { items, remainder } = parseLessonsMinutes(rawText, todayMinutes);
+  if (!items.length && !remainder) return '<span class="lesson-empty">—</span>';
+  const rows = items.map((it) => `
+    <div class="ls-row">
+      <span class="ls-name">${escHtml(it.name)}</span>
+      <span class="ls-time">${escHtml(fmtMinCompactFa(it.minutes))}</span>
+    </div>`).join('');
+  const remRow = remainder > 0
+    ? `<div class="ls-row ls-rem"><span class="ls-name">سایر (در حال همگام‌سازی)</span><span class="ls-time">${escHtml(fmtMinCompactFa(remainder))}</span></div>`
+    : '';
+  return `<div class="ls-list">${rows}${remRow}</div>`;
 }
 
 function loadConfig() {
@@ -221,12 +283,69 @@ function recordStudySeconds(seconds, lessonName = '', isNewSession = false) {
   if (sec <= 0 && !isNewSession) return;
   const st = loadStats();
   const key = todayKey();
-  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0 };
+  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
   st.daily[key].totalSeconds += sec;
   const lesson = String(lessonName || 'مطالعه آزاد').trim() || 'مطالعه آزاد';
   st.daily[key].byLesson[lesson] = (st.daily[key].byLesson[lesson] || 0) + sec;
   if (isNewSession) st.daily[key].sessions += 1;
+  if (continuousStudySec > (st.daily[key].longestBlockSec || 0)) {
+    st.daily[key].longestBlockSec = Math.round(continuousStudySec);
+  }
   saveJson(statsPath(), st);
+}
+
+function recordFocusEvent(kind) {
+  const st = loadStats();
+  const key = todayKey();
+  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+  if (kind === 'distraction') st.daily[key].distractions = (st.daily[key].distractions || 0) + 1;
+  else if (kind === 'pause') st.daily[key].pauses = (st.daily[key].pauses || 0) + 1;
+  saveJson(statsPath(), st);
+}
+
+function computeFocusScore(todayRec, effectiveSec) {
+  if (effectiveSec < 60) return null;
+  const distractions = Number(todayRec?.distractions || 0);
+  const pauses = Number(todayRec?.pauses || 0);
+  const longest = Number(todayRec?.longestBlockSec || 0);
+  const penaltyD = Math.min(40, distractions * 4);
+  const penaltyP = Math.min(20, Math.max(0, pauses - 3) * 2);
+  const bonus = Math.min(10, Math.floor(longest / 2700) * 5);
+  return Math.max(10, Math.min(100, 100 - penaltyD - penaltyP + bonus));
+}
+
+function computeMonthlyTier(monthSeconds) {
+  const hrs = Math.max(0, Number(monthSeconds || 0) / 3600);
+  const tiers = [
+    { id: 'bronze', name: 'برنزی', min: 0, color: '#d97706' },
+    { id: 'silver', name: 'نقره‌ای', min: 15, color: '#cbd5e1' },
+    { id: 'gold', name: 'طلایی', min: 35, color: '#fbbf24' },
+    { id: 'platinum', name: 'پلاتین', min: 65, color: '#38bdf8' },
+    { id: 'diamond', name: 'الماس', min: 100, color: '#a78bfa' },
+    { id: 'legend', name: 'قهرمان کلاس', min: 150, color: '#34d399' },
+  ];
+  let idx = 0;
+  for (let i = 0; i < tiers.length; i++) if (hrs >= tiers[i].min) idx = i;
+  const cur = tiers[idx];
+  const next = tiers[idx + 1] || null;
+  const pct = next ? Math.min(99, Math.max(4, Math.round(((hrs - cur.min) / (next.min - cur.min)) * 100))) : 100;
+  const hoursToNext = next ? Math.max(1, Math.ceil(next.min - hrs)) : 0;
+  return { id: cur.id, name: cur.name, color: cur.color, nextName: next ? next.name : '', hoursToNext, pct, monthHours: Math.round(hrs * 10) / 10 };
+}
+
+function computeSubjectKings(rows) {
+  const leaders = new Map();
+  for (const r of rows || []) {
+    const nm = String(r.displayName || '').trim() || 'کاربر';
+    const { items } = parseLessonsMinutes(r.lessonsText, r.todayMinutes);
+    for (const it of items) {
+      const prev = leaders.get(it.name);
+      if (!prev || it.minutes > prev.minutes) {
+        leaders.set(it.name, { lesson: it.name, name: nm, minutes: it.minutes });
+      }
+    }
+  }
+  return Array.from(leaders.values()).sort((a, b) => b.minutes - a.minutes).slice(0, 8);
 }
 
 function buildBadges(summary) {
@@ -247,8 +366,22 @@ function getStatsSummary() {
   const st = loadStats();
   const key = todayKey();
   const today = st.daily[key] || { totalSeconds: 0, byLesson: {}, sessions: 0 };
+  const serverIsToday = !socialCache.todayDateKey || socialCache.todayDateKey === key;
+  const serverTodaySec = serverIsToday ? (socialCache.todaySeconds || 0) : 0;
   // Prefer real server-verified today seconds when higher!
-  const effectiveToday = Math.max(today.totalSeconds, socialCache.todaySeconds || 0);
+  const effectiveToday = Math.max(today.totalSeconds, serverTodaySec);
+  // Merge ALL real Studyfa /statistics lessons studied today with live local session tracking!
+  const mergedByLesson = {};
+  for (const [k, v] of Object.entries(today.byLesson || {})) {
+    if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+  }
+  if (serverIsToday && socialCache.todayByLesson && typeof socialCache.todayByLesson === 'object') {
+    for (const [k, v] of Object.entries(socialCache.todayByLesson)) {
+      if (isCleanLesson(k) && Number(v) > 0) {
+        mergedByLesson[k] = Math.max(mergedByLesson[k] || 0, Number(v));
+      }
+    }
+  }
 
   // Last 7 days & last 30 days summary for charts
   const weekly = [];
@@ -276,8 +409,13 @@ function getStatsSummary() {
     todayKey: key,
     totalSeconds: effectiveToday,
     localTodaySeconds: today.totalSeconds,
-    byLesson: today.byLesson,
+    byLesson: mergedByLesson,
     sessions: today.sessions,
+    distractions: today.distractions || 0,
+    pauses: today.pauses || 0,
+    longestBlockSec: today.longestBlockSec || 0,
+    focusScore: computeFocusScore(today, effectiveToday),
+    tier: computeMonthlyTier(monthTotalSeconds),
     streak: Math.max(streak, socialCache.streakDays || 0),
     recordSeconds: socialCache.recordSeconds || 0,
     recordText: socialCache.recordText || '',
@@ -327,21 +465,45 @@ function handleIncomingState(next, source) {
   if (next.timerRunning && !next.needsVerification) {
     continuousStudySec += dtSec;
     if (dtSec >= 0.8) recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
-  } else if (!next.timerRunning && !next.timerPaused) {
-    continuousStudySec = 0;
-    breakAlertSentForBlock = 0;
+    lastWasRunning = true;
+  } else {
+    if (lastWasRunning && next.timerPaused) recordFocusEvent('pause');
+    lastWasRunning = false;
+    if (!next.timerRunning && !next.timerPaused) {
+      continuousStudySec = 0;
+      breakAlertSentForBlock = 0;
+    }
   }
 
   // Harvest real appStats / league / friends if present in snapshot
   let cacheChanged = false;
   if (next.appStats) {
     if (next.appStats.userName) { socialCache.userName = next.appStats.userName; cacheChanged = true; }
-    if (next.appStats.todaySeconds > 0) { socialCache.todaySeconds = next.appStats.todaySeconds; socialCache.todayText = next.appStats.todayText; cacheChanged = true; }
+    if (next.appStats.todaySeconds >= 0) {
+      const tk = todayKey();
+      const staleDate = socialCache.todayDateKey && socialCache.todayDateKey !== tk;
+      if (staleDate || next.appStats.todaySeconds > 0 || !socialCache.todayByLesson || Object.keys(socialCache.todayByLesson).length === 0) {
+        socialCache.todaySeconds = next.appStats.todaySeconds;
+        socialCache.todayText = next.appStats.todayText || '';
+        if (staleDate) socialCache.todayByLesson = {};
+        socialCache.todayDateKey = tk;
+        cacheChanged = true;
+      }
+    }
     if (next.appStats.streakDays > 0) { socialCache.streakDays = next.appStats.streakDays; cacheChanged = true; }
     if (next.appStats.recordSeconds > 0) { socialCache.recordSeconds = next.appStats.recordSeconds; socialCache.recordText = next.appStats.recordText; cacheChanged = true; }
     if (Array.isArray(next.appStats.recentLessons) && next.appStats.recentLessons.length > 0) {
       mergeLessons(next.appStats.recentLessons);
     }
+  }
+  if (next.statsToday && next.statsToday.isToday) {
+    socialCache.todayDateKey = todayKey();
+    socialCache.todaySeconds = Number(next.statsToday.todaySeconds || 0);
+    if (next.statsToday.totalText) socialCache.todayText = next.statsToday.totalText;
+    socialCache.todayByLesson = next.statsToday.byLesson && typeof next.statsToday.byLesson === 'object' ? next.statsToday.byLesson : {};
+    const names = Object.keys(socialCache.todayByLesson).filter(isCleanLesson);
+    if (names.length > 0) mergeLessons(names);
+    cacheChanged = true;
   }
   if (next.league && (next.league.myRank > 0 || next.league.leagueName)) {
     socialCache.league = next.league;
@@ -531,16 +693,32 @@ function getSyncWindow() {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function runBackgroundSocialSync(routes = ['app', 'leaderboard', 'friends']) {
+async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboard', 'friends']) {
   const cfg = loadConfig();
-  if (cfg.settings.connectionMode !== 'embedded' || syncBusy) return socialCache;
+  if (cfg.settings.connectionMode !== 'embedded') return socialCache;
+  const waitUntil = Date.now() + 14000;
+  while (syncBusy && Date.now() < waitUntil) await wait(250);
+  if (syncBusy) return socialCache;
   syncBusy = true;
   try {
     const win = getSyncWindow();
-    const map = { app: STUDYFA_APP_URL, leaderboard: STUDYFA_LEADERBOARD_URL, friends: STUDYFA_FRIENDS_URL };
+    const map = { app: STUDYFA_APP_URL, statistics: STUDYFA_STATS_URL, leaderboard: STUDYFA_LEADERBOARD_URL, friends: STUDYFA_FRIENDS_URL };
     for (const r of routes) {
       if (isQuitting) break;
       await win.loadURL(map[r]);
+      if (r === 'statistics') {
+        for (let i = 0; i < 14; i++) {
+          await wait(450);
+          const ready = await win.webContents.executeJavaScript('/سهم موضوع/.test(document.body.innerText || "")').catch(() => false);
+          if (ready) break;
+        }
+        await injectDriver(win.webContents);
+        const stSnap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'ensure_stats_today' })`, true).catch(() => null);
+        if (stSnap && stSnap.pageType !== 'login') {
+          handleIncomingState({ ...stSnap, connected: true }, 'embedded');
+        }
+        continue;
+      }
       await wait(r === 'leaderboard' ? 5200 : 3800);
       await injectDriver(win.webContents);
       const snap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
@@ -554,6 +732,7 @@ async function runBackgroundSocialSync(routes = ['app', 'leaderboard', 'friends'
 }
 
 let lastCheerHttp = { status: 0, at: 0 };
+let groupVerifiedThisSession = false;
 
 async function runGroupSync() {
   const cfg = loadConfig();
@@ -564,20 +743,31 @@ async function runGroupSync() {
   syncBusy = true;
   try {
     const win = getSyncWindow();
-    let targetUrl = socialCache.group?.url || socialCache.myGroups?.[0]?.url || '';
-    if (!targetUrl) {
+    const needsDiscovery = !groupVerifiedThisSession || socialCache.group?.verifiedMine !== 7 || !socialCache.group?.url;
+    let targetUrl = needsDiscovery ? '' : socialCache.group.url;
+    if (needsDiscovery) {
       await win.loadURL(STUDYFA_GROUPS_URL);
       for (let i = 0; i < 16; i++) {
-        await wait(600);
-        const ready = await win.webContents.executeJavaScript(`document.querySelectorAll('a[href*="/groups/"]').length`, true).catch(() => 0);
-        if (ready > 0) { await wait(500); break; }
+        await wait(550);
+        const ready = await win.webContents.executeJavaScript(`/گروه‌های من|گروه های من/.test(document.body.innerText || "")`, true).catch(() => false);
+        if (ready) { await wait(500); break; }
       }
       await injectDriver(win.webContents);
       const listRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'list_my_groups' })`, true).catch(() => null);
-      if (listRes?.myGroups?.length) {
-        socialCache.myGroups = listRes.myGroups;
-        targetUrl = listRes.myGroups[0].url;
-        saveJson(cachePath(), socialCache);
+      if (listRes?.ok) {
+        groupVerifiedThisSession = true;
+        if (Array.isArray(listRes.myGroups) && listRes.myGroups.length > 0) {
+          socialCache.myGroups = listRes.myGroups;
+          targetUrl = listRes.myGroups[0].url;
+          saveJson(cachePath(), socialCache);
+        } else {
+          // User is NOT a member of any group — purge any stale cached group (fixes v6 foreign-group leak!)
+          socialCache.myGroups = [];
+          socialCache.group = null;
+          saveJson(cachePath(), socialCache);
+          pushPayload();
+          return null;
+        }
       }
     }
     if (targetUrl) {
@@ -590,7 +780,7 @@ async function runGroupSync() {
       await injectDriver(win.webContents);
       const grpRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_group_room' })`, true).catch(() => null);
       if (grpRes?.group?.name) {
-        socialCache.group = grpRes.group;
+        socialCache.group = { ...grpRes.group, verifiedMine: 7 };
         socialCache.lastSocialSyncAt = Date.now();
         saveJson(cachePath(), socialCache);
         pushPayload();
@@ -794,8 +984,8 @@ function startPolling() {
 
   if (socialTimer) clearInterval(socialTimer);
   // First background sync shortly after launch, then every 4 minutes
-  setTimeout(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 6500);
-  socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'leaderboard', 'friends']), 4 * 60 * 1000);
+  setTimeout(() => runBackgroundSocialSync(['app', 'statistics', 'leaderboard', 'friends']), 6500);
+  socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'statistics', 'leaderboard', 'friends']), 4 * 60 * 1000);
 
   if (communityTimer) clearInterval(communityTimer);
   setTimeout(() => runCommunitySync(false), 12000);
@@ -879,7 +1069,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v6.0.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip('Studyfa Island v7.0.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -932,7 +1122,7 @@ ipcMain.handle('save-tasks', (_e, list) => {
 });
 
 ipcMain.handle('studyfa-action', (_e, { action, lesson, finishPrevious } = {}) => executeStudyfaAction(action, { lesson, finishPrevious }));
-ipcMain.handle('sync-social', (_e, routes) => runBackgroundSocialSync(routes || ['app', 'leaderboard', 'friends']));
+ipcMain.handle('sync-social', (_e, routes) => runBackgroundSocialSync(routes || ['app', 'statistics', 'leaderboard', 'friends']));
 ipcMain.handle('sync-group', () => runGroupSync());
 ipcMain.handle('cheer-friend', (_e, { name, cheer }) => runCheerFriend(name, cheer));
 ipcMain.handle('show-studyfa', (_e, url) => { showStudyfaWindow(url || null); return { ok: true }; });
@@ -977,6 +1167,16 @@ const fmtMinFa = (m) => {
   return `${fa(r)} دقیقه`;
 };
 
+function fmtStampFa(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '—';
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s.slice(0, 21);
+  try {
+    return d.toLocaleString('fa-IR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch { return s.slice(0, 21); }
+}
+
 async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename) {
   const totalMin = rows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
   const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -991,13 +1191,17 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
         <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
         ${showCounselorCol ? `<td class="num">${escHtml(r.isAbadi ? 'آقای ابدی' : 'سایر')}</td>` : ''}
         <td class="time">${escHtml(fmtMinFa(r.todayMinutes))}</td>
-        <td class="lessons">${escHtml(r.lessonsText || '—')}</td>
+        <td class="lessons">${renderLessonsHtml(r.lessonsText, r.todayMinutes)}</td>
         <td class="num">${faNum(r.streakDays || 0)} روز</td>
-        <td>${escHtml([r.leagueName, r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : ''].filter(Boolean).join(' • ') || '—')}</td>
-        <td class="muted">${escHtml(String(r.updatedAt || '').slice(0, 21))}</td>
+        <td class="lg">${r.leagueName ? `${escHtml(r.leagueName)}${r.leagueRank ? `<br><span class="lg-rank">رتبه ${faNum(r.leagueRank)}</span>` : ''}` : (r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : '—')}</td>
+        <td class="muted">${escHtml(fmtStampFa(r.updatedAt))}</td>
       </tr>`).join('')
     : `<tr><td colspan="${colSpan}" style="text-align:center;padding:24px;color:#64748b;">هنوز گزارشی ثبت نشده است.</td></tr>`;
 
+  const kings = computeSubjectKings(rows);
+  const kingsHtml = kings.length
+    ? `<div class="kings-box"><div class="kings-title">پادشاهان هر درس امروز</div><div class="kings-grid">${kings.map((k) => `<div class="king-chip"><b>${escHtml(k.lesson)}</b><span>${escHtml(k.name)}</span><em>${escHtml(fmtMinCompactFa(k.minutes))}</em></div>`).join('')}</div></div>`
+    : '';
   const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
     @font-face { font-family: Vazirmatn; src: url('${fontUrl}'); font-weight: 400; }
     @font-face { font-family: Vazirmatn; src: url('${fontBoldUrl}'); font-weight: 700; }
@@ -1005,19 +1209,35 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
     .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #10b981; padding-bottom: 14px; margin-bottom: 18px; }
     h1 { margin: 0; font-size: 21px; font-weight: 700; color: #064e3b; }
     .sub { color: #475569; font-size: 12px; margin-top: 4px; }
-    .kpis { display: flex; gap: 12px; margin-bottom: 18px; }
+    .kpis { display: flex; gap: 12px; margin-bottom: 14px; }
     .kpi { flex: 1; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px; }
     .kpi span { display: block; font-size: 11px; color: #475569; }
     .kpi strong { font-size: 16px; color: #065f46; }
+    .kings-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 9px 12px; margin-bottom: 16px; }
+    .kings-title { font-size: 11px; font-weight: 700; color: #92400e; margin-bottom: 6px; }
+    .kings-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .king-chip { display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #fcd34d; border-radius: 999px; padding: 3px 9px; font-size: 10px; }
+    .king-chip b { color: #92400e; }
+    .king-chip span { color: #0f172a; font-weight: 700; }
+    .king-chip em { font-style: normal; color: #047857; font-weight: 700; }
     table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
     th { background: #0f172a; color: #ffffff; padding: 9px 7px; text-align: right; font-weight: 700; }
     td { padding: 8px 7px; border-bottom: 1px solid #e2e8f0; }
     tr:nth-child(even) td { background: #f8fafc; }
     .num { text-align: center; width: 66px; }
     .name { font-weight: 700; }
-    .time { font-weight: 700; color: #047857; }
-    .lessons { font-size: 10px; color: #334155; max-width: 170px; }
-    .muted { color: #64748b; font-size: 10px; direction: ltr; text-align: left; }
+    .time { font-weight: 700; color: #047857; white-space: nowrap; }
+    .lessons { font-size: 10px; color: #0f172a; min-width: 195px; width: 225px; }
+    .ls-list { display: flex; flex-direction: column; gap: 3px; }
+    .ls-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px 7px; }
+    .ls-name { font-weight: 700; color: #0f172a; }
+    .ls-time { font-weight: 700; color: #047857; white-space: nowrap; }
+    .ls-rem { background: transparent; border-style: dashed; }
+    .ls-rem .ls-name, .ls-rem .ls-time { color: #64748b; font-weight: 400; }
+    .lesson-empty { color: #94a3b8; }
+    .lg { white-space: nowrap; font-size: 10.5px; text-align: center; }
+    .lg-rank { color: #64748b; font-size: 9.5px; }
+    .muted { color: #64748b; font-size: 10px; text-align: center; white-space: nowrap; }
     .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   </style></head><body>
     <div class="hdr">
@@ -1029,8 +1249,9 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
       <div class="kpi"><span>مجموع مطالعه امروز</span><strong>${escHtml(fmtMinFa(totalMin))}</strong></div>
       <div class="kpi"><span>نفر اول امروز</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
     </div>
+    ${kingsHtml}
     <table>
-      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th>درس‌های امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
+      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th>درس‌ها و ساعت امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
       <tbody>${trs}</tbody>
     </table>
     <div class="foot">تولید‌شده توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
@@ -1166,6 +1387,8 @@ app.whenReady().then(() => {
     if (cfg.settings.focusGuardMode === 'gentle') {
       focusGuard.snoozeApp(lower, 10);
     }
+    recordFocusEvent('distraction');
+    pushPayload();
     if (islandWin && !islandWin.isDestroyed()) {
       islandWin.setIgnoreMouseEvents(false);
       islandWin.show();

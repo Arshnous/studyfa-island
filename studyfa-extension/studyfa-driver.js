@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '6.0.0') return;
-  window.__studyfaIslandDriverVersion = '6.0.0';
+  if (window.__studyfaIslandDriverVersion === '7.0.0') return;
+  window.__studyfaIslandDriverVersion = '7.0.0';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -696,6 +696,7 @@
     if (t.pageType === 'app') out.appStats = parseAppStats();
     if (t.pageType === 'leaderboard') out.league = parseLeaderboard();
     if (t.pageType === 'friends') out.friends = parseFriends();
+    if (t.pageType === 'statistics') out.statsToday = parseStatisticsToday();
     if (t.pageType === 'groups') {
       if (/\/groups\/[0-9a-f-]{8,}/i.test(location.pathname)) out.group = parseGroupDetail();
       else out.myGroups = parseMyGroups();
@@ -704,17 +705,83 @@
   }
 
   // -------------------------------------------------------------------------
-  // Real /groups Discovery & Study Room Parser (verified on خانگر نیکوچک!)
+  // Real /statistics "امروز" Per-Lesson Breakdown (all devices, server-verified!)
+  // -------------------------------------------------------------------------
+  function parseStatisticsToday() {
+    const bodyTxt = document.body.innerText || '';
+    const isToday = /مجموع مطالعه\s*[·•]\s*امروز/.test(bodyTxt);
+    let todaySeconds = 0;
+    let totalText = '';
+    const totalMatch = bodyTxt.match(/مجموع مطالعه\s*[·•]\s*امروز\s*\n?\s*([^\n]+)/);
+    if (totalMatch) {
+      totalText = clean(totalMatch[1]);
+      todaySeconds = parsePersianDurationSeconds(totalText);
+    }
+    const byLesson = {};
+    if (isToday) {
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3'));
+      const shareH = headings.find((h) => (h.innerText || '').includes('سهم موضوع'));
+      const sec = shareH ? (shareH.closest('section, article') || shareH.parentElement?.parentElement) : document;
+      const lis = sec ? sec.querySelectorAll('ul.distribution-list > li') : [];
+      for (const li of lis) {
+        const nameEl = li.querySelector('.distribution-name');
+        const name = clean(nameEl?.innerText || nameEl?.textContent || '');
+        if (!name || !isLikelyLesson(name)) continue;
+        const strongEl = li.querySelector('strong');
+        let durText = '';
+        if (strongEl) {
+          const clone = strongEl.cloneNode(true);
+          clone.querySelectorAll('small').forEach((s) => s.remove());
+          durText = clean(clone.innerText || clone.textContent || '');
+        }
+        const secs = parsePersianDurationSeconds(durText);
+        if (secs > 0) byLesson[name] = (byLesson[name] || 0) + secs;
+      }
+    }
+    return { isToday, todaySeconds, totalText, byLesson };
+  }
+
+  async function ensureStatisticsTodayTab() {
+    const btn = Array.from(document.querySelectorAll('button, [role="tab"]')).find((el) =>
+      isVisible(el) && clean(el.innerText || '') === 'امروز'
+    );
+    if (btn) {
+      btn.click();
+      const until = Date.now() + 4500;
+      while (Date.now() < until) {
+        await sleep(250);
+        if (/مجموع مطالعه\s*[·•]\s*امروز/.test(document.body.innerText || '')) {
+          await sleep(300);
+          return true;
+        }
+      }
+    }
+    return /مجموع مطالعه\s*[·•]\s*امروز/.test(document.body.innerText || '');
+  }
+
+  // -------------------------------------------------------------------------
+  // Real /groups Discovery & Study Room Parser (STRICTLY user's own groups!)
   // -------------------------------------------------------------------------
   function parseMyGroups() {
     const main = document.querySelector('main') || document.body;
+    // Strictly locate ONLY the "گروه‌های من" section (NEVER "گروه‌های دیگر" or "گروه‌های برتر"!)
+    const headings = Array.from(main.querySelectorAll('h2, h3'));
+    const myHeading = headings.find((h) => {
+      const t = normalizeFa(h.innerText || '');
+      return (t.includes('گروه های من') || t.includes('گروه‌های من') || t === 'من') && !t.includes('دیگر') && !t.includes('برتر');
+    });
+    if (!myHeading) return [];
+    const mySec = myHeading.closest('section') || myHeading.parentElement;
+    if (!mySec) return [];
+
     const out = [];
-    for (const a of main.querySelectorAll('a.group-card[href*="/groups/"], a[href*="/groups/"]')) {
+    for (const a of mySec.querySelectorAll('a.group-card[href*="/groups/"], a[href*="/groups/"]')) {
       const href = a.getAttribute('href') || '';
       if (!/\/groups\/[0-9a-f-]{8,}/i.test(href)) continue;
+      // Double-check nearest section heading is STILL "گروه‌های من"
       const sec = a.closest('section');
-      const secH2 = clean(sec?.querySelector('h2')?.innerText || '');
-      if (secH2 && secH2.includes('دیگر') && out.some((g) => g.isMine)) continue;
+      const secH2 = normalizeFa(sec?.querySelector('h2, h3')?.innerText || '');
+      if (secH2 && (secH2.includes('دیگر') || secH2.includes('برتر') || secH2.includes('پیشنهاد'))) continue;
       const titleEl = a.querySelector('h3, h4, strong, [class*="name"], [class*="title"]');
       const lines = (a.innerText || '').split('\n').map(clean).filter(Boolean);
       const name = clean(titleEl?.innerText || '') || lines[0] || '';
@@ -724,10 +791,9 @@
         url: href.startsWith('http') ? href : `https://studyfa.ir${href}`,
         name,
         meta: lines.slice(1).join(' · ').slice(0, 100),
-        isMine: secH2.includes('من'),
+        isMine: true,
       });
     }
-    out.sort((a, b) => Number(b.isMine) - Number(a.isMine));
     return out.slice(0, 8);
   }
 
@@ -859,6 +925,10 @@
     }
     if (action === 'cheer_friend') {
       return { id, ...(await cheerFriend(cmd.friendName, cmd.cheerTitle || 'آفرین')) };
+    }
+    if (action === 'ensure_stats_today') {
+      const ok = await ensureStatisticsTodayTab();
+      return { id, ok, status: ok ? 'stats_today_ready' : 'stats_today_not_found', ...snapshot() };
     }
     if (action === 'read_group_room') {
       await ensureGroupRoomTab();
@@ -1026,5 +1096,5 @@
     return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
   }
 
-  window.__studyfaIslandDriver = { version: '6.0.0', snapshot, runAction, showToast };
+  window.__studyfaIslandDriver = { version: '7.0.0', snapshot, runAction, showToast };
 })();

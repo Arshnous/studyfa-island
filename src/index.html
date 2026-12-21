@@ -3,22 +3,53 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studyfa Island v6.0.0 — by Arshnous</title>
+  <title>Studyfa Island — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="stage" id="stage">
     <main id="island" class="island" data-mode="idle" aria-label="استادیفا آیلند">
+      <!-- Ambient visual backdrop (rain / fireplace / breeze) -->
+      <div class="ambient-layer" id="ambientLayer" data-kind="none" aria-hidden="true"></div>
+      <!-- Lightweight celebratory micro-confetti burst layer -->
+      <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+      <!-- Floating Lesson Chip Right-Click Context Menu -->
+      <div id="lessonCtxMenu" class="lesson-ctx" role="menu" hidden>
+        <div class="lctx-head" id="lctxTitle">درس</div>
+        <button id="lctxStart" class="lctx-btn" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span id="lctxStartLbl">شروع مطالعه</span>
+        </button>
+        <button id="lctxPin" class="lctx-btn" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+          <span>پین به ابتدا</span>
+        </button>
+        <button id="lctxRename" class="lctx-btn" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>تغییر نام</span>
+        </button>
+        <form id="lctxRenameForm" class="lctx-rename" autocomplete="off" hidden>
+          <input id="lctxRenameInput" type="text" spellcheck="false" />
+          <button type="submit" class="btn-solid sm">ثبت</button>
+        </form>
+        <button id="lctxHide" class="lctx-btn danger" type="button" role="menuitem">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+          <span>حذف از لیست</span>
+        </button>
+      </div>
+
       <!-- 1. COLLAPSED PILL (IDLE) -->
       <section class="view" data-view="idle">
         <button id="idlePillBtn" class="pill-btn-shell" type="button" title="باز کردن (Alt+Space)">
           <span class="dot" id="idleDot"></span>
           <span class="pill-title">استادیفا</span>
+          <span class="pill-grp" id="idleGrp" hidden><i></i><span>۰</span></span>
           <span class="pill-rank" id="idleRank" hidden>#۱</span>
           <span class="pill-eq" id="idleEq" hidden><i></i><i></i><i></i></span>
           <span class="pill-sep"></span>
           <span class="pill-time" id="idleClock">۰۰:۰۰</span>
         </button>
+        <div class="pill-mini-goal" aria-hidden="true"><i id="idleMiniGoal"></i></div>
       </section>
 
       <!-- 2. COLLAPSED FOCUS PILL (RUNNING / PAUSED) -->
@@ -28,65 +59,118 @@
             <span class="dot" id="timerDot"></span>
             <span class="pill-title" id="timerLesson">مطالعه</span>
             <span class="pill-digits" id="timerDigits">00:00:00</span>
+            <span class="pill-grp" id="timerGrp" hidden><i></i><span>۰</span></span>
             <span class="pill-rank" id="timerRank" hidden>#۱</span>
             <span class="pill-eq" id="timerEq" hidden><i></i><i></i><i></i></span>
           </button>
           <div class="focus-pill-acts">
-            <button id="pillPauseBtn" class="micro-btn" type="button" title="مکث / ادامه">⏸</button>
-            <button id="pillSwitchBtn" class="micro-btn" type="button" title="تعویض درس">↻</button>
-            <button id="pillFinishBtn" class="micro-btn pri" type="button" title="پایان جلسه">✓</button>
+            <button id="pillPauseBtn" class="micro-btn" type="button" title="مکث / ادامه">
+              <svg id="pillPauseIcon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <button id="pillSwitchBtn" class="micro-btn" type="button" title="تعویض درس">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            </button>
+            <button id="pillFinishBtn" class="micro-btn pri" type="button" title="پایان جلسه">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
           </div>
         </div>
+        <div class="pill-mini-goal" aria-hidden="true"><i id="timerMiniGoal"></i></div>
       </section>
 
-      <!-- 3. MAIN EXPANDED HUB (B+ ULTRA-CLEAN MINIMAL OBSIDIAN) -->
+      <!-- 3. MAIN EXPANDED HUB (v7.0 ULTRA-GLASS) -->
       <section class="view view-pad" data-view="hub" hidden>
         <header class="hub-head">
           <div class="brand">
-            <img src="assets/icons/app.png" alt="" class="logo" />
+            <div class="logo-ring"><img src="assets/icons/app.png" alt="" class="logo" /></div>
             <div>
               <strong id="hubGreeting">استادیفا آیلند</strong>
               <span class="sub" id="hubMeta">by Arshnous</span>
             </div>
           </div>
           <div class="head-right">
-            <span class="conn-chip" id="connChip"><i class="mini-dot"></i><span id="connText">در حال اتصال</span></span>
+            <button class="conn-chip" id="connChip" type="button" title="وضعیت اتصال"><i class="mini-dot"></i><span id="connText">در حال اتصال</span></button>
             <button id="btnSettings" class="ico-btn" type="button" title="تنظیمات">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             </button>
             <button id="btnCollapse" class="ico-btn" type="button" title="جمع کردن (Esc)">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
         </header>
 
-        <!-- Clean 4-tab segmented switcher -->
+        <!-- Sliding Pill 4-Tab Switcher -->
         <nav class="seg-tabs" role="tablist">
-          <button class="seg active" data-tab="study" type="button">مطالعه</button>
-          <button class="seg" data-tab="league" type="button">لیگ</button>
-          <button class="seg" data-tab="group" type="button">گروه</button>
-          <button class="seg" data-tab="plan" type="button">آمار</button>
+          <div class="tab-slider" id="tabSlider" aria-hidden="true"></div>
+          <button class="seg active" data-tab="study" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>مطالعه</span>
+          </button>
+          <button class="seg" data-tab="league" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>لیگ</span>
+          </button>
+          <button class="seg" data-tab="group" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>گروه</span>
+          </button>
+          <button class="seg" data-tab="plan" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            <span>آمار</span>
+          </button>
         </nav>
 
-        <!-- TAB 1: STUDY (Calm, Spacious, B+ Focal Point!) -->
+        <!-- TAB 1: STUDY (Focus Ring + Breathing Glow + Refined Actions) -->
         <div class="tab-pane" data-pane="study">
-          <div class="timer-stage">
-            <div class="timer-kicker" id="hubStateLabel">آماده شروع مطالعه</div>
-            <div class="timer-giant" id="hubBigDigits">00:00:00</div>
-            <div class="goal-line">
-              <div class="goal-bar"><div class="goal-fill" id="hubGoalFill"></div></div>
-              <span id="hubGoalText">۰ از ۴ ساعت</span>
+          <div class="ring-stage" id="ringStage" data-state="idle">
+            <div class="ring-wrap">
+              <svg class="focus-ring-svg" viewBox="0 0 214 214" aria-hidden="true">
+                <defs>
+                  <linearGradient id="focusRingGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="var(--accent-deep)" />
+                    <stop offset="100%" stop-color="var(--accent-bright)" />
+                  </linearGradient>
+                  <linearGradient id="focusRingPaused" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#d97706" />
+                    <stop offset="100%" stop-color="#fde047" />
+                  </linearGradient>
+                </defs>
+                <circle class="ring-track" cx="107" cy="107" r="97" />
+                <circle class="ring-arc" id="hubRingArc" cx="107" cy="107" r="97" stroke-dasharray="609.47" stroke-dashoffset="609.47" />
+              </svg>
+              <div class="ring-center">
+                <div class="timer-kicker" id="hubStateLabel">آماده شروع مطالعه</div>
+                <div class="timer-giant" id="hubBigDigits">00:00:00</div>
+                <div class="ring-goal" id="hubGoalText">۰ از ۴ ساعت</div>
+              </div>
             </div>
+            <!-- Tiny subtle goal bar kept cleanly beneath ring only when needed -->
+            <div class="sr-bar" aria-hidden="true"><div class="goal-fill" id="hubGoalFill"></div></div>
           </div>
 
           <div class="act-row" id="hubIdleActions">
-            <button id="hubStartBtn" class="btn-solid wide" type="button">شروع مطالعه</button>
-            <button id="hubShowStudyfaBtn" class="btn-soft" type="button">پنجره استادیفا</button>
+            <button id="hubStartBtn" class="btn-solid wide ico-lbl" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <span>شروع مطالعه</span>
+            </button>
+            <button id="hubShowStudyfaBtn" class="btn-soft ico-lbl" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>
+              <span>استادیفا</span>
+            </button>
           </div>
           <div class="act-row tri" id="hubActiveActions" hidden>
-            <button id="hubPauseBtn" class="btn-soft" type="button">مکث</button>
-            <button id="hubSwitchBtn" class="btn-soft" type="button">تعویض درس</button>
-            <button id="hubFinishBtn" class="btn-solid" type="button">پایان جلسه</button>
+            <button id="hubPauseBtn" class="btn-soft ico-lbl" type="button">
+              <svg id="hubPauseIcon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              <span id="hubPauseLabel">مکث</span>
+            </button>
+            <button id="hubSwitchBtn" class="btn-soft ico-lbl" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span>تعویض</span>
+            </button>
+            <button id="hubFinishBtn" class="btn-solid ico-lbl" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span>پایان</span>
+            </button>
           </div>
 
           <!-- Minimal League Strip -->
@@ -95,11 +179,23 @@
             <span class="info-val accent" id="hubLeagueVal">در حال خواندن…</span>
           </button>
 
+          <!-- Optional 1v1 Rival Duel Bar (shown ONLY when a rival is pinned!) -->
+          <div id="rivalBar" class="rival-bar" hidden>
+            <div class="rival-top">
+              <span class="rival-names" id="rivalNames">تو — ⇄ رقیب —</span>
+              <div class="rival-r">
+                <span class="rival-gap" id="rivalGap">—</span>
+                <button id="rivalClearBtn" class="rival-x" type="button" title="حذف رقیب">×</button>
+              </div>
+            </div>
+            <div class="rival-track"><i id="rivalFill"></i></div>
+          </div>
+
           <!-- Voice / Command Bar -->
           <form id="cmdForm" class="cmd-pill" autocomplete="off">
             <input id="cmdInput" type="text" placeholder="بگو یا بنویس: «ریاضی»، «مکث»، «عوض کن به فیزیک»، «تموم»…" spellcheck="false" />
             <button id="cmdMicBtn" class="mic-dot" type="button" title="دستور صوتی فارسی (Alt+V)">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
             </button>
           </form>
 
@@ -117,9 +213,14 @@
 
           <!-- Calm Quick Lessons Row -->
           <div class="chip-strip" id="hubLessons"></div>
+          <form id="quickLessonForm" class="quick-add-row" autocomplete="off" hidden>
+            <input id="quickLessonInput" type="text" placeholder="نام درس جدید (مثلاً: زیست فصل ۵)…" spellcheck="false" />
+            <button type="submit" class="btn-solid sm">افزودن</button>
+            <button id="quickLessonCancel" type="button" class="ico-btn sm" title="بستن">×</button>
+          </form>
         </div>
 
-        <!-- TAB 2: LEAGUE, DAILY CLASS RANK & FRIENDS QUICK CHEER -->
+        <!-- TAB 2: LEAGUE, DAILY CLASS PODIUM & FRIENDS QUICK CHEER -->
         <div class="tab-pane scroll-pane" data-pane="league" hidden>
           <div class="card league-card">
             <div class="card-top">
@@ -128,7 +229,9 @@
                 <strong class="card-big" id="lgHeadline">در حال همگام‌سازی رتبه…</strong>
                 <span class="card-sub" id="lgSub">یک لحظه صبر کن یا روی به‌روزرسانی بزن</span>
               </div>
-              <button id="lgRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ و دوستان">↻</button>
+              <button id="lgRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ و دوستان">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              </button>
             </div>
             <div class="goal-bar"><div class="goal-fill gold" id="lgGapBar"></div></div>
             <div class="podium-list" id="lgPodium"></div>
@@ -140,11 +243,15 @@
                 <div class="card-kicker">لیگ کلاسی آقای ابدی (امروز)</div>
                 <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ کلاسی">↻</button>
-              </div>
+              <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ کلاسی">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              </button>
             </div>
             <div class="podium-list" id="dailyBoardList"></div>
+            <div id="subjectKingsBox" class="kings-wrap" hidden>
+              <div class="kings-lbl">پادشاهان درس امروز</div>
+              <div id="subjectKingsList" class="chip-strip wrap"></div>
+            </div>
           </div>
 
           <div class="card">
@@ -163,41 +270,46 @@
               <div>
                 <div class="card-kicker" id="grpMeta">گروه مطالعه در استادیفا</div>
                 <strong class="card-big" id="grpName">در حال دریافت گروه…</strong>
-                <span class="card-sub" id="grpSub">یک لحظه صبر کن یا روی ↻ بزن</span>
+                <span class="card-sub" id="grpSub">یک لحظه صبر کن یا روی به‌روزرسانی بزن</span>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;">
+              <div class="top-acts">
                 <button id="grpCopyCodeBtn" class="text-link" type="button" hidden>کپی کد</button>
-                <button id="grpRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی گروه">↻</button>
+                <button id="grpRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی گروه">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                </button>
               </div>
             </div>
             <div class="grp-stats">
               <div class="kpi"><span>این هفته</span><strong id="grpWeek">—</strong></div>
               <div class="kpi"><span>این ماه</span><strong id="grpMonth">—</strong></div>
-              <div class="kpi"><span>میانگین هفته</span><strong id="grpAvg">—</strong></div>
+              <div class="kpi"><span>میانگین</span><strong id="grpAvg">—</strong></div>
             </div>
-            <div class="inline-btns" style="margin-top:8px;">
-              <button id="grpOpenRoomBtn" class="btn-soft sm" type="button">ورود به اتاق مطالعه گروه ↗</button>
+            <div class="inline-btns" style="margin-top:4px;">
+              <button id="grpOpenRoomBtn" class="btn-soft sm ico-lbl" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                <span>ورود به اتاق مطالعه گروه</span>
+              </button>
             </div>
           </div>
 
           <div class="card">
             <div class="card-top">
-              <strong class="card-title">الان در حال مطالعه</strong>
-              <span class="card-sub" id="grpLiveCount">۰ نفر</span>
+              <strong class="card-title">الان در اتاق مطالعه</strong>
+              <span class="conn-chip online" id="grpLiveBadge"><i class="mini-dot"></i><span id="grpLiveCount">۰ نفر</span></span>
             </div>
             <div id="grpLiveList" class="friends-list"></div>
           </div>
 
           <div class="card">
             <div class="card-top">
-              <strong class="card-title">سایر اعضای گروه</strong>
+              <strong class="card-title">بیرون از اتاق</strong>
               <span class="card-sub">مطالعه امروز</span>
             </div>
             <div id="grpOfflineList" class="podium-list"></div>
           </div>
         </div>
 
-        <!-- TAB 3: TASKS, STATS, BADGES, NIGHTLY CARD & SOUNDS -->
+        <!-- TAB 4: TASKS, STATS, BADGES, NIGHTLY CARD & SOUNDS -->
         <div class="tab-pane scroll-pane" data-pane="plan" hidden>
           <div class="card">
             <div class="card-top">
@@ -216,12 +328,20 @@
               <strong class="card-title">آمار هفته و ماه</strong>
               <span class="card-sub" id="monthTotalTag">ماه: ۰ ساعت</span>
             </div>
-            <div class="kpi-row">
+            <div class="kpi-row quad">
               <div class="kpi"><span>امروز</span><strong id="kpiToday">۰۰:۰۰</strong></div>
               <div class="kpi"><span>استریک</span><strong id="kpiStreak">۰ روز</strong></div>
               <div class="kpi"><span>رکورد</span><strong id="kpiRecord">—</strong></div>
+              <div class="kpi"><span>تمرکز</span><strong id="kpiFocus">—</strong></div>
             </div>
             <div class="week-chart" id="weekChart"></div>
+            <div class="tier-box" id="tierBox">
+              <div class="tier-head">
+                <span class="tier-lbl">رده ماهانه: <strong id="tierName">برنزی</strong></span>
+                <span class="card-sub" id="tierNext">—</span>
+              </div>
+              <div class="goal-bar"><div class="goal-fill" id="tierFill"></div></div>
+            </div>
           </div>
 
           <div class="card">
@@ -238,11 +358,26 @@
               <input id="ambVol" type="range" min="0" max="100" value="35" class="vol-slider" />
             </div>
             <div class="sound-row">
-              <button class="snd-btn active" data-sound="none" type="button">خاموش</button>
-              <button class="snd-btn" data-sound="rain" type="button">باران</button>
-              <button class="snd-btn" data-sound="brown" type="button">تمرکز</button>
-              <button class="snd-btn" data-sound="wind" type="button">نسیم</button>
-              <button class="snd-btn" data-sound="fireplace" type="button">شومینه</button>
+              <button class="snd-btn active" data-sound="none" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6"/></svg>
+                <span>خاموش</span>
+              </button>
+              <button class="snd-btn" data-sound="rain" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 19v2M12 17v4M16 19v2"/></svg>
+                <span>باران</span>
+              </button>
+              <button class="snd-btn" data-sound="brown" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M7 8v8M12 5v14M17 9v6M22 12h-2"/></svg>
+                <span>تمرکز</span>
+              </button>
+              <button class="snd-btn" data-sound="wind" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+                <span>نسیم</span>
+              </button>
+              <button class="snd-btn" data-sound="fireplace" type="button">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                <span>شومینه</span>
+              </button>
             </div>
           </div>
         </div>
@@ -257,18 +392,20 @@
       <section class="view view-pad" data-view="ask" hidden>
         <header class="hub-head">
           <div class="brand">
-            <img src="assets/icons/app.png" alt="" class="logo" />
+            <div class="logo-ring"><img src="assets/icons/app.png" alt="" class="logo" /></div>
             <div>
               <strong id="askTitle">کدوم درس رو شروع کنم؟</strong>
               <span class="sub" id="askSub">انتخاب کن، تایپ کن یا بگو</span>
             </div>
           </div>
-          <button id="askCloseBtn" class="ico-btn" type="button">×</button>
+          <button id="askCloseBtn" class="ico-btn" type="button" title="بستن">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </header>
         <form id="askForm" class="cmd-pill" autocomplete="off">
           <input id="askInput" type="text" placeholder="اسم درس… مثلاً ریاضی یا فیزیک" spellcheck="false" />
           <button id="askMicBtn" class="mic-dot" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           </button>
         </form>
         <label class="check-row" id="askFinishPrevRow" hidden>
@@ -281,7 +418,9 @@
       <!-- 5. FOCUS GUARD (APP-SWITCH INTERVENTION!) -->
       <section class="view view-pad" data-view="guard" hidden>
         <div class="guard-wrap">
-          <div class="guard-icon">🎯</div>
+          <div class="guard-icon">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+          </div>
           <div class="guard-copy">
             <strong id="guardTitle">الان داری درس می‌خونیا!</strong>
             <p id="guardDesc">مطمئنی می‌خوای تایمر رو استپ کنی و بری؟</p>
@@ -304,7 +443,9 @@
           </div>
           <div class="eq-bars" id="eqBars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <button id="listenStopBtn" class="btn-solid sm" type="button">توقف</button>
-          <button id="listenCancelBtn" class="ico-btn sm" type="button">×</button>
+          <button id="listenCancelBtn" class="ico-btn sm" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </section>
 
@@ -329,18 +470,25 @@
         </div>
       </section>
 
-      <!-- 9. NIGHTLY SHAREABLE SUMMARY CARD -->
+      <!-- 9. NIGHTLY SHAREABLE SUMMARY CARD v2 (3 TEMPLATES + DONUT) -->
       <section class="view view-pad" data-view="summary" hidden>
-        <header class="hub-head">
-          <strong>کارت خلاصه شبانه <bdi dir="ltr">@Arshnous</bdi></strong>
-          <button id="sumBackBtn" class="ico-btn" type="button">×</button>
+        <header class="hub-head" style="margin-bottom:10px;">
+          <strong>کارت شبانه <bdi dir="ltr">@Arshnous</bdi></strong>
+          <button id="sumBackBtn" class="ico-btn" type="button" title="بازگشت">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </header>
+        <div class="sum-tpl-row" id="sumTplRow">
+          <button class="tpl-btn" data-card-tpl="obsidian" type="button"><i class="sw ob"></i>مینیمال مشکی</button>
+          <button class="tpl-btn active" data-card-tpl="emerald" type="button"><i class="sw em"></i>زمردی</button>
+          <button class="tpl-btn" data-card-tpl="gold" type="button"><i class="sw gd"></i>طلایی قهرمان</button>
+        </div>
         <div class="sum-preview-wrap">
-          <canvas id="summaryCanvas" width="720" height="900" class="sum-canvas"></canvas>
+          <canvas id="summaryCanvas" width="720" height="940" class="sum-canvas"></canvas>
         </div>
         <div class="act-row">
           <button id="sumSaveBtn" class="btn-solid wide" type="button">ذخیره تصویر PNG</button>
-          <button id="sumCopyBtn" class="btn-soft" type="button">کپی در کلیپ‌بورد</button>
+          <button id="sumCopyBtn" class="btn-soft" type="button">کپی تصویر</button>
         </div>
       </section>
 
@@ -353,9 +501,12 @@
           <h2>به Studyfa Island خوش اومدی</h2>
           <p class="acad-p">دستیار مینیمال و هوشمند استادیفا — طراحی و ساخت توسط <strong>Arshnous</strong>. همین الان ظاهر مورد علاقه‌ت رو انتخاب کن:</p>
           <div class="theme-picker">
-            <button class="theme-opt active" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>مشکی مینیمال</button>
-            <button class="theme-opt" data-pick-theme="sage" type="button"><span class="sw sg"></span>روشن گیاهی</button>
-            <button class="theme-opt" data-pick-theme="cozy" type="button"><span class="sw cz"></span>استادیفا گرم</button>
+            <button class="theme-opt active" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>Obsidian</button>
+            <button class="theme-opt" data-pick-theme="violet" type="button"><span class="sw vi"></span>Midnight Violet</button>
+            <button class="theme-opt" data-pick-theme="amber" type="button"><span class="sw am"></span>Sunset Amber</button>
+            <button class="theme-opt" data-pick-theme="sage" type="button"><span class="sw sg"></span>Sage Glass</button>
+            <button class="theme-opt" data-pick-theme="cozy" type="button"><span class="sw cz"></span>Cozy Studyfa</button>
+            <button class="theme-opt" data-pick-theme="arctic" type="button"><span class="sw ar"></span>Pure Arctic</button>
           </div>
         </div>
 
@@ -372,7 +523,7 @@
         </div>
 
         <div class="acad-slide" data-slide="2" hidden>
-          <h2>حالت فوکوس سختگیرانه 🎯</h2>
+          <h2>حالت فوکوس سختگیرانه</h2>
           <div class="acad-list">
             <div class="acad-item"><b>!</b><div><strong>هشدار سوییچ بین برنامه‌ها</strong><span>وقتی تایمر روشنه و می‌ری سراغ یه برنامه غیرمجاز، آیلند می‌پرسه: «مطمئنی می‌خوای استپ کنی و بری؟»</span></div></div>
             <div class="acad-item"><b>✓</b><div><strong>سؤال تأیید حضور منصفانه</strong><span>اگر استادیفا سؤال ریاضی تأیید حضور بپرسه، برنامه فقط فوری خبرت می‌کنه تا توی ۳ دقیقه خودت جواب بدی.</span></div></div>
@@ -382,7 +533,7 @@
         <div class="acad-slide" data-slide="3" hidden>
           <h2>صدای فارسی آفلاین و میانبرها</h2>
           <div class="acad-list">
-            <div class="acad-item"><b>🎙</b><div><strong>نسخه سبک + صدای فارسی آفلاین</strong><span>فایل نصب خیلی کم‌حجمه! فقط یک‌بار داخل برنامه بسته ویس فارسی (۱۸۱MB، با قابلیت ادامه دانلود) رو بگیر تا همیشه آفلاین کار کنه. صدای فان <b>Arshnisa</b> و بقیه امکانات همین الان آماده‌ان!</span></div></div>
+            <div class="acad-item"><b>۱</b><div><strong>نسخه سبک + صدای فارسی آفلاین</strong><span>فایل نصب خیلی کم‌حجمه! فقط یک‌بار داخل برنامه بسته ویس فارسی (۱۸۱MB، با قابلیت ادامه دانلود) رو بگیر تا همیشه آفلاین کار کنه. صدای فان <b>Arshnisa</b> و بقیه امکانات همین الان آماده‌ان!</span></div></div>
             <div class="acad-item"><b>⌘</b><div><strong>میانبرهای سریع</strong><span><kbd>Alt+Space</kbd> باز/بسته آیلند • <kbd>Alt+S</kbd> پنجره استادیفا • <kbd>Alt+V</kbd> ویس</span></div></div>
           </div>
           <div class="inline-btns" style="margin-top:8px;">
@@ -401,17 +552,27 @@
       <section class="view view-pad" data-view="settings" hidden>
         <header class="hub-head">
           <strong>تنظیمات و درباره Arshnous</strong>
-          <button id="setBackBtn" class="ico-btn" type="button">→</button>
+          <button id="setBackBtn" class="ico-btn" type="button" title="بازگشت">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
         </header>
 
         <div class="settings-scroll">
           <div class="card">
-            <strong class="card-title">ظاهر و جایگاه داینامیک آیلند</strong>
+            <strong class="card-title">ظاهر، شیشه و جایگاه داینامیک آیلند</strong>
             <div class="theme-picker sm">
-              <button class="theme-opt active" data-pick-theme="obsidian" type="button">مشکی مینیمال</button>
-              <button class="theme-opt" data-pick-theme="sage" type="button">روشن گیاهی</button>
-              <button class="theme-opt" data-pick-theme="cozy" type="button">استادیفا گرم</button>
+              <button class="theme-opt active" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>Obsidian</button>
+              <button class="theme-opt" data-pick-theme="violet" type="button"><span class="sw vi"></span>Violet</button>
+              <button class="theme-opt" data-pick-theme="amber" type="button"><span class="sw am"></span>Amber</button>
+              <button class="theme-opt" data-pick-theme="sage" type="button"><span class="sw sg"></span>Sage</button>
+              <button class="theme-opt" data-pick-theme="cozy" type="button"><span class="sw cz"></span>Cozy</button>
+              <button class="theme-opt" data-pick-theme="arctic" type="button"><span class="sw ar"></span>Arctic</button>
             </div>
+            <div class="field-row">
+              <span>شفافیت شیشه (<b id="optOpacityVal">۹۲٪</b>)</span>
+              <input id="optOpacity" type="range" min="65" max="100" value="92" class="vol-slider" />
+            </div>
+            <label class="sw-row"><span>افکت محیطی پشت شیشه (باران / شومینه / نسیم)</span><input id="optAmbientVisuals" type="checkbox" /></label>
             <div class="field-row">
               <span>مکان روی صفحه</span>
               <select id="optPosition">
@@ -524,6 +685,7 @@
               <button id="openExtBtn" class="btn-soft sm" type="button">باز کردن پوشه</button>
             </div>
             <label class="sw-row"><span>هشدار سؤال تأیید حضور</span><input id="optVerify" type="checkbox" /></label>
+            <label class="sw-row"><span>هشدار سبقت رقیب و دوئل کلاسی</span><input id="optCompAlerts" type="checkbox" /></label>
             <label class="sw-row"><span>شنیدن خودکار بعد از سؤال درس</span><input id="optAutoListen" type="checkbox" /></label>
             <label class="sw-row"><span>صدای گوینده فان (Arshnisa)</span><input id="optVoicePrompts" type="checkbox" /></label>
             <label class="sw-row"><span>افکت صوتی ملایم</span><input id="optChimes" type="checkbox" /></label>
@@ -535,7 +697,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v6.0.0</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v7.0.0</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>
@@ -549,10 +711,13 @@
           </div>
         </div>
       </section>
+
       <!-- 12. MANDATORY UPDATE LOCK SCREEN -->
       <section class="view view-pad" data-view="update" hidden>
         <div class="guard-wrap">
-          <div class="guard-icon">🚀</div>
+          <div class="guard-icon">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+          </div>
           <div class="guard-copy">
             <strong id="updModalTitle">آپدیت اجباری آماده است!</strong>
             <p id="updModalDesc">برای ادامه استفاده، در حال دریافت جدیدترین نسخه از سرور هستیم…</p>
@@ -568,7 +733,9 @@
       <!-- 13. MR. ABADI COUNSELOR CHECK (WITH ARSHNISA VOICE) -->
       <section class="view view-pad" data-view="counselor" hidden>
         <div class="guard-wrap">
-          <div class="guard-icon">🎓</div>
+          <div class="guard-icon">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          </div>
           <div class="guard-copy">
             <strong>یک سؤال مهم قبل از شروع!</strong>
             <p>آیا مشاور شما <b>آقای ابدی</b> هست؟</p>
@@ -584,11 +751,14 @@
         </form>
         <p class="card-sub" id="cnsHint" style="margin-top:8px;">دانش‌آموزان آقای ابدی با اسم دانش‌آموزی داخل لیگ کلاسی قرار می‌گیرند. با انتخاب «خیر»، فقط وارد برنامه می‌شوید و در لیگ کلاسی نمایش داده نمی‌شوید.</p>
       </section>
+
       <!-- 14. ADMIN-ONLY PANEL (SHA-256 PROTECTED, ARSHNOUS ONLY!) -->
       <section class="view view-pad" data-view="admin" hidden>
         <header class="hub-head">
           <strong>پنل مدیریت Arshnous</strong>
-          <button id="adminBackBtn" class="ico-btn" type="button">→</button>
+          <button id="adminBackBtn" class="ico-btn" type="button" title="بازگشت">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
         </header>
         <form id="adminLoginForm" class="inline-form" autocomplete="off">
           <input id="adminPwInput" type="password" placeholder="رمز ادمین" dir="ltr" />
