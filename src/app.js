@@ -1,7 +1,7 @@
 (() => {
   const soundscapes = new window.FocusSoundscapes();
 
-  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', glassOpacity: 0.92, ambientVisuals: true, cardTemplate: 'emerald', rivalName: '', competitiveAlerts: true, position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
+  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', autoTheme: false, themeRotateMinutes: 0, dayTheme: 'arctic', nightTheme: 'obsidian', zenMode: false, examTitle: 'کنکور', examDate: '', glassOpacity: 0.92, ambientVisuals: true, cardTemplate: 'emerald', rivalName: '', competitiveAlerts: true, position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
   let communityConfigured = false;
   let liveState = { connected: false, pageType: 'unknown', lessons: [], timerRunning: false, timerPaused: false, timerText: '00:00:00', activeLesson: '', needsVerification: false };
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
@@ -10,7 +10,8 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '7.0.1';
+  let appVersion = '8.0.0';
+  let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
   let updateStartPlayed = false;
@@ -82,6 +83,15 @@
     ask_abadi: ['ask_abadi'],
     ask_student_name: ['ask_student_name'],
     group_tab: ['group_tab', 'group_tab_2'],
+    group_lazy: ['group_lazy'],
+    group_none: ['group_none'],
+    rival_beat: ['rival_beat'],
+    rival_overtake: ['rival_overtake'],
+    rival_close: ['rival_close'],
+    tier_up: ['tier_up'],
+    zen_on: ['zen_on'],
+    broadcast: ['broadcast'],
+    pomodoro_done: ['pomodoro_done', 'break'],
     voice_miss: ['voice_miss'],
     sound_rain: ['sound_rain'],
     error_generic: ['error_generic'],
@@ -141,7 +151,7 @@
   }
 
   const RING_CIRC = 2 * Math.PI * 97;
-  const TAB_ORDER = ['study', 'league', 'group', 'plan'];
+  const TAB_ORDER = ['study', 'league', 'group', 'park', 'plan'];
   const AVATAR_GRADS = [
     'linear-gradient(135deg,#10b981,#047857)',
     'linear-gradient(135deg,#6366f1,#4f46e5)',
@@ -251,13 +261,32 @@
     flashPillPulse();
   }
 
+  const THEME_LIST = ['obsidian', 'violet', 'ocean', 'amber', 'sage', 'cozy', 'rose', 'arctic'];
+  let lastRotateSlot = -1;
+
+  function getEffectiveTheme() {
+    const rotMin = Math.max(0, Number(config.settings.themeRotateMinutes || 0));
+    if (rotMin > 0) {
+      const slot = Math.floor(Date.now() / (rotMin * 60 * 1000));
+      return THEME_LIST[slot % THEME_LIST.length];
+    }
+    if (config.settings.autoTheme) {
+      const hr = new Date().getHours();
+      const isDay = hr >= 6 && hr < 19;
+      return isDay ? (config.settings.dayTheme || 'arctic') : (config.settings.nightTheme || 'obsidian');
+    }
+    return config.settings.theme || 'obsidian';
+  }
+
   function applyThemeAndPlacement() {
-    const t = config.settings.theme || 'obsidian';
+    const t = getEffectiveTheme();
     const op = Math.max(0.65, Math.min(1, Number(config.settings.glassOpacity ?? 0.92)));
     document.documentElement.dataset.theme = t;
     document.documentElement.style.setProperty('--glass-opacity', String(op));
     stage.dataset.pos = config.settings.position || 'top-center';
     island.classList.toggle('auto-hide', Boolean(config.settings.autoHide));
+    island.classList.toggle('zen-mode', Boolean(config.settings.zenMode));
+    if ($('btnZen')) $('btnZen').classList.toggle('active', Boolean(config.settings.zenMode));
     document.querySelectorAll('[data-pick-theme]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pickTheme === t);
     });
@@ -266,6 +295,17 @@
       b.classList.toggle('active', b.dataset.cardTpl === tpl);
     });
     renderAmbientVisuals();
+  }
+
+  function computeExamCountdown() {
+    const rawDate = String(config.settings.examDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return null;
+    const [y, m, d] = rawDate.split('-').map(Number);
+    const target = new Date(y, m - 1, d);
+    const now = new Date();
+    const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = Math.round((target.getTime() - todayMid.getTime()) / 86400000);
+    return { title: String(config.settings.examTitle || 'کنکور').trim() || 'کنکور', days };
   }
 
   function restingMode() {
@@ -287,7 +327,7 @@
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
-    else if (next === 'idle' || next === 'timer') { renderPills(); }
+    else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); }
     else if (next === 'ask') { renderAsk(); if (opts.focus) setTimeout(() => $('askInput').focus(), 60); }
     else if (next === 'settings') renderSettings();
     else if (next === 'onboarding') { renderAcademy(); welcomePlayed = true; playVoiceLine('welcome'); }
@@ -525,9 +565,43 @@
     }
   }
 
+  function playGroupVoice(g) {
+    if (!g || !g.name) {
+      playVoiceLine('group_none');
+      return;
+    }
+    const liveCount = Array.isArray(g.liveMembers) ? g.liveMembers.length : 0;
+    const totalMembers = Math.max(Number(g.memberCount) || 0, liveCount + (Array.isArray(g.offlineMembers) ? g.offlineMembers.length : 0));
+    const ratio = totalMembers > 0 ? liveCount / totalMembers : (liveCount > 0 ? 1 : 0);
+    if (ratio < 0.3) playVoiceLine('group_lazy');
+    else playVoiceLine('group_tab');
+  }
+
+  function buildOnlineSet() {
+    const s = new Set();
+    for (const m of (social.group?.liveMembers || [])) {
+      if (m && m.isLive !== false) s.add(normalizeFa(m.name));
+    }
+    for (const f of (social.friends || [])) {
+      if (f && f.isLive) s.add(normalizeFa(f.name));
+    }
+    return s;
+  }
+
   let dailyBoard = [];
+  let allBoard = [];
+  let activeParkId = 'abadi'; // 'abadi' | 'public'
+  let parkTimeOverride = null; // null | 'morning' | 'day' | 'sunset' | 'night'
+  let parkOnlyOnline = false;
+  let parkInstance = null;
+  let parkSelectedUser = null;
+  let parkDraftAvatar = null;
+  let parkPreviewTimer = null;
   let dailyBoardLoading = false;
   let lastBoardSnap = null;
+  let broadcastData = { text: '', updatedAt: '' };
+  let lastSeenBroadcastKey = '';
+  let lastTierId = '';
   const lastAlertByKey = {};
   const SWORD_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
   const JUNK_LESSON_SET = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
@@ -567,7 +641,7 @@
   }
 
   function checkCompetitiveAlerts(prevBoard, nextBoard) {
-    if (!prevBoard || !nextBoard.length || config.settings.competitiveAlerts === false) return;
+    if (!prevBoard || !nextBoard.length || config.settings.competitiveAlerts === false || config.settings.zenMode) return;
     const myName = config.community?.isAbadiStudent ? normalizeFa(config.community?.displayName || '') : '';
     if (!myName) return;
     const prevMyIdx = prevBoard.findIndex((r) => normalizeFa(r.displayName) === myName);
@@ -596,6 +670,7 @@
         if (prevDiff < 0 && nextDiff >= 0) {
           alertThrottled(`beat:${rivalKey}`, () => {
             showStatus(`از ${nextR.displayName} جلو زدی!`, `${shortDurFa(nextDiff)} جلو افتادی`, 'ok', 4200);
+            playVoiceLine('rival_beat');
             fireConfetti(20);
           });
         }
@@ -608,6 +683,7 @@
       if (overtaker) {
         alertThrottled(`overtake:${normalizeFa(overtaker.displayName)}`, () => {
           showStatus(`هشدار! ${overtaker.displayName} ازت جلو زد`, `فقط ${shortDurFa(Math.max(1, (overtaker.todayMinutes || 0) - myMins))} عقبی — جبرانش کن!`, 'warn', 4200);
+          playVoiceLine('rival_overtake');
         });
       }
     } else if (nextMyIdx + 1 < nextBoard.length) {
@@ -616,6 +692,7 @@
       if (gap > 0 && gap <= 15) {
         alertThrottled(`close:${normalizeFa(chaser.displayName)}`, () => {
           showStatus(`${chaser.displayName} نزدیکت شد!`, `فقط ${shortDurFa(gap)} باهات فاصله داره`, 'warn', 3800);
+          playVoiceLine('rival_close');
         });
       }
     }
@@ -653,6 +730,15 @@
     $('rivalFill').style.width = `${pct}%`;
   }
 
+  function renderBroadcast() {
+    const box = $('broadcastBanner');
+    if (!box) return;
+    const isAbadi = Boolean(config.community?.isAbadiStudent);
+    const txt = String(broadcastData?.text || '').trim();
+    box.hidden = !isAbadi || !txt;
+    if (!box.hidden) $('broadcastText').textContent = txt;
+  }
+
   async function loadDailyBoard(silent = true) {
     if (dailyBoardLoading) return;
     dailyBoardLoading = true;
@@ -660,9 +746,18 @@
     try {
       const r = await window.studyfaAPI.communityGetBoard();
       if (r?.ok && Array.isArray(r.board)) {
-        const nextBoard = r.board
-          .filter((x) => Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')))
-          .sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+        if (r.broadcast && typeof r.broadcast === 'object') {
+          broadcastData = r.broadcast;
+          const bKey = `${broadcastData.text}|${broadcastData.updatedAt}`;
+          if (broadcastData.text && config.community?.isAbadiStudent && lastSeenBroadcastKey && bKey !== lastSeenBroadcastKey && !config.settings.zenMode) {
+            playVoiceLine('broadcast');
+          }
+          if (broadcastData.text) lastSeenBroadcastKey = bKey;
+          renderBroadcast();
+        }
+        allBoard = r.board.slice().sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+        const nextBoard = allBoard
+          .filter((x) => Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')));
         checkCompetitiveAlerts(lastBoardSnap, nextBoard);
         lastBoardSnap = nextBoard;
         dailyBoard = nextBoard;
@@ -671,6 +766,7 @@
     dailyBoardLoading = false;
     renderDailyBoard();
     renderRivalBar();
+    if (mode === 'hub' && activeTab === 'park') renderParkTab();
   }
 
   function formatLessonsTextFa(raw) {
@@ -719,7 +815,7 @@
     $('dailyRankHeadline').textContent = myIdx >= 0
       ? `رتبه ${toFa(myIdx + 1)} در لیگ کلاسی بین ${toFa(dailyBoard.length)} نفر (${fmtWords((dailyBoard[myIdx].todayMinutes || 0) * 60)})`
       : `برترین‌های کلاس آقای ابدی (${toFa(dailyBoard.length)} نفر)`;
-    const liveSet = new Set((social.group?.liveMembers || []).map((m) => normalizeFa(m.name)));
+    const liveSet = buildOnlineSet();
     const rivalKey = normalizeFa(config.settings.rivalName || '');
     const boardItems = dailyBoard.slice(0, 12).map((r, i) => {
       const nm = r.displayName || 'کاربر';
@@ -746,20 +842,28 @@
       $('grpSub').textContent = 'اگر عضو گروهی هستی روی به‌روزرسانی بزن تا گروه خودت لود بشه';
       $('grpCopyCodeBtn').hidden = true;
       $('grpWeek').textContent = '—'; $('grpMonth').textContent = '—'; $('grpAvg').textContent = '—';
-      $('grpLiveCount').textContent = '۰ نفر';
+      $('grpLiveCount').textContent = '۰ آنلاین';
+      if ($('grpLiveBadge')) $('grpLiveBadge').classList.remove('online');
       $('grpLiveList').innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز عضو گروهی در استادیفا نیستی یا هنوز همگام نشده — هر کس گروه خودش را می‌بیند</div>`;
       $('grpOfflineList').innerHTML = '';
       return;
     }
     $('grpName').textContent = g.name;
-    $('grpMeta').textContent = [g.levelText, g.membersText ? `${g.membersText} عضو` : ''].filter(Boolean).join(' • ') || 'گروه مطالعه';
-    $('grpSub').textContent = g.inviteCode ? `کد دعوت: ${g.inviteCode}` : `${g.liveCountText || 'آنلاین'}`;
+    $('grpMeta').textContent = [g.levelText, g.membersText ? `${g.membersText} عضو` : ''].filter(Boolean).join('  |  ') || 'گروه مطالعه';
+    const live = g.liveMembers || [];
+    const offline = g.offlineMembers || [];
+    const totalMem = Math.max(Number(g.memberCount) || 0, live.length + offline.length);
+    const pct = totalMem > 0 ? Math.round((live.length / totalMem) * 100) : 0;
+    $('grpSub').textContent = [
+      g.inviteCode ? `کد دعوت: \u2066${g.inviteCode}\u2069` : '',
+      live.length > 0 ? `${toFa(live.length)} از ${toFa(totalMem)} (${toFa(pct)}٪) در حال مطالعه` : 'همه الان آفلاین‌اند',
+    ].filter(Boolean).join('  |  ');
     $('grpCopyCodeBtn').hidden = !g.inviteCode;
     $('grpWeek').textContent = g.weekText || '—';
     $('grpMonth').textContent = g.monthText || '—';
     $('grpAvg').textContent = g.avgWeekText || '—';
-    const live = g.liveMembers || [];
-    $('grpLiveCount').textContent = `${toFa(live.length)} زنده`;
+    $('grpLiveCount').textContent = `${toFa(live.length)} آنلاین`;
+    if ($('grpLiveBadge')) $('grpLiveBadge').classList.toggle('online', live.length > 0);
     const liveEl = $('grpLiveList');
     liveEl.innerHTML = '';
     if (!live.length) {
@@ -810,7 +914,7 @@
     }
     const offEl = $('grpOfflineList');
     offEl.innerHTML = '';
-    for (const o of (g.offlineMembers || []).slice(0, 12)) {
+    for (const o of offline.slice(0, 12)) {
       const r = document.createElement('div');
       r.className = 'podium-row';
       r.appendChild(buildAvatar(o.name, false, true));
@@ -820,9 +924,13 @@
       nm.textContent = o.name;
       const sub = document.createElement('span');
       sub.className = 'lesson-sub';
-      sub.textContent = o.todayText || '';
+      sub.textContent = o.todayText || 'آفلاین';
       mid.appendChild(nm); mid.appendChild(sub);
+      const stTag = document.createElement('span');
+      stTag.className = 'status-tag offline';
+      stTag.textContent = 'آفلاین';
       r.appendChild(mid);
+      r.appendChild(stTag);
       offEl.appendChild(r);
     }
   }
@@ -874,8 +982,9 @@
     $('hubLeagueVal').textContent = getLeagueShortText();
     renderRivalBar();
 
-    // Voice banner
+    // Voice banner & Mr. Abadi Broadcast banner
     renderVoiceUI();
+    renderBroadcast();
 
     const strip = $('hubLessons');
     strip.innerHTML = '';
@@ -907,9 +1016,14 @@
     });
     strip.appendChild(addBtn);
 
-    // Tab 2: League, Daily Class Rank & Friends
+    // Tab 3: Live Group Room & Tab 4: Pixel-Art Study Park
     renderDailyBoard();
     renderGroupTab();
+    if (activeTab === 'park') {
+      renderParkTab();
+    } else if (parkInstance) {
+      parkInstance.stop();
+    }
     const lg = social.league;
     if (lg && lg.myRank) {
       $('lgTier').textContent = `${lg.leagueName || 'لیگ هفتگی'}${lg.timeLeft ? ` | ${lg.timeLeft} تا پایان` : ''}`;
@@ -920,7 +1034,7 @@
       const barPct = lg.myRank === 1 ? 100 : (lg.firstPlace?.seconds > 0 ? Math.min(98, Math.round((lg.myWeeklySeconds / lg.firstPlace.seconds) * 100)) : 50);
       $('lgGapBar').style.width = `${barPct}%`;
       const pod = $('lgPodium');
-      const liveSet = new Set((social.group?.liveMembers || []).map((m) => normalizeFa(m.name)));
+      const liveSet = buildOnlineSet();
       const lgItems = (lg.podium || []).map((p, idx) => ({
         rank: p.rank || idx + 1,
         name: p.name,
@@ -940,39 +1054,50 @@
     if (!social.friends || social.friends.length === 0) {
       fl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">دوستی الان در حال مطالعه نیست یا هنوز همگام نشده.</div>`;
     } else {
-      for (const f of social.friends) {
+      const sortedFriends = social.friends.slice().sort((a, b) => Number(Boolean(b.isLive)) - Number(Boolean(a.isLive)));
+      for (const f of sortedFriends) {
+        const isStudying = Boolean(f.isLive);
         const row = document.createElement('div');
-        row.className = 'friend-row';
+        row.className = `friend-row${isStudying ? '' : ' is-offline'}`;
         const left = document.createElement('div');
         left.className = 'f-left';
-        left.appendChild(buildAvatar(f.name, Boolean(f.isLive), true));
+        left.appendChild(buildAvatar(f.name, isStudying, true));
         const info = document.createElement('div');
         info.className = 'friend-info';
         info.innerHTML = `<strong></strong><span></span>`;
         info.querySelector('strong').textContent = f.name;
-        info.querySelector('span').textContent = [f.lesson, f.elapsed].filter(Boolean).join(' • ') || (f.isLive ? 'در حال مطالعه' : 'آنلاین');
+        info.querySelector('span').textContent = isStudying
+          ? ([f.lesson, f.elapsed].filter(Boolean).join(' • ') || 'آنلاین • در حال مطالعه')
+          : 'در حال مطالعه نیست';
         left.appendChild(info);
-        const cRow = document.createElement('div');
-        cRow.className = 'cheer-row';
-        for (const ch of (f.cheers || []).slice(0, 5)) {
-          const cb = document.createElement('button');
-          cb.type = 'button';
-          cb.className = 'cheer-btn';
-          cb.textContent = ch.emoji;
-          cb.title = ch.title;
-          cb.addEventListener('click', async () => {
-            cb.disabled = true;
-            const res = await window.studyfaAPI.cheerFriend({ name: f.name, cheer: ch.title || 'آفرین' });
-            cb.disabled = false;
-            showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2200);
-            if (res?.ok) { playVoiceLine('cheer'); fireConfetti(14); }
-            else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
-            else playVoiceLine('error_generic');
-          });
-          cRow.appendChild(cb);
-        }
         row.appendChild(left);
-        row.appendChild(cRow);
+        if (isStudying && Array.isArray(f.cheers) && f.cheers.length > 0) {
+          const cRow = document.createElement('div');
+          cRow.className = 'cheer-row';
+          for (const ch of f.cheers.slice(0, 5)) {
+            const cb = document.createElement('button');
+            cb.type = 'button';
+            cb.className = 'cheer-btn';
+            cb.textContent = ch.emoji;
+            cb.title = ch.title;
+            cb.addEventListener('click', async () => {
+              cb.disabled = true;
+              const res = await window.studyfaAPI.cheerFriend({ name: f.name, cheer: ch.title || 'آفرین' });
+              cb.disabled = false;
+              showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2200);
+              if (res?.ok) { playVoiceLine('cheer'); fireConfetti(14); }
+              else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
+              else playVoiceLine('error_generic');
+            });
+            cRow.appendChild(cb);
+          }
+          row.appendChild(cRow);
+        } else {
+          const offTag = document.createElement('span');
+          offTag.className = 'status-tag offline';
+          offTag.textContent = 'آفلاین';
+          row.appendChild(offTag);
+        }
         fl.appendChild(row);
       }
     }
@@ -988,6 +1113,14 @@
       $('kpiFocus').title = `حواس‌پرتی امروز: ${toFa(stats.distractions || 0)} • طولانی‌ترین تمرکز: ${fmtWords(stats.longestBlockSec || 0)}`;
     }
     if (stats.tier && $('tierName')) {
+      if (lastTierId && lastTierId !== stats.tier.id) {
+        const order = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend'];
+        if (order.indexOf(stats.tier.id) > order.indexOf(lastTierId) && !config.settings.zenMode) {
+          playVoiceLine('tier_up');
+          fireConfetti(22);
+        }
+      }
+      lastTierId = stats.tier.id;
       $('tierName').textContent = stats.tier.name;
       $('tierName').style.color = stats.tier.color || 'var(--accent)';
       $('tierNext').textContent = stats.tier.nextName
@@ -995,6 +1128,14 @@
         : `بالاترین رده (${toFa(stats.tier.monthHours)} ساعت ماه)`;
       $('tierFill').style.width = `${stats.tier.pct || 0}%`;
       $('tierFill').style.background = `linear-gradient(90deg, ${stats.tier.color || 'var(--accent)'}, var(--accent-bright))`;
+    }
+    const ex = computeExamCountdown();
+    if ($('examCountdownRow')) {
+      $('examCountdownRow').hidden = !ex;
+      if (ex) {
+        $('examTitleLbl').textContent = ex.title;
+        $('examDaysLbl').textContent = ex.days > 0 ? `${toFa(ex.days)} روز مانده` : ex.days === 0 ? 'امروز!' : `${toFa(Math.abs(ex.days))} روز گذشته`;
+      }
     }
     $('monthTotalTag').textContent = `۳۰ روز اخیر: ${fmtWords(stats.monthTotalSeconds || 0)}`;
 
@@ -1152,6 +1293,13 @@
 
   async function renderSettings() {
     applyThemeAndPlacement();
+    if ($('optAutoTheme')) $('optAutoTheme').checked = Boolean(config.settings.autoTheme);
+    if ($('autoThemePickers')) $('autoThemePickers').hidden = !config.settings.autoTheme;
+    if ($('optThemeRotate')) $('optThemeRotate').value = String(Number(config.settings.themeRotateMinutes || 0));
+    if ($('optDayTheme')) $('optDayTheme').value = config.settings.dayTheme || 'arctic';
+    if ($('optNightTheme')) $('optNightTheme').value = config.settings.nightTheme || 'obsidian';
+    if ($('optExamTitle')) $('optExamTitle').value = config.settings.examTitle || 'کنکور';
+    if ($('optExamDate')) $('optExamDate').value = config.settings.examDate || '';
     const opPct = Math.round(Math.max(0.65, Math.min(1, Number(config.settings.glassOpacity ?? 0.92))) * 100);
     if ($('optOpacity')) $('optOpacity').value = String(opPct);
     if ($('optOpacityVal')) $('optOpacityVal').textContent = `${toFa(opPct)}٪`;
@@ -1358,13 +1506,19 @@
       ctx.fillText(p.val, px + 87, 728);
     });
 
-    // Footer Signature
+    // Footer Signature (+ optional exam countdown!)
+    const exCard = computeExamCountdown();
+    if (exCard && exCard.days >= 0) {
+      ctx.fillStyle = th.kicker;
+      ctx.font = '700 20px Vazirmatn';
+      ctx.fillText(exCard.days > 0 ? `${exCard.title}: ${toFa(exCard.days)} روز مانده` : `${exCard.title}: امروز!`, W / 2, 788);
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(140, 804, W - 280, 1.5);
+    ctx.fillRect(140, 810, W - 280, 1.5);
     ctx.fillStyle = th.foot;
     ctx.font = '800 24px Vazirmatn';
     ctx.direction = 'ltr';
-    ctx.fillText('Studyfa Island  •  @Arshnous', W / 2, 856);
+    ctx.fillText('Studyfa Island  •  @Arshnous', W / 2, 858);
     ctx.direction = 'rtl';
   }
 
@@ -1690,6 +1844,12 @@
   $('pillSwitchBtn').addEventListener('click', () => openAsk('switch'));
   $('pillFinishBtn').addEventListener('click', () => perform('finish_session'));
 
+  if ($('btnZen')) $('btnZen').addEventListener('click', async () => {
+    config.settings.zenMode = !config.settings.zenMode;
+    applyThemeAndPlacement();
+    await window.studyfaAPI.saveConfig(config);
+    if (config.settings.zenMode) playVoiceLine('zen_on');
+  });
   $('btnSettings').addEventListener('click', () => setMode('settings'));
   $('btnCollapse').addEventListener('click', collapse);
   $('connChip').addEventListener('click', () => { if (liveState.pageType === 'login') window.studyfaAPI.showStudyfa(); else setMode('settings'); });
@@ -1703,9 +1863,28 @@
         loadDailyBoard(true);
         playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
         if (social.league?.myRank === 1) fireConfetti(16);
+      } else if (activeTab === 'park') {
+        loadDailyBoard(true);
+        window.studyfaAPI.syncPark().then((p) => { if (p !== undefined) social.park = p; if (activeTab === 'park') renderParkTab(); }).catch(() => {});
+        // First time visiting Park -> open Character Builder immediately!
+        if (!config.settings.parkAvatarDone && $('parkEditor')) {
+          openParkEditor(true);
+        }
+        renderParkTab();
       } else if (activeTab === 'group') {
-        window.studyfaAPI.syncGroup();
-        playVoiceLine('group_tab');
+        const freshGroup = social.group?.updatedAt && (Date.now() - social.group.updatedAt < 120000);
+        if (freshGroup) {
+          playGroupVoice(social.group);
+          window.studyfaAPI.syncGroup().then((g) => { if (g !== undefined) social.group = g; renderGroupTab(); }).catch(() => {});
+        } else {
+          window.studyfaAPI.syncGroup().then((g) => {
+            if (g !== undefined) social.group = g;
+            renderGroupTab();
+            if (activeTab === 'group') playGroupVoice(social.group);
+          }).catch(() => {
+            if (activeTab === 'group') playGroupVoice(social.group);
+          });
+        }
       }
     });
   });
@@ -1720,9 +1899,456 @@
   $('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmdInput').value.trim(); if (!v) return; $('cmdInput').value = ''; routeText(v, false); });
   $('cmdMicBtn').addEventListener('click', () => startListening('command'));
 
+  // -------------------------------------------------------------------------
+  // Pixel-Art Study Park (Mr. Abadi's Park + Public/Studyfa Park + Builder)
+  // -------------------------------------------------------------------------
+  function getMyAvatar() {
+    if (!window.PixelPark) return { skin: 0, hairStyle: 0, hairColor: 0, outfit: 0, accessory: 0 };
+    const name = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
+    return config.settings.parkAvatarCode
+      ? window.PixelPark.parseAvatar(config.settings.parkAvatarCode, name)
+      : window.PixelPark.defaultAvatarFor(name);
+  }
+
+  function buildParkUsers(parkId) {
+    const PP = window.PixelPark;
+    if (!PP) return [];
+    const myDisplay = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
+    const myNorm = normalizeFa(myDisplay);
+    const rivalKey = normalizeFa(config.settings.rivalName || '');
+    const myStudying = Boolean(liveState.timerRunning && !liveState.timerPaused);
+    const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
+    const me = {
+      name: myDisplay,
+      isMe: true,
+      isStudying: myStudying,
+      activeLesson: myStudying ? (liveState.activeLesson || 'مطالعه') : '',
+      elapsed: myStudying ? (liveState.timerText || '') : '',
+      todayMinutes: myMinutes,
+      lessonsText: Object.entries(stats.byLesson || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, s]) => `${k}: ${Math.round(s / 60)}د`).join(' | '),
+      streakDays: stats.streak || 0,
+      parkSeat: typeof config.settings.parkSeat === 'number' ? config.settings.parkSeat : 6,
+      avatar: getMyAvatar(),
+      source: 'local',
+      canCheer: false,
+      rank: 0,
+      isRival: false,
+    };
+
+    const byName = new Map();
+    const put = (u) => {
+      const k = normalizeFa(u.name);
+      if (!k) return;
+      const prev = byName.get(k);
+      if (!prev) { byName.set(k, u); return; }
+      // Merge keeping strongest live status & richest info
+      byName.set(k, {
+        ...prev,
+        ...u,
+        isMe: prev.isMe || u.isMe,
+        isStudying: Boolean(prev.isStudying || u.isStudying),
+        activeLesson: u.isStudying && u.activeLesson ? u.activeLesson : (prev.activeLesson || u.activeLesson || ''),
+        elapsed: u.elapsed || prev.elapsed || '',
+        todayMinutes: Math.max(prev.todayMinutes || 0, u.todayMinutes || 0),
+        lessonsText: u.lessonsText || prev.lessonsText || '',
+        streakDays: Math.max(prev.streakDays || 0, u.streakDays || 0),
+        avatar: prev.isMe ? prev.avatar : (u.customAvatar ? u.avatar : prev.avatar),
+        canCheer: Boolean(prev.canCheer || u.canCheer),
+        cheerName: u.cheerName || prev.cheerName || '',
+      });
+    };
+
+    if (parkId === 'abadi') {
+      put(me);
+      for (const r of dailyBoard) {
+        const nm = String(r.displayName || '').trim();
+        if (!nm) continue;
+        if (myNorm && normalizeFa(nm) === myNorm) {
+          put({ ...me, todayMinutes: Math.max(me.todayMinutes, Number(r.todayMinutes) || 0), lessonsText: me.lessonsText || r.lessonsText || '' });
+          continue;
+        }
+        const hasCustom = Boolean(r.avatar && /^s\d+-h\d+-c\d+-o\d+(-u\d+-e\d+)?-a\d+(-p\d+)?$/.test(r.avatar));
+        put({
+          name: nm, isMe: false, isStudying: Boolean(r.isStudying),
+          activeLesson: r.isStudying ? String(r.activeLesson || '') : '',
+          todayMinutes: Number(r.todayMinutes) || 0, lessonsText: r.lessonsText || '',
+          streakDays: Number(r.streakDays) || 0,
+          parkSeat: typeof r.parkSeat === 'number' ? r.parkSeat : -1,
+          avatar: hasCustom ? PP.parseAvatar(r.avatar, nm) : PP.defaultAvatarFor(nm),
+          customAvatar: hasCustom, source: 'sheet', canCheer: false,
+          isRival: Boolean(rivalKey && normalizeFa(nm) === rivalKey),
+        });
+      }
+    } else {
+      // STRICTLY members inside YOUR real Studyfa Focus Park (/park)! Never leak Google Sheet/other users!
+      if (!social.park?.inPark) return [];
+      for (const m of (social.park.members || [])) {
+        if (!m?.name) continue;
+        const isLive = Boolean(m.isLive);
+        put({
+          name: m.name,
+          isMe: Boolean(myNorm && normalizeFa(m.name) === myNorm),
+          isStudying: isLive,
+          activeLesson: isLive ? String(m.lesson || '') : '',
+          elapsed: isLive ? String(m.elapsed || '') : '',
+          todayMinutes: 0, streakDays: 0,
+          avatar: (myNorm && normalizeFa(m.name) === myNorm) ? getMyAvatar() : PP.defaultAvatarFor(m.name),
+          source: 'studyfa_park',
+          canCheer: Boolean(isLive && Array.isArray(m.cheers) && m.cheers.length > 0),
+          cheerName: m.name,
+          isRival: false,
+        });
+      }
+    }
+
+    const list = Array.from(byName.values());
+    list.sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+    list.forEach((u, idx) => { u.rank = (u.todayMinutes || 0) > 0 ? idx + 1 : 0; });
+    return list;
+  }
+
+  function renderParkInspector(u) {
+    const box = $('parkInspector');
+    if (!box) return;
+    parkSelectedUser = u || null;
+    if (!u) { box.hidden = true; return; }
+    box.hidden = false;
+    if (window.PixelPark) window.PixelPark.renderAvatarPreview($('parkInspAvatar'), u.avatar || getMyAvatar());
+    $('parkInspName').textContent = u.isMe ? `${u.name} (شما)` : u.name;
+    $('parkInspStatus').textContent = u.isStudying
+      ? `آنلاین • ${[u.activeLesson || 'در حال مطالعه', u.elapsed].filter(Boolean).join(' • ')}`
+      : 'آفلاین • در حال مطالعه نیست';
+    const meta = [];
+    if (u.todayMinutes > 0) meta.push(`امروز: ${fmtWords(u.todayMinutes * 60)}`);
+    if (u.lessonsText) meta.push(formatLessonsTextFa(u.lessonsText));
+    if (u.streakDays > 0) meta.push(`استریک ${toFa(u.streakDays)} روز`);
+    $('parkInspMeta').textContent = meta.join(' | ') || 'بدون داده اضافه امروز';
+    const rBtn = $('parkInspRivalBtn');
+    const cBtn = $('parkInspCheerBtn');
+    if (rBtn) {
+      rBtn.hidden = Boolean(u.isMe || activeParkId !== 'abadi');
+      rBtn.textContent = u.isRival ? 'لغو دوئل' : 'دوئل';
+    }
+    if (cBtn) {
+      cBtn.hidden = Boolean(u.isMe || !u.canCheer);
+    }
+  }
+
+  function renderParkEditorOptions() {
+    const PP = window.PixelPark;
+    const host = $('parkEditorOpts');
+    if (!PP || !host || !parkDraftAvatar) return;
+    host.innerHTML = '';
+
+    const addSwatchRow = (label, key, colors, labels) => {
+      const row = document.createElement('div');
+      row.className = 'pk-row';
+      row.innerHTML = `<span class="pk-lbl"></span><div class="pk-chips"></div>`;
+      row.querySelector('.pk-lbl').textContent = label;
+      const chips = row.querySelector('.pk-chips');
+      colors.forEach((col, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `pk-swatch${parkDraftAvatar[key] === idx ? ' active' : ''}`;
+        b.style.background = col;
+        b.title = labels[idx] || '';
+        b.addEventListener('click', () => {
+          parkDraftAvatar[key] = idx;
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          renderParkEditorOptions();
+        });
+        chips.appendChild(b);
+      });
+      host.appendChild(row);
+    };
+
+    const addPillRow = (label, key, labels) => {
+      const row = document.createElement('div');
+      row.className = 'pk-row';
+      row.innerHTML = `<span class="pk-lbl"></span><div class="pk-chips"></div>`;
+      row.querySelector('.pk-lbl').textContent = label;
+      const chips = row.querySelector('.pk-chips');
+      labels.forEach((lbl, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `pk-pill${parkDraftAvatar[key] === idx ? ' active' : ''}`;
+        b.textContent = lbl;
+        b.addEventListener('click', () => {
+          parkDraftAvatar[key] = idx;
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          renderParkEditorOptions();
+        });
+        chips.appendChild(b);
+      });
+      host.appendChild(row);
+    };
+
+    addSwatchRow('پوست', 'skin', PP.SKINS, PP.SKIN_LABELS);
+    addPillRow('مدل مو', 'hairStyle', PP.HAIR_STYLES);
+    addSwatchRow('رنگ مو', 'hairColor', PP.HAIR_COLORS, PP.HAIR_COLOR_LABELS);
+    addPillRow('مدل لباس', 'outfitStyle', PP.OUTFIT_STYLES);
+    addSwatchRow('رنگ لباس', 'outfit', PP.OUTFITS, PP.OUTFIT_LABELS);
+    addPillRow('صورت', 'eyes', PP.EYE_STYLES);
+    addPillRow('اکسسوری', 'accessory', PP.ACCESSORIES);
+    // Pets row (locked for future rewards / premium!)
+    const petRow = document.createElement('div');
+    petRow.className = 'pk-row';
+    petRow.innerHTML = `<span class="pk-lbl">حیوان میز</span><div class="pk-chips"></div>`;
+    const petChips = petRow.querySelector('.pk-chips');
+    PP.PETS.forEach((lbl, idx) => {
+      const locked = Boolean(PP.PETS_LOCKED && idx > 0);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `pk-pill${locked ? ' locked' : (parkDraftAvatar.pet === idx ? ' active' : '')}`;
+      b.textContent = locked ? `🔒 ${lbl}` : lbl;
+      b.disabled = locked;
+      b.title = locked ? 'به‌زودی برای برترین‌ها یا کاربران ویژه!' : '';
+      if (!locked) {
+        b.addEventListener('click', () => {
+          parkDraftAvatar.pet = idx;
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          renderParkEditorOptions();
+        });
+      }
+      petChips.appendChild(b);
+    });
+    if (PP.PETS_LOCKED) {
+      const note = document.createElement('span');
+      note.className = 'card-sub';
+      note.style.fontSize = '9.4px';
+      note.textContent = 'پت‌ها فعلاً قفل‌اند (به‌زودی برای برترین‌ها!)';
+      petChips.appendChild(note);
+    }
+    host.appendChild(petRow);
+  }
+
+  function openParkEditor(isFirstTime = false) {
+    const ed = $('parkEditor');
+    if (!ed || !window.PixelPark) return;
+    ed.hidden = false;
+    if ($('parkEditorTitle')) {
+      $('parkEditorTitle').textContent = isFirstTime
+        ? 'خوش اومدی! اول کاراکتر پیکسلی‌ت رو بساز'
+        : 'ساخت کاراکتر پیکسلی تو';
+    }
+    parkDraftAvatar = { ...getMyAvatar() };
+    window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+    renderParkEditorOptions();
+    clearInterval(parkPreviewTimer);
+    parkPreviewTimer = setInterval(() => {
+      if ($('parkEditor')?.hidden) { clearInterval(parkPreviewTimer); return; }
+      if (parkDraftAvatar) window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+    }, 220);
+  }
+
+  let parkHintTimer = null;
+  function flashParkHint(msg) {
+    const el = $('parkHintText');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = 'var(--accent)';
+    clearTimeout(parkHintTimer);
+    parkHintTimer = setTimeout(() => {
+      el.style.color = '';
+      el.textContent = activeParkId === 'public' && !social.park?.inPark
+        ? 'فقط هم‌گروهی‌های پارک استادیفای خودت نمایش داده می‌شن'
+        : 'روی میز خالی بزن تا بشینی • روی هر نفر بزن تا جزئیاتش بیاد';
+    }, 2600);
+  }
+
+  function ensureParkInstance() {
+    if (parkInstance || !window.PixelPark || !$('parkCanvas')) return parkInstance;
+    parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
+      onSelectUser: (u) => renderParkInspector(u),
+      onSelectSeat: async (seatId) => {
+        config.settings.parkSeat = seatId;
+        await window.studyfaAPI.saveConfig(config);
+        renderParkTab();
+        flashParkHint(`نشستی روی میز ${toFa(seatId + 1)}! ${isBetaBuild ? '(ذخیره محلی در بتا)' : ''}`);
+        if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
+      },
+    });
+    return parkInstance;
+  }
+
+  function renderParkTab() {
+    if (!window.PixelPark) return;
+    const inst = ensureParkInstance();
+    if (!inst) return;
+
+    document.querySelectorAll('[data-park-id]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.parkId === activeParkId);
+    });
+    const users = buildParkUsers(activeParkId);
+    const inStudyfaPark = Boolean(social.park?.inPark);
+    const showEmpty = activeParkId === 'public' && !inStudyfaPark;
+    if ($('parkCanvasWrap')) $('parkCanvasWrap').hidden = showEmpty;
+    if ($('parkPublicEmpty')) $('parkPublicEmpty').hidden = !showEmpty;
+    if ($('parkHintText')) {
+      $('parkHintText').textContent = showEmpty
+        ? 'فقط هم‌گروهی‌های پارک استادیفای خودت نمایش داده می‌شن'
+        : 'روی میز خالی بزن تا بشینی • روی هر نفر بزن تا جزئیاتش بیاد';
+    }
+    const onlineCount = users.filter((u) => u.isStudying).length;
+    const goalSec = Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60);
+    const goalPct = Math.min(100, Math.round(((stats.totalSeconds || 0) / goalSec) * 100));
+
+    if ($('parkOnlineCount')) $('parkOnlineCount').textContent = `${toFa(onlineCount)} آنلاین`;
+    if ($('parkOnlineBadge')) $('parkOnlineBadge').classList.toggle('online', onlineCount > 0);
+    if ($('parkFilterBtn')) $('parkFilterBtn').classList.toggle('active', parkOnlyOnline);
+    if ($('parkPlantTag')) $('parkPlantTag').textContent = `گیاه تمرکز: ${toFa(goalPct)}٪`;
+    const todIcons = { auto: '🕐', morning: '🌅', day: '☀️', sunset: '🌇', night: '🌙' };
+    if ($('parkTimeBtn')) $('parkTimeBtn').textContent = todIcons[parkTimeOverride || 'auto'];
+
+    inst.setState({
+      parkId: activeParkId,
+      timeOverride: parkTimeOverride,
+      weather: config.settings.ambientSound || 'none',
+      onlyOnline: parkOnlyOnline,
+      users,
+      mySeat: typeof config.settings.parkSeat === 'number' ? config.settings.parkSeat : 6,
+      goalPct,
+    });
+    if (mode === 'hub' && activeTab === 'park' && !showEmpty) inst.start();
+    else inst.stop();
+
+    // Roster list
+    const rosterTitle = $('parkRosterTitle');
+    const rosterSub = $('parkRosterSub');
+    const roster = $('parkRoster');
+    if (rosterTitle) rosterTitle.textContent = activeParkId === 'abadi' ? 'افراد پارک آقای ابدی (با حضور خود آقای ابدی!)' : (social.park?.parkName || 'افراد پارک استادیفا');
+    if (rosterSub) rosterSub.textContent = `${toFa(onlineCount)} آنلاین از ${toFa(users.length)} نفر`;
+    if (roster) {
+      roster.innerHTML = '';
+      const displayList = (parkOnlyOnline ? users.filter((u) => u.isStudying) : users)
+        .slice()
+        .sort((a, b) => Number(b.isStudying) - Number(a.isStudying) || (b.todayMinutes || 0) - (a.todayMinutes || 0));
+      if (!displayList.length) {
+        roster.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">${showEmpty ? 'فعلاً توی پارک تمرکز استادیفا عضو نیستی.' : 'الان کسی آنلاین نیست — فیلتر رو بردار تا همه بیان!'}</div>`;
+      } else {
+        for (const u of displayList.slice(0, 14)) {
+          const row = document.createElement('div');
+          row.className = `podium-row${u.isMe ? ' is-me' : ''}`;
+          row.style.cursor = 'pointer';
+          if (!u.isStudying) row.style.opacity = '0.72';
+          const avCv = document.createElement('canvas');
+          avCv.width = 28; avCv.height = 30;
+          avCv.className = 'park-px-mini';
+          window.PixelPark.renderAvatarPreview(avCv, u.avatar || getMyAvatar());
+          row.appendChild(avCv);
+          const mid = document.createElement('div');
+          mid.className = 'row-mid';
+          const nm = document.createElement('strong');
+          nm.textContent = u.isMe ? `${u.name} (شما)` : u.name;
+          const sub = document.createElement('span');
+          sub.className = 'lesson-sub';
+          sub.textContent = u.isStudying
+            ? ([u.activeLesson || 'در حال مطالعه', u.elapsed, u.todayMinutes > 0 ? shortDurFa(u.todayMinutes) : ''].filter(Boolean).join(' • '))
+            : (u.todayMinutes > 0 ? `امروز ${shortDurFa(u.todayMinutes)}` : 'در حال مطالعه نیست');
+          mid.appendChild(nm); mid.appendChild(sub);
+          row.appendChild(mid);
+          const tag = document.createElement('span');
+          tag.className = `status-tag${u.isStudying ? '' : ' offline'}`;
+          if (u.isStudying) {
+            tag.style.cssText = 'color:var(--accent);background:var(--accent-bg);border:1px solid transparent;';
+            tag.textContent = 'آنلاین';
+          } else {
+            tag.textContent = 'آفلاین';
+          }
+          row.appendChild(tag);
+          row.addEventListener('click', () => {
+            inst.setState({ selectedName: u.name });
+            renderParkInspector(u);
+          });
+          roster.appendChild(row);
+        }
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-park-id]').forEach((b) => {
+    b.addEventListener('click', () => {
+      activeParkId = b.dataset.parkId;
+      renderParkInspector(null);
+      renderParkTab();
+    });
+  });
+  if ($('parkTimeBtn')) $('parkTimeBtn').addEventListener('click', () => {
+    const order = [null, 'morning', 'day', 'sunset', 'night'];
+    const idx = order.indexOf(parkTimeOverride);
+    parkTimeOverride = order[(idx + 1) % order.length];
+    renderParkTab();
+  });
+  if ($('parkFilterBtn')) $('parkFilterBtn').addEventListener('click', () => {
+    parkOnlyOnline = !parkOnlyOnline;
+    renderParkTab();
+  });
+  if ($('parkEditBtn')) $('parkEditBtn').addEventListener('click', () => {
+    const ed = $('parkEditor');
+    if (!ed) return;
+    if (ed.hidden) openParkEditor(false);
+    else { ed.hidden = true; clearInterval(parkPreviewTimer); }
+  });
+  if ($('parkOpenStudyfaBtn')) $('parkOpenStudyfaBtn').addEventListener('click', () => window.studyfaAPI.showStudyfa('https://studyfa.ir/park'));
+  if ($('parkSyncStudyfaBtn')) $('parkSyncStudyfaBtn').addEventListener('click', async () => {
+    const p = await window.studyfaAPI.syncPark();
+    if (p !== undefined) social.park = p;
+    renderParkTab();
+    flashParkHint(p?.inPark ? `پارک استادیفا همگام شد (${p.parkName || 'زنده'})!` : 'هنوز داخل پارکی نیستی — اول توی استادیفا وارد یک پارک شو');
+  });
+  if ($('parkEditorCloseBtn')) $('parkEditorCloseBtn').addEventListener('click', () => {
+    $('parkEditor').hidden = true;
+    clearInterval(parkPreviewTimer);
+  });
+  if ($('parkRandBtn')) $('parkRandBtn').addEventListener('click', () => {
+    const PP = window.PixelPark;
+    if (!PP) return;
+    parkDraftAvatar = {
+      skin: Math.floor(Math.random() * PP.SKINS.length),
+      hairStyle: Math.floor(Math.random() * PP.HAIR_STYLES.length),
+      hairColor: Math.floor(Math.random() * PP.HAIR_COLORS.length),
+      outfitStyle: Math.floor(Math.random() * PP.OUTFIT_STYLES.length),
+      outfit: Math.floor(Math.random() * PP.OUTFITS.length),
+      eyes: Math.floor(Math.random() * PP.EYE_STYLES.length),
+      accessory: Math.floor(Math.random() * PP.ACCESSORIES.length),
+      pet: PP.PETS_LOCKED ? 0 : Math.floor(Math.random() * PP.PETS.length),
+    };
+    PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+    renderParkEditorOptions();
+  });
+  if ($('parkSaveAvatarBtn')) $('parkSaveAvatarBtn').addEventListener('click', async () => {
+    const PP = window.PixelPark;
+    if (!PP || !parkDraftAvatar) return;
+    config.settings.parkAvatarCode = PP.serializeAvatar(parkDraftAvatar);
+    config.settings.parkAvatarDone = true;
+    await window.studyfaAPI.saveConfig(config);
+    $('parkEditor').hidden = true;
+    clearInterval(parkPreviewTimer);
+    renderParkTab();
+    if (parkSelectedUser?.isMe) renderParkInspector({ ...parkSelectedUser, avatar: parkDraftAvatar });
+    flashParkHint(isBetaBuild ? 'کاراکترت ذخیره شد! (محلی در بتا)' : 'کاراکترت ذخیره و توی پارک به‌روز شد!');
+    fireConfetti(14);
+    if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
+  });
+  if ($('parkInspCloseBtn')) $('parkInspCloseBtn').addEventListener('click', () => {
+    if (parkInstance) parkInstance.setState({ selectedName: '' });
+    renderParkInspector(null);
+  });
+  if ($('parkInspRivalBtn')) $('parkInspRivalBtn').addEventListener('click', () => {
+    if (parkSelectedUser?.name) toggleRival(parkSelectedUser.name);
+    renderParkTab();
+  });
+  if ($('parkInspCheerBtn')) $('parkInspCheerBtn').addEventListener('click', async () => {
+    if (!parkSelectedUser?.cheerName) return;
+    const res = await window.studyfaAPI.cheerFriend({ name: parkSelectedUser.cheerName, cheer: 'آفرین' });
+    showStatus(res?.ok ? 'تشویق فرستاده شد!' : 'ارسال نشد', res?.message || '', res?.ok ? 'ok' : 'warn', 2000);
+    if (res?.ok) { playVoiceLine('cheer'); fireConfetti(14); }
+    else if (res?.status === 'cooldown') playVoiceLine('cheer_cooldown');
+  });
+
   $('lgRefreshBtn').addEventListener('click', async () => {
     showStatus('در حال به‌روزرسانی لیگ و دوستان…', '', 'ok', 1800);
-    await Promise.all([window.studyfaAPI.syncSocial(['app', 'leaderboard', 'friends']), loadDailyBoard(false)]);
+    await Promise.all([window.studyfaAPI.syncSocial(['app', 'statistics', 'leaderboard', 'friends']), loadDailyBoard(false)]);
     activeTab = 'league'; setMode('hub');
   });
   $('dailyRefreshBtn').addEventListener('click', () => loadDailyBoard(false));
@@ -1788,6 +2414,8 @@
   document.querySelectorAll('[data-pick-theme]').forEach((b) => {
     b.addEventListener('click', async () => {
       config.settings.theme = b.dataset.pickTheme;
+      config.settings.themeRotateMinutes = 0;
+      if ($('optThemeRotate')) $('optThemeRotate').value = '0';
       applyThemeAndPlacement();
       await window.studyfaAPI.saveConfig(config);
     });
@@ -1811,6 +2439,34 @@
       await window.studyfaAPI.saveConfig(config);
     });
   });
+
+  if ($('optAutoTheme')) $('optAutoTheme').addEventListener('change', async (e) => {
+    config.settings.autoTheme = e.target.checked;
+    if ($('autoThemePickers')) $('autoThemePickers').hidden = !e.target.checked;
+    applyThemeAndPlacement();
+    await window.studyfaAPI.saveConfig(config);
+  });
+  if ($('optThemeRotate')) $('optThemeRotate').addEventListener('change', async (e) => {
+    config.settings.themeRotateMinutes = Number(e.target.value) || 0;
+    lastRotateSlot = -1;
+    applyThemeAndPlacement();
+    await window.studyfaAPI.saveConfig(config);
+  });
+  if ($('optDayTheme')) $('optDayTheme').addEventListener('change', async (e) => { config.settings.dayTheme = e.target.value; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
+  if ($('optNightTheme')) $('optNightTheme').addEventListener('change', async (e) => { config.settings.nightTheme = e.target.value; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
+  if ($('optExamTitle')) $('optExamTitle').addEventListener('change', async (e) => { config.settings.examTitle = e.target.value.trim() || 'کنکور'; await window.studyfaAPI.saveConfig(config); });
+  if ($('optExamDate')) $('optExamDate').addEventListener('change', async (e) => { config.settings.examDate = e.target.value; await window.studyfaAPI.saveConfig(config); });
+  if ($('backupNowBtn')) $('backupNowBtn').addEventListener('click', async () => {
+    const r = await window.studyfaAPI.backupNow();
+    showStatus(r?.ok ? 'بکاپ ذخیره شد!' : 'بکاپ ناموفق بود', r?.ok ? `مجموع ${toFa(r.count || 1)} فایل پشتیبان` : (r?.message || ''), r?.ok ? 'ok' : 'warn', 2400);
+  });
+  if ($('backupRestoreBtn')) $('backupRestoreBtn').addEventListener('click', async () => {
+    const r = await window.studyfaAPI.backupRestore();
+    if (r?.canceled) return;
+    showStatus(r?.ok ? 'بازیابی کامل شد!' : 'بازیابی ناموفق بود', r?.message || '', r?.ok ? 'ok' : 'warn', 2600);
+    if (r?.ok) { const b = await window.studyfaAPI.getBootstrap(); config = b.config; stats = b.stats; tasks = b.tasks || []; applyThemeAndPlacement(); renderSettings(); }
+  });
+  if ($('backupOpenBtn')) $('backupOpenBtn').addEventListener('click', () => window.studyfaAPI.backupOpenFolder());
 
   // Settings
   $('setBackBtn').addEventListener('click', () => setMode('hub'));
@@ -1968,12 +2624,31 @@
     $('adminTools').hidden = true;
     $('adminMsg').textContent = 'پنل مدیریت قفل شد.';
   });
-  $('adminPdfBtn').addEventListener('click', async () => {
-    $('adminPdfBtn').disabled = true;
-    const r = await window.studyfaAPI.communityExportPdf();
-    $('adminPdfBtn').disabled = false;
+  async function runPdfExport(period, btnEl) {
+    if (btnEl) btnEl.disabled = true;
+    const r = await window.studyfaAPI.communityExportPdf(period);
+    if (btnEl) btnEl.disabled = false;
     if (r?.ok) { playVoiceLine('pdf_ready'); showStatus('۲ گزارش PDF ساخته شد!', r.message || '', 'ok', 3000); }
-    else { playVoiceLine('error_generic'); showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 3200); }
+    else { playVoiceLine('error_generic'); showStatus('ساخت PDF ناموفق بود', r?.message || '', 'warn', 4000); }
+  }
+  $('adminPdfBtn').addEventListener('click', () => runPdfExport('today', $('adminPdfBtn')));
+  if ($('adminPdfYesterdayBtn')) $('adminPdfYesterdayBtn').addEventListener('click', () => runPdfExport('yesterday', $('adminPdfYesterdayBtn')));
+  if ($('adminPdfWeekBtn')) $('adminPdfWeekBtn').addEventListener('click', () => runPdfExport('week', $('adminPdfWeekBtn')));
+  if ($('adminBroadcastForm')) $('adminBroadcastForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const txt = $('adminBroadcastInput').value.trim();
+    const r = await window.studyfaAPI.adminSetBroadcast(txt);
+    if (r?.ok) {
+      broadcastData = r.broadcast || { text: txt, updatedAt: '' };
+      renderBroadcast();
+      showStatus(txt ? 'پیام برای همه دانش‌آموزان ارسال شد!' : 'پیام پاک شد', '', 'ok', 2400);
+    } else showStatus('ارسال پیام انجام نشد', r?.message || '', 'warn', 3600);
+  });
+  if ($('adminBroadcastClearBtn')) $('adminBroadcastClearBtn').addEventListener('click', async () => {
+    $('adminBroadcastInput').value = '';
+    const r = await window.studyfaAPI.adminSetBroadcast('');
+    if (r?.ok) { broadcastData = { text: '', updatedAt: '' }; renderBroadcast(); showStatus('پیام روزانه پاک شد', '', 'ok', 1800); }
+    else showStatus('پاک کردن انجام نشد', r?.message || '', 'warn', 3200);
   });
   $('adminCleanBtn').addEventListener('click', async () => {
     $('adminCleanBtn').disabled = true;
@@ -1988,9 +2663,9 @@
   });
   $('commCounselorBtn').addEventListener('click', () => setMode('counselor', { focus: true }));
   $('cnsNoBtn').addEventListener('click', async () => {
-    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: false, enabled: true };
+    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: false, enabled: !isBetaBuild };
     await window.studyfaAPI.saveConfig(config);
-    window.studyfaAPI.communitySyncNow(true);
+    if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true);
     if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
     else setMode('hub', { focus: true });
   });
@@ -2004,12 +2679,12 @@
     e.preventDefault();
     const nm = $('cnsNameInput').value.trim();
     if (nm.length < 2) { $('cnsNameInput').focus(); return; }
-    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: true, displayName: nm, enabled: true };
+    config.community = { ...(config.community || {}), counselorCheckDone: true, counselorPolicyVersion: 1, isAbadiStudent: true, displayName: nm, enabled: !isBetaBuild };
     await window.studyfaAPI.saveConfig(config);
-    // Instant non-blocking UI transition (sync runs smoothly in background!)
+    // Instant non-blocking UI transition (sync runs smoothly in background — skipped safely in BETA!)
     if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
-    else showStatus('ثبت شد!', `${nm} به لیگ کلاسی آقای ابدی اضافه شد`, 'ok', 2400);
-    window.studyfaAPI.communitySyncNow(true).then(() => loadDailyBoard(true)).catch(() => {});
+    else showStatus('ثبت شد!', isBetaBuild ? `${nm} (فقط لوکال در بتا — شیت واقعی تغییر نکرد)` : `${nm} به لیگ کلاسی آقای ابدی اضافه شد`, 'ok', 2400);
+    if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).then(() => loadDailyBoard(true)).catch(() => {});
   });
   $('updForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2104,7 +2779,7 @@
   });
   window.studyfaAPI.onIslandAlert((a) => {
     if (a.type === 'verification') { showStatus(a.title, a.desc, 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true); playVoiceLine('math_verify'); }
-    else if (a.type === 'break') { showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true); playVoiceLine('break'); }
+    else if (a.type === 'break') { showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true); playVoiceLine('pomodoro_done'); }
   });
   window.studyfaAPI.onIslandCommand((c) => {
     if (!c || updateBlocking) return;
@@ -2133,9 +2808,30 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '7.0.1';
+    extDir = boot.extDir; appVersion = boot.version || '8.0.0';
+    isBetaBuild = Boolean(boot.isBeta);
+    if (isBetaBuild) {
+      island.classList.add('is-beta');
+      document.title = 'Studyfa Island BETA (لوکال)';
+      if ($('betaBadge')) $('betaBadge').hidden = false;
+      if ($('idleBeta')) $('idleBeta').hidden = false;
+      if ($('timerBeta')) $('timerBeta').hidden = false;
+      if ($('footHint')) $('footHint').innerHTML = '<kbd>Ctrl+Alt+Space</kbd> بتا • <kbd>Ctrl+Alt+S</kbd> استادیفا • <kbd>Ctrl+Alt+V</kbd> صدا';
+    }
     setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); }, 2500);
     setInterval(() => loadDailyBoard(true), 150000);
+    setInterval(() => {
+      const rotMin = Math.max(0, Number(config.settings.themeRotateMinutes || 0));
+      if (rotMin > 0) {
+        const slot = Math.floor(Date.now() / (rotMin * 60 * 1000));
+        if (slot !== lastRotateSlot) {
+          lastRotateSlot = slot;
+          applyThemeAndPlacement();
+        }
+      } else if (config.settings.autoTheme) {
+        applyThemeAndPlacement();
+      }
+    }, 30 * 1000);
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
     renderPills();

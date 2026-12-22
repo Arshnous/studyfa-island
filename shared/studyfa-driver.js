@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '7.0.0') return;
-  window.__studyfaIslandDriverVersion = '7.0.0';
+  if (window.__studyfaIslandDriverVersion === '8.0.0') return;
+  window.__studyfaIslandDriverVersion = '8.0.0';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -75,9 +75,22 @@
     return m ? parseInt(m[0], 10) : 0;
   }
 
-  function detectPageType() {
+  function isLoginWall() {
     const p = location.pathname.toLowerCase();
-    if (p.includes('/login') || p.includes('/auth') || p.includes('/register')) return 'login';
+    if (p.includes('/login') || p.includes('/auth') || p.includes('/register')) return true;
+    const hasPw = Boolean(document.querySelector('input[type="password"]'));
+    if (hasPw) {
+      const txt = normalizeFa(document.body?.innerText || '');
+      if (txt.includes('ورود به حساب') || txt.includes('خوش برگشتی') || txt.includes('با کد پیامکی') || txt.includes('رمز عبور را فراموش')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function detectPageType() {
+    if (isLoginWall()) return 'login';
+    const p = location.pathname.toLowerCase();
     if (p.includes('/timer')) return 'timer';
     if (p.includes('/leaderboard')) return 'leaderboard';
     if (p.includes('/friends')) return 'friends';
@@ -296,6 +309,7 @@
   // Real /app Home Stats Parser
   // -------------------------------------------------------------------------
   function parseAppStats() {
+    if (detectPageType() === 'login') return null;
     const main = document.querySelector('main') || document.body;
     const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
     let userName = '';
@@ -343,6 +357,7 @@
   // Real /leaderboard League Parser
   // -------------------------------------------------------------------------
   function parseLeaderboard() {
+    if (detectPageType() === 'login') return null;
     const main = document.querySelector('main') || document.body;
     const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
 
@@ -435,6 +450,7 @@
   // Real /friends Online Studying Friends + Cheer Buttons Parser
   // -------------------------------------------------------------------------
   function parseFriends() {
+    if (detectPageType() === 'login') return [];
     const friends = [];
     const rows = document.querySelectorAll('.person-row.is-live, [class*="person-row"]');
     for (const row of rows) {
@@ -447,15 +463,19 @@
       if (!name || friends.some((f) => f.name === name)) continue;
 
       const txt = clean(row.innerText || '');
-      const timeMatch = toEn(txt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+      const normTxt = normalizeFa(txt);
+      const isPausedOrOff = normTxt.includes('در مکث') || normTxt.includes('مکث شده') || normTxt.includes('متوقف') || normTxt.includes('آفلاین');
+      const isLive = !isPausedOrOff && (row.classList.contains('is-live') || (normTxt.includes('در حال مطالعه') && !normTxt.includes('نیست')));
+      const timeMatch = isLive ? toEn(txt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/) : null;
       const parts = txt.split('·').map(clean);
-      const lesson = parts.length >= 3 && isLikelyLesson(parts[2].replace(/[👏🔥💪⭐💚]/g, '').trim())
+      const lesson = isLive && parts.length >= 3 && isLikelyLesson(parts[2].replace(/[👏🔥💪⭐💚]/g, '').trim())
         ? clean(parts[2].replace(/[👏🔥💪⭐💚]/g, ''))
         : '';
 
       friends.push({
         name,
-        isLive: row.classList.contains('is-live') || txt.includes('در حال مطالعه'),
+        isLive,
+        status: isLive ? 'آنلاین' : 'آفلاین',
         elapsed: timeMatch ? timeMatch[1] : '',
         lesson,
         cheers: cheerBtns.map((b) => ({
@@ -465,7 +485,8 @@
         })),
       });
     }
-    return friends.slice(0, 12);
+    friends.sort((a, b) => Number(b.isLive) - Number(a.isLive));
+    return friends.slice(0, 16);
   }
 
   async function cheerFriend(friendName, cheerTitle = 'آفرین') {
@@ -674,6 +695,44 @@
   // -------------------------------------------------------------------------
   // Snapshot (read-only across ALL Studyfa pages!)
   // -------------------------------------------------------------------------
+  function parseFocusPark() {
+    if (detectPageType() === 'login') return { inPark: false, parkName: '', members: [] };
+    const main = document.querySelector('main') || document.body;
+    const rawTxt = main.innerText || '';
+    const leaveBtn = Array.from(main.querySelectorAll('button, [role="button"]')).find((b) => isVisible(b) && (b.innerText || '').includes('ترک پارک'));
+    const hasRoom = Boolean(leaveBtn) || rawTxt.includes('ترک پارک');
+    if (!hasRoom) return { inPark: false, parkName: '', members: [], updatedAt: Date.now() };
+    const name = clean(main.querySelector('h1')?.innerText || '') || 'پارک تمرکز استادیفا';
+    const members = [];
+    const rows = main.querySelectorAll('.person-row, [class*="park-member"], [class*="seat-"], [class*="room-member"], span.room-clock');
+    for (const node of rows) {
+      let card = node.tagName === 'SPAN' ? node.parentElement : node;
+      for (let s = 0; s < 3 && card && card !== main; s++) {
+        const toks = (card.innerText || '').split('\n').map(clean).filter((x) => x && !['👏', '🔥', '💪', '⭐', '💚'].includes(x));
+        if (toks.length >= 2) break;
+        card = card.parentElement;
+      }
+      if (!card || card === main) continue;
+      const cTxt = clean(card.innerText || '');
+      const cNorm = normalizeFa(cTxt);
+      const isPaused = cNorm.includes('در مکث') || cNorm.includes('متوقف') || cNorm.includes('آفلاین');
+      const clk = toEn(cTxt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+      const toks = (card.innerText || '').split('\n').map(clean).filter((x) => x && !['👏', '🔥', '💪', '⭐', '💚'].includes(x));
+      const mName = toks.find((x) => !/^\d{1,2}:\d{2}/.test(toEn(x)) && !x.includes('ترک پارک') && !x.includes('در حال مطالعه') && !x.includes('در مکث') && x.length >= 2) || '';
+      if (!mName || members.some((m) => m.name === mName)) continue;
+      const lesson = toks.find((x) => x !== mName && !/^\d{1,2}:\d{2}/.test(toEn(x)) && isLikelyLesson(x)) || '';
+      const cheerBtns = Array.from(card.querySelectorAll('button[aria-label*="برای"]')).map((b) => ({
+        emoji: clean(b.textContent), title: b.getAttribute('title') || '', ariaLabel: b.getAttribute('aria-label') || '',
+      }));
+      members.push({
+        name: mName, isLive: !isPaused && Boolean(clk || cNorm.includes('در حال مطالعه')),
+        status: !isPaused && Boolean(clk || cNorm.includes('در حال مطالعه')) ? 'آنلاین' : 'آفلاین',
+        elapsed: clk ? clk[1] : '', lesson, cheers: cheerBtns,
+      });
+    }
+    return { inPark: true, parkName: name, members: members.slice(0, 20), updatedAt: Date.now() };
+  }
+
   function snapshot() {
     const t = parseActiveTimerState();
     const needsVerification = detectVerificationPrompt();
@@ -696,6 +755,7 @@
     if (t.pageType === 'app') out.appStats = parseAppStats();
     if (t.pageType === 'leaderboard') out.league = parseLeaderboard();
     if (t.pageType === 'friends') out.friends = parseFriends();
+    if (t.pageType === 'park') out.park = parseFocusPark();
     if (t.pageType === 'statistics') out.statsToday = parseStatisticsToday();
     if (t.pageType === 'groups') {
       if (/\/groups\/[0-9a-f-]{8,}/i.test(location.pathname)) out.group = parseGroupDetail();
@@ -708,11 +768,12 @@
   // Real /statistics "امروز" Per-Lesson Breakdown (all devices, server-verified!)
   // -------------------------------------------------------------------------
   function parseStatisticsToday() {
+    if (detectPageType() === 'login') return { isToday: false, todaySeconds: 0, totalText: '', byLesson: {} };
     const bodyTxt = document.body.innerText || '';
     const isToday = /مجموع مطالعه\s*[·•]\s*امروز/.test(bodyTxt);
     let todaySeconds = 0;
     let totalText = '';
-    const totalMatch = bodyTxt.match(/مجموع مطالعه\s*[·•]\s*امروز\s*\n?\s*([^\n]+)/);
+    const totalMatch = bodyTxt.match(/مجموع مطالعه\s*[·•]\s*امروز[\s\r\n]+([^\n]+)/);
     if (totalMatch) {
       totalText = clean(totalMatch[1]);
       todaySeconds = parsePersianDurationSeconds(totalText);
@@ -738,6 +799,8 @@
         if (secs > 0) byLesson[name] = (byLesson[name] || 0) + secs;
       }
     }
+    const lessonSum = Object.values(byLesson).reduce((a, b) => a + b, 0);
+    if (lessonSum > todaySeconds) todaySeconds = lessonSum;
     return { isToday, todaySeconds, totalText, byLesson };
   }
 
@@ -763,6 +826,7 @@
   // Real /groups Discovery & Study Room Parser (STRICTLY user's own groups!)
   // -------------------------------------------------------------------------
   function parseMyGroups() {
+    if (detectPageType() === 'login') return [];
     const main = document.querySelector('main') || document.body;
     // Strictly locate ONLY the "گروه‌های من" section (NEVER "گروه‌های دیگر" or "گروه‌های برتر"!)
     const headings = Array.from(main.querySelectorAll('h2, h3'));
@@ -810,8 +874,10 @@
   }
 
   function parseGroupDetail() {
+    if (detectPageType() === 'login') return null;
     const main = document.querySelector('main') || document.body;
     const name = clean(main.querySelector('h1')?.innerText || '');
+    if (!name || name === 'خوش برگشتی' || name.includes('ورود به حساب')) return null;
     const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
 
     let levelText = '', membersText = '', memberCount = 0, liveCountText = '', weekText = '', monthText = '', inviteCode = '';
@@ -830,6 +896,7 @@
 
     // Live members inside study room (<span class="room-clock">39:18</span>)
     const liveMembers = [];
+    const pausedRoomMembers = [];
     for (const clk of main.querySelectorAll('span.room-clock, [class*="room-clock"]')) {
       const elapsed = clean(clk.textContent || '');
       let card = clk.parentElement;
@@ -842,6 +909,9 @@
         const upToks = (card.parentElement.innerText || '').split('\n').map(clean).filter((s) => s && !['👏', '🔥', '💪', '⭐', '💚'].includes(s));
         if (upToks.length <= 6) card = card.parentElement;
       }
+      const cardRaw = clean(card?.innerText || '');
+      const cardNorm = normalizeFa(cardRaw);
+      const isPausedCard = cardNorm.includes('در مکث') || cardNorm.includes('مکث شده') || cardNorm.includes('متوقف');
       const cardLines = (card?.innerText || '').split('\n').map(clean).filter((s) => s && !['👏', '🔥', '💪', '⭐', '💚'].includes(s));
       const memberName = cardLines.find((s) => s !== elapsed && !/^\d{1,2}:\d{2}/.test(toEn(s))) || '';
       const lesson = cardLines.find((s) => s !== memberName && s !== elapsed && !/^\d{1,2}:\d{2}/.test(toEn(s))) || '';
@@ -850,13 +920,19 @@
         title: b.getAttribute('title') || '',
         ariaLabel: b.getAttribute('aria-label') || '',
       }));
-      if (memberName && !liveMembers.some((m) => m.name === memberName)) {
-        liveMembers.push({ name: memberName, elapsed, lesson, cheers: cheerBtns });
+      if (memberName) {
+        if (isPausedCard) {
+          if (!pausedRoomMembers.some((m) => m.name === memberName)) {
+            pausedRoomMembers.push({ name: memberName, todayText: 'آفلاین (در مکث)', isLive: false, status: 'آفلاین' });
+          }
+        } else if (!liveMembers.some((m) => m.name === memberName)) {
+          liveMembers.push({ name: memberName, elapsed, lesson, isLive: true, status: 'آنلاین', cheers: cheerBtns });
+        }
       }
     }
 
     // Offline members ("بیرون از اتاق")
-    const offlineMembers = [];
+    const offlineMembers = [...pausedRoomMembers];
     const offIdx = lines.findIndex((ln) => ln.includes('بیرون از اتاق'));
     if (offIdx >= 0) {
       for (let i = offIdx + 1; i + 1 < lines.length; i += 2) {
@@ -864,7 +940,9 @@
         const mTime = lines[i + 1];
         if (!mName || mName.includes('گروه‌های دیگر') || mName.includes('ترک گروه') || mName.includes('همهٔ گروه‌ها')) break;
         if (mTime && (mTime.includes('امروز') || mTime.includes('ساعت') || mTime.includes('دقیقه') || mTime.includes('هنوز'))) {
-          offlineMembers.push({ name: mName, todayText: mTime });
+          if (!offlineMembers.some((m) => m.name === mName) && !liveMembers.some((m) => m.name === mName)) {
+            offlineMembers.push({ name: mName, todayText: mTime, isLive: false, status: 'آفلاین' });
+          }
         } else {
           i--;
         }
@@ -879,13 +957,18 @@
       avgWeekText = `${avg} ساعت`;
     }
 
+    const totalCount = Math.max(memberCount, liveMembers.length + offlineMembers.length);
+    const liveRatio = totalCount > 0 ? liveMembers.length / totalCount : 0;
+
     return {
       url: location.href,
       name,
       levelText,
       membersText,
-      memberCount,
-      liveCountText: liveCountText || `${liveMembers.length} نفر`,
+      memberCount: totalCount,
+      liveCount: liveMembers.length,
+      liveRatio,
+      liveCountText: `${liveMembers.length} نفر`,
       weekText,
       monthText,
       avgWeekText,
@@ -931,11 +1014,18 @@
       return { id, ok, status: ok ? 'stats_today_ready' : 'stats_today_not_found', ...snapshot() };
     }
     if (action === 'read_group_room') {
+      if (detectPageType() === 'login') return { id, ok: false, status: 'needs_login', pageType: 'login', group: null };
       await ensureGroupRoomTab();
-      return { id, ok: true, status: 'group_synced', group: parseGroupDetail() };
+      const grp = parseGroupDetail();
+      return { id, ok: Boolean(grp?.name), status: grp?.name ? 'group_synced' : 'group_not_found', pageType: detectPageType(), group: grp };
+    }
+    if (action === 'read_focus_park') {
+      if (detectPageType() === 'login') return { id, ok: false, status: 'needs_login', pageType: 'login', park: null };
+      return { id, ok: true, status: 'park_synced', pageType: detectPageType(), park: parseFocusPark() };
     }
     if (action === 'list_my_groups') {
-      return { id, ok: true, status: 'groups_listed', myGroups: parseMyGroups() };
+      if (detectPageType() === 'login') return { id, ok: false, status: 'needs_login', pageType: 'login', myGroups: [] };
+      return { id, ok: true, status: 'groups_listed', pageType: detectPageType(), myGroups: parseMyGroups() };
     }
     if (action === 'focus_timer') {
       return { id, ok: true, status: 'focused', ...snapshot(), message: 'پنجره استادیفا نمایش داده شد' };
@@ -1096,5 +1186,5 @@
     return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
   }
 
-  window.__studyfaIslandDriver = { version: '7.0.0', snapshot, runAction, showToast };
+  window.__studyfaIslandDriver = { version: '8.0.0', snapshot, runAction, showToast };
 })();

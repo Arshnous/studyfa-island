@@ -11,6 +11,7 @@ const {
   screen,
   nativeImage,
   session,
+  dialog,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -31,6 +32,7 @@ const STUDYFA_TIMER_URL = 'https://studyfa.ir/timer';
 const STUDYFA_LEADERBOARD_URL = 'https://studyfa.ir/leaderboard';
 const STUDYFA_FRIENDS_URL = 'https://studyfa.ir/friends';
 const STUDYFA_GROUPS_URL = 'https://studyfa.ir/groups';
+const STUDYFA_PARK_URL = 'https://studyfa.ir/park';
 const ADMIN_PIN_SALT = 'studyfa-abadi-v6::';
 const ADMIN_PIN_HASH = 'e8ab33a2805241d7886737cff8eb726a4fba00fc0a130f5bf428a327e5e435cf';
 let adminUnlocked = false;
@@ -82,6 +84,7 @@ let socialCache = {
   todaySeconds: 0,
   todayByLesson: {},
   todayDateKey: '',
+  statsTodaySyncedAt: 0,
   streakDays: 0,
   recordText: '',
   recordSeconds: 0,
@@ -89,8 +92,20 @@ let socialCache = {
   friends: [],
   group: null,
   myGroups: [],
+  park: null,
   lastSocialSyncAt: 0,
 };
+
+let pendingFinishedSession = null; // { lesson, seconds, finishedAt }
+
+function parseTimerClockSeconds(timerText) {
+  const s = String(timerText || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
+  const m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (m) return parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10);
+  const m2 = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (m2) return parseInt(m2[1], 10) * 60 + parseInt(m2[2], 10);
+  return 0;
+}
 
 let lastVerificationFlag = false;
 let lastTickAt = Date.now();
@@ -98,11 +113,16 @@ let continuousStudySec = 0;
 let lastWasRunning = false;
 let breakAlertSentForBlock = 0;
 
+const IS_BETA = !app.isPackaged || process.argv.includes('--beta');
+if (IS_BETA) {
+  app.setName('Studyfa Island Beta');
+  app.setPath('userData', path.join(app.getPath('appData'), 'Studyfa Island Beta'));
+}
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
-app.setAppUserModelId('com.arshnous.studyfa-island');
+app.setAppUserModelId(IS_BETA ? 'com.arshnous.studyfa-island-beta' : 'com.arshnous.studyfa-island');
 
 // ---------------------------------------------------------------------------
 // Config / Tasks / Stats Persistence
@@ -127,6 +147,16 @@ function defaultConfig() {
     lessons: ['ریاضی', 'فیزیک', 'شیمی', 'زیست', 'ادبیات', 'عربی', 'زبان انگلیسی', 'دینی'],
     settings: {
       theme: 'obsidian', // 'obsidian' | 'sage' | 'cozy' | 'violet' | 'amber' | 'arctic'
+      autoTheme: false,
+      themeRotateMinutes: 0,
+      dayTheme: 'arctic',
+      nightTheme: 'obsidian',
+      zenMode: false,
+      parkAvatarCode: '',
+      parkAvatarDone: false,
+      parkSeat: 6,
+      examTitle: 'کنکور',
+      examDate: '',
       glassOpacity: 0.92,
       ambientVisuals: true,
       cardTemplate: 'emerald', // 'obsidian' | 'emerald' | 'gold'
@@ -165,7 +195,7 @@ function defaultConfig() {
 
 function loadJson(p, fallback) {
   if (!fs.existsSync(p)) return fallback;
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; }
+  try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); } catch { return fallback; }
 }
 function saveJson(p, val) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -367,21 +397,59 @@ function getStatsSummary() {
   const st = loadStats();
   const key = todayKey();
   const today = st.daily[key] || { totalSeconds: 0, byLesson: {}, sessions: 0 };
-  const serverIsToday = !socialCache.todayDateKey || socialCache.todayDateKey === key;
-  const serverTodaySec = serverIsToday ? (socialCache.todaySeconds || 0) : 0;
-  // Prefer real server-verified today seconds when higher!
-  const effectiveToday = Math.max(today.totalSeconds, serverTodaySec);
-  // Merge ALL real Studyfa /statistics lessons studied today with live local session tracking!
-  const mergedByLesson = {};
-  for (const [k, v] of Object.entries(today.byLesson || {})) {
-    if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+  const hasFreshServerStats = socialCache.todayDateKey === key && Number(socialCache.statsTodaySyncedAt || 0) > 0;
+  const serverIsToday = socialCache.todayDateKey === key;
+  const serverTodaySec = serverIsToday ? Math.max(0, Number(socialCache.todaySeconds || 0)) : 0;
+
+  // Authoritative Studyfa live clock for the currently active (unsaved) session
+  const liveActiveSec = (liveState.timerRunning || liveState.timerPaused)
+    ? parseTimerClockSeconds(liveState.timerText)
+    : 0;
+  const liveActiveLesson = isCleanLesson(liveState.activeLesson) ? String(liveState.activeLesson).trim() : '';
+
+  // Brief bridge right after clicking "پایان" until Studyfa /statistics refreshes (prevents 2s dip!)
+  let pendingSec = 0;
+  let pendingLesson = '';
+  if (pendingFinishedSession) {
+    const age = Date.now() - pendingFinishedSession.finishedAt;
+    if (age < 25000 && Number(socialCache.statsTodaySyncedAt || 0) <= pendingFinishedSession.finishedAt) {
+      pendingSec = Math.max(0, Number(pendingFinishedSession.seconds || 0));
+      pendingLesson = isCleanLesson(pendingFinishedSession.lesson) ? String(pendingFinishedSession.lesson).trim() : '';
+    } else {
+      pendingFinishedSession = null;
+    }
   }
-  if (serverIsToday && socialCache.todayByLesson && typeof socialCache.todayByLesson === 'object') {
-    for (const [k, v] of Object.entries(socialCache.todayByLesson)) {
-      if (isCleanLesson(k) && Number(v) > 0) {
-        mergedByLesson[k] = Math.max(mergedByLesson[k] || 0, Number(v));
+
+  let mergedByLesson = {};
+  let effectiveToday = 0;
+
+  if (hasFreshServerStats) {
+    // 100% single source of truth from Studyfa /statistics ("امروز") + active unsaved Studyfa clock!
+    for (const [k, v] of Object.entries(socialCache.todayByLesson || {})) {
+      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+    }
+    if (liveActiveSec > 0 && liveActiveLesson) {
+      mergedByLesson[liveActiveLesson] = (mergedByLesson[liveActiveLesson] || 0) + liveActiveSec;
+    } else if (pendingSec > 0 && pendingLesson) {
+      mergedByLesson[pendingLesson] = (mergedByLesson[pendingLesson] || 0) + pendingSec;
+    }
+    const lessonsSum = Object.values(mergedByLesson).reduce((s, v) => s + Number(v || 0), 0);
+    effectiveToday = Math.max(serverTodaySec + liveActiveSec + pendingSec, lessonsSum);
+  } else {
+    // Fallback before first /statistics sync today (e.g. offline / Chrome mode)
+    for (const [k, v] of Object.entries(today.byLesson || {})) {
+      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+    }
+    if (serverIsToday && socialCache.todayByLesson && typeof socialCache.todayByLesson === 'object') {
+      for (const [k, v] of Object.entries(socialCache.todayByLesson)) {
+        if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Math.max(mergedByLesson[k] || 0, Number(v));
       }
     }
+    if (liveActiveSec > 0 && liveActiveLesson) {
+      mergedByLesson[liveActiveLesson] = Math.max(mergedByLesson[liveActiveLesson] || 0, liveActiveSec);
+    }
+    const lessonsSum = Object.values(mergedByLesson).reduce((s, v) => s + Number(v || 0), 0);
+    effectiveToday = Math.max(today.totalSeconds || 0, serverTodaySec, lessonsSum);
   }
 
   // Last 7 days & last 30 days summary for charts
@@ -458,35 +526,53 @@ function pushPayload() {
   });
 }
 
-function handleIncomingState(next, source) {
-  const now = Date.now();
-  const dtSec = Math.min(5, Math.max(0, (now - lastTickAt) / 1000));
-  lastTickAt = now;
+function handleIncomingState(next, source, opts = {}) {
+  const isBg = Boolean(opts.isBackgroundSync);
+  if (next.pageType === 'login') {
+    if (!isBg) {
+      liveState = { ...liveState, connected: false, source, pageType: 'login' };
+      pushPayload();
+    }
+    return;
+  }
 
-  if (next.timerRunning && !next.needsVerification) {
-    continuousStudySec += dtSec;
-    if (dtSec >= 0.8) recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
-    lastWasRunning = true;
-  } else {
-    if (lastWasRunning && next.timerPaused) recordFocusEvent('pause');
-    lastWasRunning = false;
-    if (!next.timerRunning && !next.timerPaused) {
-      continuousStudySec = 0;
-      breakAlertSentForBlock = 0;
+  if (!isBg) {
+    const now = Date.now();
+    const dtSec = Math.min(5, Math.max(0, (now - lastTickAt) / 1000));
+    lastTickAt = now;
+
+    if (next.timerRunning && !next.needsVerification) {
+      continuousStudySec += dtSec;
+      if (dtSec >= 0.8) recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
+      lastWasRunning = true;
+    } else {
+      if (lastWasRunning && next.timerPaused) recordFocusEvent('pause');
+      lastWasRunning = false;
+      if (!next.timerRunning && !next.timerPaused) {
+        continuousStudySec = 0;
+        breakAlertSentForBlock = 0;
+      }
     }
   }
 
-  // Harvest real appStats / league / friends if present in snapshot
+  // Harvest real appStats / statsToday / league / friends / groups if present in snapshot
   let cacheChanged = false;
   if (next.appStats) {
-    if (next.appStats.userName) { socialCache.userName = next.appStats.userName; cacheChanged = true; }
+    if (next.appStats.userName && !next.appStats.userName.includes('خوش برگشتی')) {
+      socialCache.userName = next.appStats.userName;
+      cacheChanged = true;
+    }
     if (next.appStats.todaySeconds >= 0) {
       const tk = todayKey();
       const staleDate = socialCache.todayDateKey && socialCache.todayDateKey !== tk;
-      if (staleDate || next.appStats.todaySeconds > 0 || !socialCache.todayByLesson || Object.keys(socialCache.todayByLesson).length === 0) {
+      const statsFresh = !staleDate && socialCache.statsTodaySyncedAt && (Date.now() - socialCache.statsTodaySyncedAt < 5 * 60 * 1000);
+      if (staleDate || (!statsFresh && next.appStats.todaySeconds > 0)) {
         socialCache.todaySeconds = next.appStats.todaySeconds;
         socialCache.todayText = next.appStats.todayText || '';
-        if (staleDate) socialCache.todayByLesson = {};
+        if (staleDate) {
+          socialCache.todayByLesson = {};
+          socialCache.statsTodaySyncedAt = 0;
+        }
         socialCache.todayDateKey = tk;
         cacheChanged = true;
       }
@@ -497,11 +583,21 @@ function handleIncomingState(next, source) {
       mergeLessons(next.appStats.recentLessons);
     }
   }
-  if (next.statsToday && next.statsToday.isToday) {
-    socialCache.todayDateKey = todayKey();
+  if (next.statsToday && next.statsToday.isToday && (next.statsToday.totalText || Object.keys(next.statsToday.byLesson || {}).length > 0)) {
+    const tk = todayKey();
+    socialCache.todayDateKey = tk;
     socialCache.todaySeconds = Number(next.statsToday.todaySeconds || 0);
     if (next.statsToday.totalText) socialCache.todayText = next.statsToday.totalText;
     socialCache.todayByLesson = next.statsToday.byLesson && typeof next.statsToday.byLesson === 'object' ? next.statsToday.byLesson : {};
+    socialCache.statsTodaySyncedAt = Date.now();
+    // Keep historical stats.json synced accurately with Studyfa's verified completed total!
+    const st = loadStats();
+    if (!st.daily[tk]) st.daily[tk] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+    st.daily[tk].serverSeconds = socialCache.todaySeconds;
+    st.daily[tk].serverByLesson = { ...socialCache.todayByLesson };
+    const liveSec = (liveState.timerRunning || liveState.timerPaused) ? parseTimerClockSeconds(liveState.timerText) : 0;
+    st.daily[tk].totalSeconds = socialCache.todaySeconds + liveSec;
+    saveJson(statsPath(), st);
     const names = Object.keys(socialCache.todayByLesson).filter(isCleanLesson);
     if (names.length > 0) mergeLessons(names);
     cacheChanged = true;
@@ -510,16 +606,20 @@ function handleIncomingState(next, source) {
     socialCache.league = next.league;
     cacheChanged = true;
   }
-  if (Array.isArray(next.friends) && next.friends.length > 0) {
+  if (Array.isArray(next.friends)) {
     socialCache.friends = next.friends;
     cacheChanged = true;
   }
-  if (next.group && next.group.name) {
-    socialCache.group = next.group;
+  if (next.group && next.group.name && next.group.name !== 'خوش برگشتی') {
+    socialCache.group = { ...next.group, verifiedMine: 7 };
     cacheChanged = true;
   }
   if (Array.isArray(next.myGroups) && next.myGroups.length > 0) {
     socialCache.myGroups = next.myGroups;
+    cacheChanged = true;
+  }
+  if (next.park && typeof next.park === 'object') {
+    socialCache.park = next.park;
     cacheChanged = true;
   }
   if (cacheChanged) {
@@ -527,6 +627,12 @@ function handleIncomingState(next, source) {
     saveJson(cachePath(), socialCache);
   }
   if (Array.isArray(next.lessons) && next.lessons.length > 0) mergeLessons(next.lessons);
+
+  if (isBg) {
+    // Background sync updates socialCache ONLY — never clobber active timer state or trigger bogus pauses!
+    pushPayload();
+    return;
+  }
 
   liveState = {
     connected: Boolean(next.connected),
@@ -631,7 +737,7 @@ function createStudyfaWindow(showNow = false) {
     height: b.height,
     minWidth: 420,
     minHeight: 580,
-    title: 'Studyfa Island — استادیفا (Arshnous)',
+    title: IS_BETA ? 'Studyfa Island BETA (لوکال) — استادیفا' : 'Studyfa Island — استادیفا (Arshnous)',
     backgroundColor: '#151018',
     autoHideMenuBar: true,
     show: showNow,
@@ -716,7 +822,7 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
         await injectDriver(win.webContents);
         const stSnap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'ensure_stats_today' })`, true).catch(() => null);
         if (stSnap && stSnap.pageType !== 'login') {
-          handleIncomingState({ ...stSnap, connected: true }, 'embedded');
+          handleIncomingState({ ...stSnap, connected: true }, 'embedded', { isBackgroundSync: true });
         }
         continue;
       }
@@ -724,7 +830,7 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
       await injectDriver(win.webContents);
       const snap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
       if (snap && snap.pageType !== 'login') {
-        handleIncomingState({ ...snap, connected: true }, 'embedded');
+        handleIncomingState({ ...snap, connected: true }, 'embedded', { isBackgroundSync: true });
       }
     }
   } catch { /* ignore */ }
@@ -748,13 +854,24 @@ async function runGroupSync() {
     let targetUrl = needsDiscovery ? '' : socialCache.group.url;
     if (needsDiscovery) {
       await win.loadURL(STUDYFA_GROUPS_URL);
-      for (let i = 0; i < 16; i++) {
+      let sawLoginWall = false;
+      for (let i = 0; i < 18; i++) {
         await wait(550);
-        const ready = await win.webContents.executeJavaScript(`/گروه‌های من|گروه های من/.test(document.body.innerText || "")`, true).catch(() => false);
-        if (ready) { await wait(500); break; }
+        const probe = await win.webContents.executeJavaScript(`(() => {
+          const t = document.body.innerText || '';
+          const pw = Boolean(document.querySelector('input[type="password"]'));
+          return {
+            login: pw && /ورود به حساب|خوش برگشتی|با کد پیامکی/.test(t),
+            ready: /گروه‌های من|گروه های من|هنوز عضو/.test(t),
+          };
+        })()`, true).catch(() => ({ login: false, ready: false }));
+        if (probe.login) { sawLoginWall = true; break; }
+        if (probe.ready) { await wait(700); break; }
       }
+      if (sawLoginWall) return socialCache.group;
       await injectDriver(win.webContents);
       const listRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'list_my_groups' })`, true).catch(() => null);
+      if (listRes?.pageType === 'login' || listRes?.status === 'needs_login') return socialCache.group;
       if (listRes?.ok) {
         groupVerifiedThisSession = true;
         if (Array.isArray(listRes.myGroups) && listRes.myGroups.length > 0) {
@@ -762,7 +879,7 @@ async function runGroupSync() {
           targetUrl = listRes.myGroups[0].url;
           saveJson(cachePath(), socialCache);
         } else {
-          // User is NOT a member of any group — purge any stale cached group (fixes v6 foreign-group leak!)
+          // Verified logged-in user is NOT a member of any group — purge any stale cached group!
           socialCache.myGroups = [];
           socialCache.group = null;
           saveJson(cachePath(), socialCache);
@@ -773,14 +890,22 @@ async function runGroupSync() {
     }
     if (targetUrl) {
       await win.loadURL(targetUrl);
-      for (let i = 0; i < 16; i++) {
+      let sawLoginWall = false;
+      for (let i = 0; i < 18; i++) {
         await wait(600);
-        const h1 = await win.webContents.executeJavaScript(`(document.querySelector('main h1')?.innerText || '').trim()`, true).catch(() => '');
-        if (h1 && !h1.includes('بارگذاری')) { await wait(600); break; }
+        const probe = await win.webContents.executeJavaScript(`(() => {
+          const t = document.body.innerText || '';
+          const pw = Boolean(document.querySelector('input[type="password"]'));
+          const h1 = (document.querySelector('main h1')?.innerText || '').trim();
+          return { login: pw && /ورود به حساب|خوش برگشتی/.test(t), h1 };
+        })()`, true).catch(() => ({ login: false, h1: '' }));
+        if (probe.login) { sawLoginWall = true; break; }
+        if (probe.h1 && !probe.h1.includes('بارگذاری')) { await wait(600); break; }
       }
+      if (sawLoginWall) return socialCache.group;
       await injectDriver(win.webContents);
       const grpRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_group_room' })`, true).catch(() => null);
-      if (grpRes?.group?.name) {
+      if (grpRes?.group?.name && grpRes.group.name !== 'خوش برگشتی' && grpRes.pageType !== 'login') {
         socialCache.group = { ...grpRes.group, verifiedMine: 7 };
         socialCache.lastSocialSyncAt = Date.now();
         saveJson(cachePath(), socialCache);
@@ -790,6 +915,42 @@ async function runGroupSync() {
   } catch { /* ignore */ }
   finally { syncBusy = false; }
   return socialCache.group;
+}
+
+async function runParkSync() {
+  const cfg = loadConfig();
+  if (cfg.settings.connectionMode !== 'embedded') return socialCache.park;
+  const waitUntil = Date.now() + 9000;
+  while (syncBusy && Date.now() < waitUntil) await wait(200);
+  if (syncBusy) return socialCache.park;
+  syncBusy = true;
+  try {
+    const win = getSyncWindow();
+    await win.loadURL(STUDYFA_PARK_URL);
+    let sawLoginWall = false;
+    for (let i = 0; i < 16; i++) {
+      await wait(550);
+      const probe = await win.webContents.executeJavaScript(`(() => {
+        const t = document.body.innerText || '';
+        const pw = Boolean(document.querySelector('input[type="password"]'));
+        return { login: pw && /ورود به حساب|خوش برگشتی|با کد پیامکی/.test(t), ready: /پارک|ترک پارک/.test(t) && t.length > 100 };
+      })()`, true).catch(() => ({ login: false, ready: false }));
+      if (probe.login) { sawLoginWall = true; break; }
+      if (probe.ready) { await wait(550); break; }
+    }
+    if (sawLoginWall) return socialCache.park;
+    await injectDriver(win.webContents);
+    const res = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_focus_park' })`, true).catch(() => null);
+    if (res?.pageType === 'login' || res?.status === 'needs_login') return socialCache.park;
+    if (res?.ok && res.park) {
+      socialCache.park = res.park;
+      socialCache.lastSocialSyncAt = Date.now();
+      saveJson(cachePath(), socialCache);
+      pushPayload();
+    }
+  } catch { /* ignore */ }
+  finally { syncBusy = false; }
+  return socialCache.park;
 }
 
 async function runCheerFriend(friendName, cheerTitle) {
@@ -936,10 +1097,17 @@ async function executeStudyfaAction(action, payload = {}) {
     }
     if (res?.ok && (action === 'finish_session' || action === 'switch_lesson' || action === 'start_timer' || action === 'pause_timer' || action === 'resume_timer')) {
       if (action === 'finish_session' || action === 'switch_lesson') {
+        const finishedSec = parseTimerClockSeconds(liveState.timerText);
+        if (finishedSec > 0) {
+          pendingFinishedSession = { lesson: res.finishedLesson || liveState.activeLesson || '', seconds: finishedSec, finishedAt: Date.now() };
+        }
         recordStudySeconds(0, res.finishedLesson || liveState.activeLesson || '', true);
+        setTimeout(() => {
+          runBackgroundSocialSync(['app', 'statistics']).then(() => runCommunitySync(true)).catch(() => {});
+        }, 2500);
       }
       if (action === 'finish_session') { continuousStudySec = 0; breakAlertSentForBlock = 0; }
-      runCommunitySync(action === 'finish_session');
+      runCommunitySync(false);
     }
     const snap = await wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
     if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
@@ -950,13 +1118,16 @@ async function executeStudyfaAction(action, payload = {}) {
 }
 
 async function runCommunitySync(force = false) {
+  if (IS_BETA) return { ok: false, status: 'beta_blocked', message: 'نسخه BETA اجازه ارسال به شیت واقعی ندارد' };
   if (!communitySync) return { ok: false, status: 'not_ready', message: 'آماده نیست' };
   const cfg = loadConfig();
   if (!cfg.community?.enabled) return { ok: false, status: 'disabled', message: 'اشتراک‌گذاری آمار خاموش است' };
   const res = await communitySync.syncNow({
     communityCfg: cfg.community,
+    settings: cfg.settings,
     stats: getStatsSummary(),
     social: socialCache,
+    liveState,
     appVersion: app.getVersion(),
     force,
   });
@@ -1046,6 +1217,24 @@ function createIslandWindow() {
 }
 
 function registerHotkeys() {
+  if (IS_BETA) {
+    globalShortcut.register('CommandOrControl+Alt+Space', () => {
+      if (updateBlocking) return focusMandatoryUpdate();
+      islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
+      islandWin.webContents.send('island-command', { type: 'toggle' });
+    });
+    globalShortcut.register('CommandOrControl+Alt+V', () => {
+      if (updateBlocking) return focusMandatoryUpdate();
+      islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
+      islandWin.webContents.send('island-command', { type: 'voice' });
+    });
+    globalShortcut.register('CommandOrControl+Alt+S', () => {
+      if (updateBlocking) return focusMandatoryUpdate();
+      if (studyfaWin && !studyfaWin.isDestroyed() && studyfaWin.isVisible()) studyfaWin.hide();
+      else showStudyfaWindow();
+    });
+    return;
+  }
   globalShortcut.register('Alt+Space', () => {
     if (updateBlocking) return focusMandatoryUpdate();
     islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus();
@@ -1070,7 +1259,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Studyfa Island v7.0.1 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.0.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1095,6 +1284,7 @@ ipcMain.handle('get-bootstrap', async () => ({
   update: updateManager.status,
   communityConfigured: Boolean(DEFAULT_COMMUNITY_ENDPOINT),
   extDir: EXT_DIR,
+  isBeta: IS_BETA,
   version: app.getVersion(),
 }));
 
@@ -1128,6 +1318,7 @@ ipcMain.handle('save-tasks', (_e, list) => {
 ipcMain.handle('studyfa-action', (_e, { action, lesson, finishPrevious } = {}) => executeStudyfaAction(action, { lesson, finishPrevious }));
 ipcMain.handle('sync-social', (_e, routes) => runBackgroundSocialSync(routes || ['app', 'statistics', 'leaderboard', 'friends']));
 ipcMain.handle('sync-group', () => runGroupSync());
+ipcMain.handle('sync-park', () => runParkSync());
 ipcMain.handle('cheer-friend', (_e, { name, cheer }) => runCheerFriend(name, cheer));
 ipcMain.handle('show-studyfa', (_e, url) => { showStudyfaWindow(url || null); return { ok: true }; });
 ipcMain.handle('focus-guard-snooze', (_e, { procName, minutes }) => { focusGuard.snoozeApp(procName, minutes || 10); return { ok: true }; });
@@ -1181,7 +1372,7 @@ function fmtStampFa(raw) {
   } catch { return s.slice(0, 21); }
 }
 
-async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename) {
+async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename, periodLabel = 'امروز') {
   const totalMin = rows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
   const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
   const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -1250,12 +1441,12 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
     </div>
     <div class="kpis">
       <div class="kpi"><span>تعداد ثبت‌شده</span><strong>${faNum(rows.length)} نفر</strong></div>
-      <div class="kpi"><span>مجموع مطالعه امروز</span><strong>${escHtml(fmtMinFa(totalMin))}</strong></div>
-      <div class="kpi"><span>نفر اول امروز</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
+      <div class="kpi"><span>مجموع مطالعه (${escHtml(periodLabel)})</span><strong>${escHtml(fmtMinFa(totalMin))}</strong></div>
+      <div class="kpi"><span>نفر اول (${escHtml(periodLabel)})</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
     </div>
     ${kingsHtml}
     <table>
-      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه امروز</th><th>درس‌ها و ساعت امروز</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
+      <thead><tr><th class="num">رتبه</th><th>نام</th>${showCounselorCol ? '<th class="num">مشاور</th>' : ''}<th>مطالعه (${escHtml(periodLabel)})</th><th>درس‌ها و ساعت</th><th class="num">استریک</th><th>لیگ</th><th>آخرین آپدیت</th></tr></thead>
       <tbody>${trs}</tbody>
     </table>
     <div class="foot">تولید‌شده توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
@@ -1276,22 +1467,109 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
   }
 }
 
-async function exportClassPdfReport() {
+function getBackupDir() {
+  return path.join(app.getPath('pictures'), 'Studyfa Island', 'backups');
+}
+
+function createLocalBackup() {
+  try {
+    const dir = getBackupDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const cfg = loadConfig();
+    const payload = {
+      schema: 'studyfa-island-backup-v1',
+      version: app.getVersion(),
+      savedAt: new Date().toISOString(),
+      lessons: cfg.lessons || [],
+      hiddenLessons: cfg.hiddenLessons || [],
+      settings: cfg.settings || {},
+      tasks: loadTasks(),
+      stats: loadStats(),
+    };
+    const fp = path.join(dir, `studyfa-backup-${todayKey()}.json`);
+    fs.writeFileSync(fp, JSON.stringify(payload, null, 2), 'utf8');
+    // Keep last 14 daily backups so disk stays lean
+    const files = fs.readdirSync(dir).filter((f) => /^studyfa-backup-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+    while (files.length > 14) {
+      const old = files.shift();
+      try { fs.unlinkSync(path.join(dir, old)); } catch { /* ignore */ }
+    }
+    return { ok: true, path: fp, count: files.length };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در ساخت بکاپ' };
+  }
+}
+
+async function restoreLocalBackup() {
+  try {
+    const pick = await dialog.showOpenDialog(islandWin && !islandWin.isDestroyed() ? islandWin : undefined, {
+      title: 'انتخاب فایل پشتیبان Studyfa Island',
+      defaultPath: getBackupDir(),
+      properties: ['openFile'],
+      filters: [{ name: 'Studyfa Backup JSON', extensions: ['json'] }],
+    });
+    if (pick.canceled || !pick.filePaths?.length) return { ok: false, canceled: true, message: 'لغو شد' };
+    const data = JSON.parse(fs.readFileSync(pick.filePaths[0], 'utf8'));
+    if (!data || typeof data !== 'object' || (!data.stats && !data.tasks && !data.settings)) {
+      return { ok: false, message: 'فایل انتخاب‌شده معتبر نیست' };
+    }
+    if (data.stats && typeof data.stats.daily === 'object') saveJson(statsPath(), data.stats);
+    if (Array.isArray(data.tasks)) saveJson(tasksPath(), data.tasks);
+    const cur = loadConfig();
+    const nextCfg = {
+      ...cur,
+      lessons: Array.isArray(data.lessons) && data.lessons.length ? data.lessons.filter(isCleanLesson) : cur.lessons,
+      hiddenLessons: Array.isArray(data.hiddenLessons) ? data.hiddenLessons : (cur.hiddenLessons || []),
+      settings: data.settings && typeof data.settings === 'object' ? { ...cur.settings, ...data.settings } : cur.settings,
+    };
+    saveJson(cfgPath(), nextCfg);
+    if (islandWin && !islandWin.isDestroyed()) {
+      islandWin.webContents.send('config-updated', nextCfg);
+      pushPayload();
+    }
+    return { ok: true, message: 'آمار، درس‌ها و تسک‌ها با موفقیت بازیابی شدند!' };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در بازیابی فایل' };
+  }
+}
+
+async function exportClassPdfReport(period = 'today') {
   const res = await communitySync.fetchBoard(loadConfig().community);
   if (!res?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد — اینترنت را بررسی کن' };
-  const allRows = (res.board || []).slice().sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+  const p = period === 'yesterday' || period === 'week' ? period : 'today';
+  let sourceRows = res.board || [];
+  let label = 'امروز';
+  let slug = todayKey();
+  let titleSuffix = '';
+  if (p === 'yesterday') {
+    if (!Array.isArray(res.yesterday)) {
+      return { ok: false, message: 'ابتدا نسخه جدید Code.gs v8.0 را روی Google Sheet Deploy کن (۱۵ ثانیه!)' };
+    }
+    sourceRows = res.yesterday;
+    label = 'دیروز';
+    slug = `yesterday-${res.yesterdayKey || todayKey(-1)}`;
+    titleSuffix = ' (دیروز)';
+  } else if (p === 'week') {
+    if (!Array.isArray(res.last7Days)) {
+      return { ok: false, message: 'ابتدا نسخه جدید Code.gs v8.0 را روی Google Sheet Deploy کن (۱۵ ثانیه!)' };
+    }
+    sourceRows = res.last7Days;
+    label = '۷ روز اخیر';
+    slug = `week-${todayKey()}`;
+    titleSuffix = ' (۷ روز اخیر)';
+  }
+  const allRows = sourceRows.slice().sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
   const abadiRows = allRows.filter((r) => Boolean(r.isAbadi));
-  const dk = todayKey();
   try {
-    const pAbadi = await renderSinglePdf('گزارش دانش‌آموزان آقای ابدی', 'لیگ کلاسی آقای ابدی', abadiRows, false, `abadi-students-${dk}.pdf`);
-    const pAll = await renderSinglePdf('گزارش کل کاربران Studyfa Island', 'تمام کاربران ثبت‌شده', allRows, true, `all-users-${dk}.pdf`);
+    const pAbadi = await renderSinglePdf(`گزارش دانش‌آموزان آقای ابدی${titleSuffix}`, `لیگ کلاسی آقای ابدی • ${label}`, abadiRows, false, `abadi-students-${slug}.pdf`, label);
+    const pAll = await renderSinglePdf(`گزارش کل کاربران Studyfa Island${titleSuffix}`, `تمام کاربران ثبت‌شده • ${label}`, allRows, true, `all-users-${slug}.pdf`, label);
     await shell.showItemInFolder(pAbadi);
     return {
       ok: true,
       paths: [pAbadi, pAll],
       abadiCount: abadiRows.length,
       allCount: allRows.length,
-      message: `۲ فایل PDF ذخیره شد: آقای ابدی (${abadiRows.length} نفر) و کل کاربران (${allRows.length} نفر)`,
+      message: `۲ فایل PDF (${label}) ذخیره شد: آقای ابدی (${abadiRows.length} نفر) و کل (${allRows.length} نفر)`,
     };
   } catch (err) {
     return { ok: false, message: err.message || 'خطا در ساخت ۲ فایل PDF' };
@@ -1315,12 +1593,27 @@ ipcMain.handle('admin-cleanup-test', async () => {
   if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'ابتدا با رمز ادمین وارد شو' };
   return communitySync.adminAction(loadConfig().community, 'cleanup_test', ADMIN_PIN_HASH);
 });
+ipcMain.handle('admin-set-broadcast', async (_e, text) => {
+  if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'ابتدا با رمز ادمین وارد شو' };
+  return communitySync.adminAction(loadConfig().community, 'set_broadcast', ADMIN_PIN_HASH, { text: String(text || '').trim().slice(0, 180) });
+});
+ipcMain.handle('backup-now', () => createLocalBackup());
+ipcMain.handle('backup-restore', () => restoreLocalBackup());
+ipcMain.handle('backup-open-folder', async () => {
+  const dir = getBackupDir();
+  fs.mkdirSync(dir, { recursive: true });
+  await shell.openPath(dir);
+  return { ok: true, path: dir };
+});
 
-ipcMain.handle('community-sync-now', (_e, force = true) => runCommunitySync(Boolean(force)));
+ipcMain.handle('community-sync-now', (_e, force = true) => {
+  if (IS_BETA) return { ok: false, status: 'beta_blocked', message: 'نسخه BETA اجازه نوشتن روی شیت واقعی را ندارد (ایمن!)' };
+  return runCommunitySync(Boolean(force));
+});
 ipcMain.handle('community-get-board', () => communitySync.fetchBoard(loadConfig().community));
-ipcMain.handle('community-export-pdf', () => {
+ipcMain.handle('community-export-pdf', (_e, period = 'today') => {
   if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'خروجی PDF فقط مخصوص ادمین (Arshnous) است' };
-  return exportClassPdfReport();
+  return exportClassPdfReport(period);
 });
 
 ipcMain.handle('set-ignore-mouse', (_e, ignore) => {
@@ -1380,7 +1673,7 @@ app.whenReady().then(() => {
   bridgeServer = new BridgeServer((snap) => {
     if (loadConfig().settings.connectionMode === 'chrome') handleIncomingState(snap, 'chrome');
   });
-  bridgeServer.start();
+  if (!IS_BETA) bridgeServer.start();
 
   focusGuard = new FocusGuard(({ procName, lower, title }) => {
     const cfg = loadConfig();
@@ -1414,6 +1707,8 @@ app.whenReady().then(() => {
   registerHotkeys();
   startPolling();
 
+  // Automatic daily local backup (keeps last 14 days silently inside Pictures/Studyfa Island/backups)
+  setTimeout(() => createLocalBackup(), 15000);
   // Mandatory auto-update check immediately (2s after launch) and every 3 minutes!
   setTimeout(() => { if (updateManager.loadFeedConfig()) updateManager.checkNow(); }, 2000);
   if (updateTimer) clearInterval(updateTimer);

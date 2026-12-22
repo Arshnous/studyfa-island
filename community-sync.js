@@ -110,7 +110,7 @@ class CommunitySync {
     return isValidEndpoint(DEFAULT_COMMUNITY_ENDPOINT) ? DEFAULT_COMMUNITY_ENDPOINT : '';
   }
 
-  buildPayload({ communityCfg, stats, social, appVersion }) {
+  buildPayload({ communityCfg, settings, stats, social, liveState, appVersion }) {
     const JUNK = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
     const byLessonMinutes = {};
     const rawBy = stats?.byLesson || {};
@@ -124,8 +124,9 @@ class CommunitySync {
     const cleanedLessons = Object.fromEntries(sortedEntries);
     const isAbadi = Boolean(communityCfg?.isAbadiStudent);
     const name = String(communityCfg?.displayName || social?.userName || 'کاربر بدون نام').trim().slice(0, 40) || 'کاربر بدون نام';
+    const isStudying = Boolean(liveState?.timerRunning && !liveState?.timerPaused);
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       deviceId: String(communityCfg?.deviceId || ''),
       displayName: name,
       isAbadiStudent: isAbadi,
@@ -137,11 +138,15 @@ class CommunitySync {
       byLessonMinutes: cleanedLessons,
       focusScore: stats?.focusScore != null ? Math.round(Number(stats.focusScore)) : null,
       distractions: Math.max(0, Math.round(Number(stats?.distractions) || 0)),
+      avatar: String(settings?.parkAvatarCode || '').slice(0, 24),
+      isStudying,
+      activeLesson: isStudying ? String(liveState?.activeLesson || '').slice(0, 28) : '',
+      parkSeat: typeof settings?.parkSeat === 'number' ? settings.parkSeat : -1,
       appVersion: String(appVersion || ''),
     };
   }
 
-  async syncNow({ communityCfg, stats, social, appVersion, force = false }) {
+  async syncNow({ communityCfg, settings, stats, social, liveState, appVersion, force = false }) {
     if (!communityCfg?.enabled) {
       return { ok: false, status: 'disabled', message: 'اشتراک‌گذاری آمار خاموش است' };
     }
@@ -152,7 +157,7 @@ class CommunitySync {
     if (!force && Date.now() - this.lastSentAt < SYNC_COOLDOWN_MS) {
       return { ok: true, status: 'throttled', message: 'آمار به‌تازگی ارسال شده' };
     }
-    const payload = this.buildPayload({ communityCfg, stats, social, appVersion });
+    const payload = this.buildPayload({ communityCfg, settings, stats, social, liveState, appVersion });
     if (!payload.deviceId || payload.deviceId.length < 8) {
       return { ok: false, status: 'missing_device_id', message: 'شناسه دستگاه ساخته نشده' };
     }
@@ -179,13 +184,25 @@ class CommunitySync {
     try {
       const res = await httpGetJson(endpoint);
       if (res.statusCode >= 200 && res.statusCode < 300 && res.json?.ok && Array.isArray(res.json.board)) {
-        const board = res.json.board.map((r) => ({
+        const normRow = (r) => ({
           ...r,
           lessonsText: String(r.lessonsText || ''),
           counselor: String(r.counselor || (r.isAbadi ? 'آقای ابدی' : 'سایر')),
           isAbadi: Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی')),
-        }));
-        return { ok: true, count: res.json.count || board.length, board };
+        });
+        const board = res.json.board.map(normRow);
+        return {
+          ok: true,
+          apiVersion: String(res.json.apiVersion || '6.0'),
+          count: res.json.count || board.length,
+          broadcast: res.json.broadcast && typeof res.json.broadcast === 'object'
+            ? { text: String(res.json.broadcast.text || ''), updatedAt: String(res.json.broadcast.updatedAt || '') }
+            : { text: '', updatedAt: '' },
+          board,
+          yesterdayKey: String(res.json.yesterdayKey || ''),
+          yesterday: Array.isArray(res.json.yesterday) ? res.json.yesterday.map(normRow) : null,
+          last7Days: Array.isArray(res.json.last7Days) ? res.json.last7Days.map(normRow) : null,
+        };
       }
       return { ok: false, board: [] };
     } catch {
@@ -193,11 +210,11 @@ class CommunitySync {
     }
   }
 
-  async adminAction(communityCfg, action, adminHash) {
+  async adminAction(communityCfg, action, adminHash, extra = {}) {
     const endpoint = this.getEndpoint(communityCfg);
     if (!endpoint) return { ok: false, message: 'لینک سرور تنظیم نشده' };
     try {
-      const res = await httpPostFollowRedirect(endpoint, JSON.stringify({ action, adminHash }));
+      const res = await httpPostFollowRedirect(endpoint, JSON.stringify({ ...extra, action, adminHash }));
       let parsed = null;
       try { parsed = JSON.parse(res.text); } catch { /* ignore */ }
       if (res.statusCode >= 200 && res.statusCode < 300 && parsed?.ok) {

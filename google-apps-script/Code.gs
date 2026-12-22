@@ -1,9 +1,11 @@
 /**
- * Studyfa Island v6.0 — Google Sheets Backend (by Arshnous)
- * - Returns lessonsText in doGet() for class leaderboard & dual PDFs
- * - Admin cleanup actions (cleanup_test / reset_all) strictly gated by salted SHA-256 hash
+ * Studyfa Island v8.0 — Google Sheets Backend (by Arshnous)
+ * - Backwards-compatible with v6/v7 (`board` unchanged)
+ * - Adds `Settings` tab for Admin daily homework/broadcast note (`set_broadcast`)
+ * - Returns `broadcast`, `yesterday`, and `last7Days` in `doGet()` for dual PDFs
+ * - Admin actions strictly gated by salted SHA-256 hash
  *
- * نحوه آپدیت روی همان لینک قبلی (۱۵ ثانیه، لینک عوض نمی‌شود!):
+ * نحوه آپدیت روی همان لینک قبلی (۱۵ ثانیه — لینک عوض نمی‌شود!):
  * 1. Google Sheet خودت -> Extensions -> Apps Script
  * 2. Ctrl+A -> Delete -> Ctrl+V -> Ctrl+S
  * 3. Deploy -> Manage deployments -> آیکون مداد (Edit) -> Version: New version -> Deploy
@@ -11,6 +13,7 @@
 
 var USERS_SHEET = 'Users';
 var DAILY_SHEET = 'DailyLog';
+var SETTINGS_SHEET = 'Settings';
 var MAX_NAME_LEN = 40;
 var MAX_LESSONS = 15;
 var MAX_ROWS_USERS = 2000;
@@ -66,6 +69,54 @@ function removeMatchingRows(sh, predicate) {
   return removed;
 }
 
+function readBroadcast(ss) {
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sh) return { text: '', updatedAt: '' };
+  var vals = sh.getDataRange().getValues();
+  var text = '', updatedAt = '';
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'broadcastText') text = String(vals[i][1] || '');
+    if (String(vals[i][0] || '') === 'broadcastUpdatedAt') updatedAt = String(vals[i][1] || '');
+  }
+  return { text: text, updatedAt: updatedAt };
+}
+
+function writeSetting(ss, key, value) {
+  var sh = ensureSheet(ss, SETTINGS_SHEET, ['key', 'value']);
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === key) {
+      sh.getRange(i + 1, 2).setValue(value);
+      return;
+    }
+  }
+  sh.appendRow([key, value]);
+}
+
+function parseLessonsIntoMap(raw, targetMap) {
+  var parts = String(raw || '').split(/[|،;]+/);
+  for (var i = 0; i < parts.length; i++) {
+    var m = parts[i].trim().match(/^(.+?)\s*[:：]\s*(\d+)/);
+    if (!m) continue;
+    var name = m[1].trim();
+    var mins = parseInt(m[2], 10) || 0;
+    if (name && mins > 0) targetMap[name] = (targetMap[name] || 0) + mins;
+  }
+}
+
+function mapToLessonsText(mapObj) {
+  var keys = Object.keys(mapObj).sort(function (a, b) { return mapObj[b] - mapObj[a]; }).slice(0, MAX_LESSONS);
+  var out = [];
+  for (var i = 0; i < keys.length; i++) out.push(keys[i] + ': ' + mapObj[keys[i]] + 'د');
+  return out.join(' | ');
+}
+
+function normDateStr(val, tz) {
+  if (!val) return '';
+  if (val instanceof Date) return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+  return String(val).trim().slice(0, 10);
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(8000)) {
@@ -76,11 +127,21 @@ function doPost(e) {
     if (raw.length > 8192) return jsonOut({ ok: false, error: 'payload_too_large' });
     var data = JSON.parse(raw);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var now = new Date();
+    var tz = Session.getScriptTimeZone() || 'Asia/Tehran';
+    var dateStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    var stampStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm');
 
-    // Admin-only cleanup actions protected by salted SHA-256 hash
-    if (data.action === 'cleanup_test' || data.action === 'reset_all') {
+    // Admin-only actions protected by salted SHA-256 hash
+    if (data.action === 'cleanup_test' || data.action === 'reset_all' || data.action === 'set_broadcast') {
       if (String(data.adminHash || '') !== ADMIN_HASH) {
         return jsonOut({ ok: false, error: 'unauthorized' });
+      }
+      if (data.action === 'set_broadcast') {
+        var msg = safeCell(data.text || '').slice(0, 180);
+        writeSetting(ss, 'broadcastText', msg);
+        writeSetting(ss, 'broadcastUpdatedAt', msg ? stampStr : '');
+        return jsonOut({ ok: true, action: 'set_broadcast', broadcast: { text: msg, updatedAt: msg ? stampStr : '' } });
       }
       var uSh = ss.getSheetByName(USERS_SHEET);
       var dSh = ss.getSheetByName(DAILY_SHEET);
@@ -116,6 +177,10 @@ function doPost(e) {
     var appVersion = safeCell(data.appVersion || '').slice(0, 20);
     var isAbadi = data.isAbadiStudent === true || String(data.counselor || '').indexOf('ابدی') >= 0;
     var counselorLabel = isAbadi ? 'آقای ابدی' : 'سایر';
+    var avatarCode = safeCell(data.avatar || '').slice(0, 24);
+    var isStudyingFlag = data.isStudying === true ? 1 : 0;
+    var activeLessonStr = isStudyingFlag ? safeCell(data.activeLesson || '').slice(0, 28) : '';
+    var parkSeatNum = (typeof data.parkSeat === 'number' && data.parkSeat >= 0 && data.parkSeat < 10) ? Math.floor(data.parkSeat) : -1;
 
     var lessonPairs = [];
     if (data.byLessonMinutes && typeof data.byLessonMinutes === 'object') {
@@ -128,21 +193,17 @@ function doPost(e) {
     }
     var lessonsText = safeCell(lessonPairs.join(' | '));
 
-    var now = new Date();
-    var tz = Session.getScriptTimeZone() || 'Asia/Tehran';
-    var dateStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
-    var stampStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm');
-
     var usersSh = ensureSheet(ss, USERS_SHEET, [
       'آخرین آپدیت', 'نام نمایشی', 'مطالعه امروز (دقیقه)', 'استریک (روز)',
       'لیگ', 'رتبه لیگ', 'درس‌های امروز', 'نسخه برنامه', 'شناسه یکتا', 'مشاور',
+      'آواتار', 'در حال مطالعه', 'درس فعلی', 'صندلی پارک',
     ]);
     var dailySh = ensureSheet(ss, DAILY_SHEET, [
       'تاریخ', 'نام نمایشی', 'مطالعه (دقیقه)', 'استریک (روز)',
       'لیگ', 'رتبه لیگ', 'درس‌ها', 'شناسه یکتا', 'مشاور',
     ]);
 
-    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel];
+    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel, avatarCode, isStudyingFlag, activeLessonStr, parkSeatNum];
     var uVals = usersSh.getDataRange().getValues();
     var foundUserRow = -1;
     for (var r = 1; r < uVals.length; r++) {
@@ -155,7 +216,7 @@ function doPost(e) {
     var dVals = dailySh.getDataRange().getValues();
     var foundDailyRow = -1;
     for (var d = dVals.length - 1; d >= Math.max(1, dVals.length - 1500); d--) {
-      if (String(dVals[d][0] || '') === dateStr && String(dVals[d][7] || '') === deviceId) { foundDailyRow = d + 1; break; }
+      if (normDateStr(dVals[d][0], tz) === dateStr && String(dVals[d][7] || '') === deviceId) { foundDailyRow = d + 1; break; }
     }
     if (foundDailyRow > 0) dailySh.getRange(foundDailyRow, 1, 1, dailyRow.length).setValues([dailyRow]);
     else dailySh.appendRow(dailyRow);
@@ -170,25 +231,130 @@ function doPost(e) {
 
 function doGet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = Session.getScriptTimeZone() || 'Asia/Tehran';
+  var now = new Date();
+  var todayKey = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var sh = ss.getSheetByName(USERS_SHEET);
-  if (!sh) return jsonOut({ ok: true, count: 0, board: [] });
-
-  var vals = sh.getDataRange().getValues();
   var board = [];
-  for (var i = 1; i < vals.length; i++) {
-    var counselor = String(vals[i][9] || 'سایر');
-    board.push({
-      displayName: String(vals[i][1] || 'کاربر'),
-      todayMinutes: Number(vals[i][2]) || 0,
-      streakDays: Number(vals[i][3]) || 0,
-      leagueName: String(vals[i][4] || ''),
-      leagueRank: Number(vals[i][5]) || 0,
-      lessonsText: String(vals[i][6] || ''),
-      updatedAt: String(vals[i][0] || ''),
-      counselor: counselor,
-      isAbadi: counselor.indexOf('ابدی') >= 0,
-    });
+  if (sh) {
+    var vals = sh.getDataRange().getValues();
+    for (var i = 1; i < vals.length; i++) {
+      var counselor = String(vals[i][9] || 'سایر');
+      var rowDate = normDateStr(vals[i][0], tz);
+      var rawUpd = vals[i][0];
+      var updMs = rawUpd && typeof rawUpd.getTime === 'function'
+        ? rawUpd.getTime()
+        : Date.parse(/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}/.test(String(rawUpd || '')) ? String(rawUpd).replace(' ', 'T') + ':00+03:30' : String(rawUpd || ''));
+      var freshLive = !isNaN(updMs) && (now.getTime() - updMs) <= 8 * 60 * 1000;
+      var studyFlag = Number(vals[i][11]) === 1 || String(vals[i][11] || '') === 'true';
+      board.push({
+        displayName: String(vals[i][1] || 'کاربر'),
+        todayMinutes: Number(vals[i][2]) || 0,
+        streakDays: Number(vals[i][3]) || 0,
+        leagueName: String(vals[i][4] || ''),
+        leagueRank: Number(vals[i][5]) || 0,
+        lessonsText: String(vals[i][6] || ''),
+        updatedAt: String(vals[i][0] || ''),
+        rowDate: rowDate,
+        isToday: rowDate === todayKey,
+        counselor: counselor,
+        isAbadi: counselor.indexOf('ابدی') >= 0,
+        avatar: String(vals[i][10] || ''),
+        isStudying: Boolean(studyFlag && freshLive),
+        activeLesson: studyFlag && freshLive ? String(vals[i][12] || '') : '',
+        parkSeat: vals[i][13] !== '' && vals[i][13] != null ? Number(vals[i][13]) : -1,
+      });
+    }
+    board.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
   }
-  board.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
-  return jsonOut({ ok: true, count: board.length, board: board.slice(0, 200) });
+
+  // Yesterday & Last 7 Days from DailyLog (deduplicated per date + deviceId so old v6 logs never double-count!)
+  var yDate = new Date(now.getTime() - 24 * 3600 * 1000);
+  var yesterdayKey = Utilities.formatDate(yDate, tz, 'yyyy-MM-dd');
+  var weekSet = {};
+  for (var wd = 0; wd < 7; wd++) {
+    var dt = new Date(now.getTime() - wd * 24 * 3600 * 1000);
+    weekSet[Utilities.formatDate(dt, tz, 'yyyy-MM-dd')] = true;
+  }
+
+  var dailyDedup = {};
+  var dSh = ss.getSheetByName(DAILY_SHEET);
+  if (dSh) {
+    var dVals = dSh.getDataRange().getValues();
+    for (var j = 1; j < dVals.length; j++) {
+      var dk = normDateStr(dVals[j][0], tz);
+      if (!dk || (!weekSet[dk] && dk !== yesterdayKey)) continue;
+      var nm = String(dVals[j][1] || 'کاربر');
+      var did = String(dVals[j][7] || nm);
+      var key = dk + '||' + did;
+      dailyDedup[key] = {
+        dk: dk,
+        did: did,
+        displayName: nm,
+        todayMinutes: Number(dVals[j][2]) || 0,
+        streakDays: Number(dVals[j][3]) || 0,
+        leagueName: String(dVals[j][4] || ''),
+        leagueRank: Number(dVals[j][5]) || 0,
+        lessonsText: String(dVals[j][6] || ''),
+        counselor: String(dVals[j][8] || 'سایر'),
+      };
+    }
+  }
+
+  var yesterday = [];
+  var weekMap = {};
+  var dedupKeys = Object.keys(dailyDedup);
+  for (var q = 0; q < dedupKeys.length; q++) {
+    var rec = dailyDedup[dedupKeys[q]];
+    var isAb = rec.counselor.indexOf('ابدی') >= 0;
+    if (rec.dk === yesterdayKey) {
+      yesterday.push({
+        displayName: rec.displayName, todayMinutes: rec.todayMinutes, streakDays: rec.streakDays,
+        leagueName: rec.leagueName, leagueRank: rec.leagueRank, lessonsText: rec.lessonsText,
+        updatedAt: rec.dk, counselor: rec.counselor, isAbadi: isAb,
+      });
+    }
+    if (weekSet[rec.dk]) {
+      if (!weekMap[rec.did]) {
+        weekMap[rec.did] = {
+          displayName: rec.displayName, todayMinutes: 0, streakDays: rec.streakDays,
+          leagueName: rec.leagueName, leagueRank: rec.leagueRank, lessonsMap: {},
+          updatedAt: rec.dk, counselor: rec.counselor, isAbadi: isAb, daysCount: 0,
+        };
+      }
+      var agg = weekMap[rec.did];
+      agg.todayMinutes += rec.todayMinutes;
+      agg.daysCount += 1;
+      agg.displayName = rec.displayName;
+      agg.counselor = rec.counselor;
+      agg.isAbadi = isAb;
+      if (rec.streakDays > agg.streakDays) agg.streakDays = rec.streakDays;
+      if (rec.leagueName) agg.leagueName = rec.leagueName;
+      if (rec.leagueRank) agg.leagueRank = rec.leagueRank;
+      if (rec.dk > agg.updatedAt) agg.updatedAt = rec.dk;
+      parseLessonsIntoMap(rec.lessonsText, agg.lessonsMap);
+    }
+  }
+  yesterday.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
+  var last7Days = Object.keys(weekMap).map(function (k) {
+    var a = weekMap[k];
+    return {
+      displayName: a.displayName, todayMinutes: a.todayMinutes, streakDays: a.streakDays,
+      leagueName: a.leagueName, leagueRank: a.leagueRank,
+      lessonsText: mapToLessonsText(a.lessonsMap),
+      updatedAt: a.daysCount + ' روز ثبت‌شده', counselor: a.counselor, isAbadi: a.isAbadi,
+    };
+  }).sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
+
+  return jsonOut({
+    ok: true,
+    apiVersion: '8.1',
+    todayKey: todayKey,
+    count: board.length,
+    broadcast: readBroadcast(ss),
+    board: board.slice(0, 200),
+    yesterdayKey: yesterdayKey,
+    yesterday: yesterday.slice(0, 200),
+    last7Days: last7Days.slice(0, 200),
+  });
 }
