@@ -798,8 +798,8 @@
     _stepAbadi(placed) {
       if (this.parkId !== 'abadi' || !placed.length) { this.abadi.line = ''; this.abadi.crack = false; return; }
       const target = placed[this.abadi.targetIdx % placed.length];
-      const tx = target.seat.x + (target.seat.x > 160 ? -22 : 22);
-      const ty = Math.max(84, Math.min(162, target.seat.y - 2));
+      const tx = Math.max(26, Math.min(VW - 26, target.seat.x + (target.seat.x >= 160 ? -34 : 34)));
+      const ty = Math.max(88, Math.min(156, target.seat.y));
       if (this.abadi.pauseFrames > 0) {
         this.abadi.pauseFrames--;
         this.abadi.facing = target.seat.x >= this.abadi.x ? 1 : -1;
@@ -1106,7 +1106,7 @@
       vig.addColorStop(1, pal.isNight ? 'rgba(4,7,18,0.38)' : 'rgba(10,20,16,0.16)');
       ctx.fillStyle = vig; ctx.fillRect(0, 0, VW, VH);
 
-      // 8. Integer 2× Crisp Scale + Sharp Full-Name Typography & Comic Bubble!
+      // 8. Integer 4× Crisp Pixel-Art Scale + High-DPI Sharp Vector Persian Badges & Comic Bubble!
       const out = this.ctx;
       out.imageSmoothingEnabled = false;
       out.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -1114,69 +1114,110 @@
 
       const sx = this.canvas.width / VW;
       const sy = this.canvas.height / VH;
+      const ui = this.canvas.width / 640; // 2.0 at 1280×740
       out.textAlign = 'center';
       out.textBaseline = 'middle';
 
       for (const { seat, user } of placed) {
         const lx = Math.round(seat.x * sx);
-        const ly = Math.round((seat.y + 10) * sy);
+        const ly = Math.round((seat.y + 11) * sy);
         const fullTag = String(user.name || '').trim();
-        out.font = '700 10.5px Vazirmatn, Tahoma, sans-serif';
-        const tw = Math.max(36, out.measureText(fullTag).width + 14);
-        const drawLx = Math.max(tw / 2 + 5, Math.min(this.canvas.width - tw / 2 - 5, lx));
-        out.fillStyle = user.isMe ? 'rgba(6,78,59,0.95)' : (user.isStudying ? 'rgba(9,13,24,0.93)' : 'rgba(24,33,47,0.82)');
-        out.beginPath(); out.roundRect(drawLx - tw / 2, ly - 8, tw, 16, 6); out.fill();
-        if (this.selectedName === user.name || user.isMe) { out.strokeStyle = '#34d399'; out.lineWidth = 1.2; out.stroke(); }
-        out.fillStyle = user.isStudying ? '#ffffff' : '#cbd5e1';
-        out.fillText(fullTag, drawLx, ly + 0.5);
+        out.font = `800 ${Math.round(12.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+        const tw = Math.max(Math.round(48 * ui), out.measureText(fullTag).width + Math.round(18 * ui));
+        const th = Math.round(21 * ui);
+        const drawLx = Math.max(tw / 2 + 6, Math.min(this.canvas.width - tw / 2 - 6, lx));
+        out.save();
+        out.shadowColor = 'rgba(0,0,0,0.65)';
+        out.shadowBlur = Math.round(4 * ui);
+        out.fillStyle = user.isMe ? 'rgba(6,78,59,0.96)' : (user.isStudying ? 'rgba(9,13,24,0.95)' : 'rgba(15,23,42,0.90)');
+        out.beginPath(); out.roundRect(drawLx - tw / 2, ly - th / 2, tw, th, Math.round(7 * ui)); out.fill();
+        out.restore();
+        if (this.selectedName === user.name || user.isMe) {
+          out.strokeStyle = '#34d399';
+          out.lineWidth = Math.max(1.5, 1.8 * ui);
+          out.stroke();
+        } else {
+          out.strokeStyle = user.isStudying ? 'rgba(52,211,153,0.45)' : 'rgba(148,163,184,0.38)';
+          out.lineWidth = Math.max(1, 1.1 * ui);
+          out.stroke();
+        }
+        out.fillStyle = user.isStudying ? '#ffffff' : '#e2e8f0';
+        out.fillText(fullTag, drawLx, ly + Math.round(0.6 * ui));
 
         const faTime = user.isStudying
+          ? (formatElapsedShort(user.elapsed) || formatStudyBadgeTime(user.todayMinutes))
+          : user.isPaused
           ? (formatElapsedShort(user.elapsed) || formatStudyBadgeTime(user.todayMinutes))
           : formatStudyBadgeTime(user.todayMinutes);
         const topLabel = user.isStudying
           ? [user.activeLesson, faTime].filter(Boolean).join(' • ')
+          : user.isPaused
+          ? ['مکث', user.activeLesson, faTime].filter(Boolean).join(' • ')
           : faTime;
         if (topLabel) {
           const bTxt = String(topLabel).trim();
-          const by = Math.round((seat.y - 30) * sy);
-          out.font = '800 9px Vazirmatn, Tahoma, sans-serif';
-          const bw = Math.max(32, out.measureText(bTxt).width + 12);
-          const drawBx = Math.max(bw / 2 + 5, Math.min(this.canvas.width - bw / 2 - 5, lx));
-          out.fillStyle = user.isStudying ? 'rgba(16,185,129,0.95)' : 'rgba(51,65,85,0.88)';
-          out.beginPath(); out.roundRect(drawBx - bw / 2, by - 7, bw, 14, 5); out.fill();
-          out.fillStyle = user.isStudying ? '#042818' : '#e2e8f0';
-          out.fillText(bTxt, drawBx, by + 0.5);
+          const by = Math.round((seat.y - 31) * sy);
+          out.font = `900 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          const bw = Math.max(Math.round(46 * ui), out.measureText(bTxt).width + Math.round(20 * ui));
+          const bh = Math.round(22 * ui);
+          const drawBx = Math.max(bw / 2 + 6, Math.min(this.canvas.width - bw / 2 - 6, lx));
+          out.save();
+          out.shadowColor = 'rgba(0,0,0,0.72)';
+          out.shadowBlur = Math.round(5 * ui);
+          out.fillStyle = user.isStudying ? 'rgba(4,40,28,0.96)' : 'rgba(15,23,42,0.93)';
+          out.beginPath(); out.roundRect(drawBx - bw / 2, by - bh / 2, bw, bh, Math.round(8 * ui)); out.fill();
+          out.restore();
+          out.strokeStyle = user.isStudying ? '#34d399' : '#94a3b8';
+          out.lineWidth = Math.max(1.5, 1.8 * ui);
+          out.stroke();
+          out.fillStyle = user.isStudying ? '#6ee7b7' : '#f1f5f9';
+          out.direction = 'rtl';
+          out.fillText(bTxt, drawBx, by + Math.round(0.8 * ui));
+          out.direction = 'ltr';
         }
       }
 
       if (this.parkId === 'abadi') {
         const ax = Math.round(this.abadi.x * sx);
         const ay = Math.round(this.abadi.y * sy);
-        out.font = '800 10px Vazirmatn, Tahoma, sans-serif';
-        const nw = out.measureText('آقای ابدی').width + 12;
-        const nDrawX = Math.max(nw / 2 + 5, Math.min(this.canvas.width - nw / 2 - 5, ax));
+        out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+        const nw = out.measureText('آقای ابدی').width + Math.round(16 * ui);
+        const nh = Math.round(19 * ui);
+        const nDrawX = Math.max(nw / 2 + 6, Math.min(this.canvas.width - nw / 2 - 6, ax));
+        const nDrawY = ay + Math.round(16 * ui);
+        out.save();
+        out.shadowColor = 'rgba(0,0,0,0.68)';
+        out.shadowBlur = Math.round(4 * ui);
         out.fillStyle = 'rgba(127,29,29,0.96)';
-        out.beginPath(); out.roundRect(nDrawX - nw / 2, ay + 2, nw, 15, 5); out.fill();
-        out.strokeStyle = '#fbbf24'; out.lineWidth = 1.2; out.stroke();
+        out.beginPath(); out.roundRect(nDrawX - nw / 2, nDrawY - nh / 2, nw, nh, Math.round(6 * ui)); out.fill();
+        out.restore();
+        out.strokeStyle = '#fbbf24'; out.lineWidth = Math.max(1.4, 1.6 * ui); out.stroke();
         out.fillStyle = '#fef08a';
-        out.fillText('آقای ابدی', nDrawX, ay + 9.5);
+        out.fillText('آقای ابدی', nDrawX, nDrawY + Math.round(0.5 * ui));
 
         if (this.abadi.line) {
-          out.font = '800 11.5px Vazirmatn, Tahoma, sans-serif';
+          out.font = `800 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
           const btxt = this.abadi.line;
-          const bw = Math.min(310, out.measureText(btxt).width + 22);
-          const bx = Math.max(bw / 2 + 8, Math.min(this.canvas.width - bw / 2 - 8, ax));
-          const by = Math.max(24, ay - 62);
+          const bw = Math.min(this.canvas.width - 28, out.measureText(btxt).width + Math.round(28 * ui));
+          const bh = Math.round(32 * ui);
+          const bx = Math.max(bw / 2 + 10, Math.min(this.canvas.width - bw / 2 - 10, ax));
+          const by = Math.max(Math.round(32 * ui), ay - Math.round(70 * ui));
+          out.save();
+          out.shadowColor = 'rgba(0,0,0,0.55)';
+          out.shadowBlur = Math.round(6 * ui);
           out.fillStyle = 'rgba(254,243,199,0.98)';
+          out.beginPath(); out.roundRect(bx - bw / 2, by - bh / 2, bw, bh, Math.round(12 * ui)); out.fill();
+          out.restore();
           out.strokeStyle = '#92400e';
-          out.lineWidth = 2;
-          out.beginPath(); out.roundRect(bx - bw / 2, by - 14, bw, 28, 10); out.fill(); out.stroke();
+          out.lineWidth = Math.max(2, 2.2 * ui);
+          out.stroke();
           out.beginPath();
-          out.moveTo(ax - 6, by + 13); out.lineTo(ax, by + 21); out.lineTo(ax + 6, by + 13);
+          const tailX = Math.max(bx - bw / 2 + 16, Math.min(bx + bw / 2 - 16, ax));
+          out.moveTo(tailX - 7 * ui, by + bh / 2 - 1); out.lineTo(tailX, by + bh / 2 + 8 * ui); out.lineTo(tailX + 7 * ui, by + bh / 2 - 1);
           out.closePath(); out.fill();
           out.fillStyle = '#451a03';
           out.direction = 'rtl';
-          out.fillText(btxt, bx, by + 0.5);
+          out.fillText(btxt, bx, by + Math.round(0.6 * ui));
           out.direction = 'ltr';
         }
       }

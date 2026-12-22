@@ -93,6 +93,9 @@ let socialCache = {
   group: null,
   myGroups: [],
   park: null,
+  friendsSyncedAt: 0,
+  groupSyncedAt: 0,
+  parkSyncedAt: 0,
   lastSocialSyncAt: 0,
 };
 
@@ -108,6 +111,8 @@ function parseTimerClockSeconds(timerText) {
 }
 
 let lastVerificationFlag = false;
+let verificationClearStreak = 0;
+let lastVerificationAlertAt = 0;
 let lastTickAt = Date.now();
 let continuousStudySec = 0;
 let lastWasRunning = false;
@@ -608,10 +613,12 @@ function handleIncomingState(next, source, opts = {}) {
   }
   if (Array.isArray(next.friends)) {
     socialCache.friends = next.friends;
+    socialCache.friendsSyncedAt = Date.now();
     cacheChanged = true;
   }
   if (next.group && next.group.name && next.group.name !== 'خوش برگشتی') {
     socialCache.group = { ...next.group, verifiedMine: 7 };
+    socialCache.groupSyncedAt = Date.now();
     cacheChanged = true;
   }
   if (Array.isArray(next.myGroups) && next.myGroups.length > 0) {
@@ -620,6 +627,7 @@ function handleIncomingState(next, source, opts = {}) {
   }
   if (next.park && typeof next.park === 'object') {
     socialCache.park = next.park;
+    socialCache.parkSyncedAt = Date.now();
     cacheChanged = true;
   }
   if (cacheChanged) {
@@ -646,33 +654,47 @@ function handleIncomingState(next, source, opts = {}) {
     needsVerification: Boolean(next.needsVerification),
   };
 
-  // Presence / Math Verification Guard (100% honest — NEVER auto-answers!)
+  // Presence / Math Verification Guard (100% honest — NEVER reads/solves/clicks/bypasses!)
   const cfg = loadConfig();
-  if (liveState.needsVerification && !lastVerificationFlag && cfg.settings.verificationAlert) {
-    if (source === 'embedded' && studyfaWin && !studyfaWin.isDestroyed()) {
-      studyfaWin.show();
-      studyfaWin.setAlwaysOnTop(true, 'floating');
-      studyfaWin.focus();
-      setTimeout(() => { if (studyfaWin && !studyfaWin.isDestroyed()) studyfaWin.setAlwaysOnTop(false); }, 3500);
+  if (liveState.needsVerification) {
+    verificationClearStreak = 0;
+    const nowMs = Date.now();
+    if (!lastVerificationFlag && nowMs - lastVerificationAlertAt > 25000 && cfg.settings.verificationAlert) {
+      lastVerificationAlertAt = nowMs;
+      if (source === 'embedded' && studyfaWin && !studyfaWin.isDestroyed()) {
+        bringStudyfaToFront(studyfaWin);
+      }
+      if (Notification.isSupported()) {
+        const n = new Notification({
+          title: 'استادیفا — سؤال تأیید حضور!',
+          body: 'تا ۳ دقیقه وقت داری خودت روی استادیفا جواب بدی تا تایمر متوقف نشه.',
+          icon: path.join(__dirname, 'src', 'assets', 'icons', 'app.png'),
+        });
+        n.on('click', () => showStudyfaWindow());
+        n.show();
+      }
+      if (islandWin && !islandWin.isDestroyed()) {
+        islandWin.setIgnoreMouseEvents(false);
+        islandWin.showInactive();
+        islandWin.webContents.send('island-alert', {
+          type: 'verification',
+          title: 'سؤال تأیید حضور استادیفا!',
+          desc: 'تا ۳ دقیقه وقت داری خودت جواب بدی تا تایمر متوقف نشه',
+        });
+      }
     }
-    if (Notification.isSupported()) {
-      const n = new Notification({
-        title: 'استادیفا — سؤال تأیید حضور!',
-        body: 'تا ۳ دقیقه وقت داری خودت روی استادیفا جواب بدی تا تایمر متوقف نشه.',
-        icon: path.join(__dirname, 'src', 'assets', 'icons', 'app.png'),
-      });
-      n.on('click', () => showStudyfaWindow());
-      n.show();
-    }
-    if (islandWin && !islandWin.isDestroyed()) {
-      islandWin.webContents.send('island-alert', {
-        type: 'verification',
-        title: 'سؤال تأیید حضور استادیفا!',
-        desc: 'تا ۳ دقیقه وقت داری خودت جواب بدی تا تایمر متوقف نشه',
-      });
+    lastVerificationFlag = true;
+  } else if (lastVerificationFlag) {
+    // Require 3 consecutive clear polls (~4.5s) before resetting so DOM flicker never replays voice/banner!
+    verificationClearStreak++;
+    if (verificationClearStreak >= 3) {
+      lastVerificationFlag = false;
+      verificationClearStreak = 0;
+      if (islandWin && !islandWin.isDestroyed()) {
+        islandWin.webContents.send('island-alert', { type: 'verification_clear' });
+      }
     }
   }
-  lastVerificationFlag = liveState.needsVerification;
 
   // Pomodoro Break Reminder
   const breakMins = Number(cfg.settings.breakReminderMinutes || 0);
@@ -906,8 +928,10 @@ async function runGroupSync() {
       await injectDriver(win.webContents);
       const grpRes = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_group_room' })`, true).catch(() => null);
       if (grpRes?.group?.name && grpRes.group.name !== 'خوش برگشتی' && grpRes.pageType !== 'login') {
+        const nowTs = Date.now();
         socialCache.group = { ...grpRes.group, verifiedMine: 7 };
-        socialCache.lastSocialSyncAt = Date.now();
+        socialCache.groupSyncedAt = nowTs;
+        socialCache.lastSocialSyncAt = nowTs;
         saveJson(cachePath(), socialCache);
         pushPayload();
       }
@@ -933,7 +957,7 @@ async function runParkSync() {
       const probe = await win.webContents.executeJavaScript(`(() => {
         const t = document.body.innerText || '';
         const pw = Boolean(document.querySelector('input[type="password"]'));
-        return { login: pw && /ورود به حساب|خوش برگشتی|با کد پیامکی/.test(t), ready: /پارک|ترک پارک/.test(t) && t.length > 100 };
+        return { login: pw && /ورود به حساب|خوش برگشتی|با کد پیامکی/.test(t), ready: Boolean(document.querySelector('section.fp-main .fp-seat-picker, section.fp-main .fp-park')) || /هنوز عضو پارکی|ساخت پارک|ترک پارک/.test(t) };
       })()`, true).catch(() => ({ login: false, ready: false }));
       if (probe.login) { sawLoginWall = true; break; }
       if (probe.ready) { await wait(550); break; }
@@ -943,8 +967,10 @@ async function runParkSync() {
     const res = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'read_focus_park' })`, true).catch(() => null);
     if (res?.pageType === 'login' || res?.status === 'needs_login') return socialCache.park;
     if (res?.ok && res.park) {
+      const nowTs = Date.now();
       socialCache.park = res.park;
-      socialCache.lastSocialSyncAt = Date.now();
+      socialCache.parkSyncedAt = nowTs;
+      socialCache.lastSocialSyncAt = nowTs;
       saveJson(cachePath(), socialCache);
       pushPayload();
     }
@@ -1015,6 +1041,23 @@ async function runCheerFriend(friendName, cheerTitle) {
   }
 }
 
+function bringStudyfaToFront(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.setAlwaysOnTop(true, 'floating');
+    if (typeof win.moveTop === 'function') win.moveTop();
+    win.focus();
+    win.flashFrame(true);
+    setTimeout(() => {
+      if (!win.isDestroyed()) {
+        try { win.setAlwaysOnTop(false); win.flashFrame(false); } catch { /* ignore */ }
+      }
+    }, 3800);
+  } catch { /* ignore */ }
+}
+
 function showStudyfaWindow(targetUrl = null) {
   const cfg = loadConfig();
   if (cfg.settings.connectionMode === 'chrome') {
@@ -1028,8 +1071,7 @@ function showStudyfaWindow(targetUrl = null) {
       if (!win.webContents.getURL().includes(targetPath)) win.loadURL(targetUrl);
     } catch { /* ignore */ }
   }
-  win.show();
-  win.focus();
+  bringStudyfaToFront(win);
 }
 
 function launchChromeStudyfa() {
@@ -1093,7 +1135,7 @@ async function executeStudyfaAction(action, payload = {}) {
       true
     );
     if (res?.status === 'needs_login' || res?.status === 'needs_user_verification' || res?.status === 'start_button_not_found') {
-      win.show(); win.focus();
+      bringStudyfaToFront(win);
     }
     if (res?.ok && (action === 'finish_session' || action === 'switch_lesson' || action === 'start_timer' || action === 'pause_timer' || action === 'resume_timer')) {
       if (action === 'finish_session' || action === 'switch_lesson') {
@@ -1259,7 +1301,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.0.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.0.1 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },

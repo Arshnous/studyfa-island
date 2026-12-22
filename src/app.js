@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.0.0';
+  let appVersion = '8.0.1';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -26,6 +26,8 @@
   let guardContext = null;
   let statusTimer = null;
   let statusActionCb = null;
+  let stickyAlertKind = '';
+  let lastVerifyVoiceAt = 0;
 
   // Audio capture state
   let audioCtx = null, micStream = null, scriptNode = null, analyser = null;
@@ -58,6 +60,29 @@
     if (h > 0) return `${toFa(h)} ساعت`;
     return `${toFa(m)} دقیقه`;
   }
+  function parseClockSec(raw) {
+    const s = toEn(raw || '').trim();
+    const m3 = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+    if (m3) return Number(m3[1]) * 3600 + Number(m3[2]) * 60 + Number(m3[3]);
+    const m2 = s.match(/^(\d{1,2}):(\d{2})$/);
+    if (m2) return Number(m2[1]) * 60 + Number(m2[2]);
+    return 0;
+  }
+  function formatClockLive(sec) {
+    const t = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(t / 3600);
+    const m = Math.floor((t % 3600) / 60);
+    const s = t % 60;
+    const p2 = (x) => String(x).padStart(2, '0');
+    return h > 0 ? `${h}:${p2(m)}:${p2(s)}` : `${p2(m)}:${p2(s)}`;
+  }
+  function tickElapsedText(raw, syncedAt) {
+    const base = parseClockSec(raw);
+    if (!base) return String(raw || '').trim();
+    const ts = Number(syncedAt) || 0;
+    const delta = ts > 0 ? Math.max(0, Math.min(3600, Math.floor((Date.now() - ts) / 1000))) : 0;
+    return formatClockLive(base + delta);
+  }
 
   const VOICE_GROUPS = {
     welcome: ['welcome', 'welcome_2'],
@@ -85,6 +110,11 @@
     group_tab: ['group_tab', 'group_tab_2'],
     group_lazy: ['group_lazy'],
     group_none: ['group_none'],
+    park_abadi: ['park_abadi', 'park_abadi_2'],
+    park_public: ['park_public'],
+    park_empty: ['park_empty'],
+    park_avatar: ['park_avatar'],
+    park_seat: ['park_seat'],
     rival_beat: ['rival_beat'],
     rival_overtake: ['rival_overtake'],
     rival_close: ['rival_close'],
@@ -317,6 +347,7 @@
     clearTimeout(statusTimer);
     if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
     if (next !== 'listening' && isListening) stopRecording(false);
+    if (next !== 'status') stickyAlertKind = '';
     mode = next;
     island.dataset.mode = next;
     if (opts.tone) island.dataset.tone = opts.tone;
@@ -346,7 +377,8 @@
     setMode(restingMode());
   }
 
-  function showStatus(title, desc = '', tone = 'ok', ms = 3000, actionLabel = '', onAction = null, sticky = false) {
+  function showStatus(title, desc = '', tone = 'ok', ms = 3000, actionLabel = '', onAction = null, sticky = false, alertKind = '') {
+    stickyAlertKind = sticky ? alertKind : '';
     $('stTitle').textContent = title;
     $('stDesc').textContent = desc;
     $('stDesc').hidden = !desc;
@@ -435,7 +467,7 @@
         : 'صدرنشین لیگ!';
     }
     return lg.gapToFirstSeconds > 0
-      ? `رتبه ${toFa(lg.myRank)} • ${fmtWords(lg.gapToFirstSeconds)} تا نفر اول`
+      ? `رتبه ${toFa(lg.myRank)} — ${fmtWords(lg.gapToFirstSeconds)} تا نفر اول`
       : `رتبه ${toFa(lg.myRank)} ${lg.leagueName || ''}`;
   }
 
@@ -879,7 +911,13 @@
         info.className = 'friend-info';
         info.innerHTML = `<strong></strong><span><span class="grp-clock"></span><i style="font-style:normal;"></i></span>`;
         info.querySelector('strong').textContent = m.name;
-        info.querySelector('.grp-clock').textContent = m.elapsed || '';
+        const clkEl = info.querySelector('.grp-clock');
+        const gSyncAt = Number(social.groupSyncedAt || social.group?.updatedAt || social.lastSocialSyncAt || 0);
+        if (m.elapsed) {
+          clkEl.dataset.liveBase = m.elapsed;
+          clkEl.dataset.liveAt = String(gSyncAt);
+          clkEl.textContent = tickElapsedText(m.elapsed, gSyncAt);
+        }
         info.querySelector('i').textContent = m.lesson || 'در حال مطالعه';
         left.appendChild(info);
         row.appendChild(left);
@@ -1066,9 +1104,28 @@
         info.className = 'friend-info';
         info.innerHTML = `<strong></strong><span></span>`;
         info.querySelector('strong').textContent = f.name;
-        info.querySelector('span').textContent = isStudying
-          ? ([f.lesson, f.elapsed].filter(Boolean).join(' • ') || 'آنلاین • در حال مطالعه')
-          : 'در حال مطالعه نیست';
+        const subEl = info.querySelector('span');
+        if (isStudying) {
+          const fSyncAt = Number(social.friendsSyncedAt || social.lastSocialSyncAt || 0);
+          if (f.lesson) {
+            const lsEl = document.createElement('i');
+            lsEl.style.fontStyle = 'normal';
+            lsEl.textContent = `${f.lesson} • `;
+            subEl.appendChild(lsEl);
+          }
+          if (f.elapsed) {
+            const clkEl = document.createElement('span');
+            clkEl.className = 'grp-clock friend-clock';
+            clkEl.dataset.liveBase = f.elapsed;
+            clkEl.dataset.liveAt = String(fSyncAt);
+            clkEl.textContent = tickElapsedText(f.elapsed, fSyncAt);
+            subEl.appendChild(clkEl);
+          } else if (!f.lesson) {
+            subEl.textContent = 'آنلاین • در حال مطالعه';
+          }
+        } else {
+          subEl.textContent = f.todayText || 'در حال مطالعه نیست';
+        }
         left.appendChild(info);
         row.appendChild(left);
         if (isStudying && Array.isArray(f.cheers) && f.cheers.length > 0) {
@@ -1532,8 +1589,11 @@
     if (res?.status === 'needs_login') {
       showStatus('اول وارد حساب استادیفا شو', '', 'warn', 0, 'ورود', () => window.studyfaAPI.showStudyfa(), true);
     } else if (res?.status === 'needs_user_verification') {
-      showStatus('سؤال ریاضی تأیید حضور استادیفا!', 'تا ۳ دقیقه وقت داری خودت حساب کنی و بزنی', 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true);
-      playVoiceLine('math_verify');
+      showStatus('سؤال ریاضی تأیید حضور استادیفا!', 'تا ۳ دقیقه وقت داری خودت حساب کنی و بزنی', 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true, 'verification');
+      if (Date.now() - lastVerifyVoiceAt > 20000) {
+        lastVerifyVoiceAt = Date.now();
+        playVoiceLine('math_verify');
+      }
     } else if (res?.status === 'missing_lesson') {
       openAsk('start');
     } else if (res?.status === 'needs_finish_previous' || res?.status === 'paused_other_lesson') {
@@ -1866,6 +1926,8 @@
       } else if (activeTab === 'park') {
         loadDailyBoard(true);
         window.studyfaAPI.syncPark().then((p) => { if (p !== undefined) social.park = p; if (activeTab === 'park') renderParkTab(); }).catch(() => {});
+        if (activeParkId === 'public') playVoiceLine(social.park?.inPark ? 'park_public' : 'park_empty');
+        else playVoiceLine('park_abadi');
         // First time visiting Park -> open Character Builder immediately!
         if (!config.settings.parkAvatarDone && $('parkEditor')) {
           openParkEditor(true);
@@ -1915,15 +1977,20 @@
     if (!PP) return [];
     const myDisplay = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
     const myNorm = normalizeFa(myDisplay);
+    const myStudyfaNorm = normalizeFa(social.userName || '');
     const rivalKey = normalizeFa(config.settings.rivalName || '');
-    const myStudying = Boolean(liveState.timerRunning && !liveState.timerPaused);
+    const liveSelfMatch = (arr) => (Array.isArray(arr) ? arr.find((m) => m?.isLive && (normalizeFa(m.name) === myNorm || (myStudyfaNorm && normalizeFa(m.name) === myStudyfaNorm))) : null);
+    const remoteSelf = liveSelfMatch(social.group?.liveMembers) || liveSelfMatch(social.park?.members);
+    const myStudying = Boolean((liveState.timerRunning && !liveState.timerPaused) || remoteSelf);
+    const myLocalElapsed = liveState.timerRunning && !liveState.timerPaused ? (liveState.timerText || '') : '';
+    const myRemoteAt = remoteSelf ? Number(social.groupSyncedAt || social.parkSyncedAt || social.lastSocialSyncAt || 0) : 0;
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
     const me = {
       name: myDisplay,
       isMe: true,
       isStudying: myStudying,
-      activeLesson: myStudying ? (liveState.activeLesson || 'مطالعه') : '',
-      elapsed: myStudying ? (liveState.timerText || '') : '',
+      activeLesson: myStudying ? (liveState.activeLesson || remoteSelf?.lesson || 'مطالعه') : '',
+      elapsed: myLocalElapsed || (remoteSelf?.elapsed ? tickElapsedText(remoteSelf.elapsed, myRemoteAt) : ''),
       todayMinutes: myMinutes,
       lessonsText: Object.entries(stats.byLesson || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, s]) => `${k}: ${Math.round(s / 60)}د`).join(' | '),
       streakDays: stats.streak || 0,
@@ -1982,17 +2049,23 @@
     } else {
       // STRICTLY members inside YOUR real Studyfa Focus Park (/park)! Never leak Google Sheet/other users!
       if (!social.park?.inPark) return [];
+      const pSyncAt = Number(social.parkSyncedAt || social.park?.updatedAt || social.lastSocialSyncAt || 0);
       for (const m of (social.park.members || [])) {
         if (!m?.name) continue;
         const isLive = Boolean(m.isLive);
+        const isPaused = Boolean(m.isPaused && !isLive);
+        const isSelfMember = Boolean(m.isSelf || (myNorm && normalizeFa(m.name) === myNorm) || (myStudyfaNorm && normalizeFa(m.name) === myStudyfaNorm));
         put({
           name: m.name,
-          isMe: Boolean(myNorm && normalizeFa(m.name) === myNorm),
+          isMe: isSelfMember,
           isStudying: isLive,
-          activeLesson: isLive ? String(m.lesson || '') : '',
-          elapsed: isLive ? String(m.elapsed || '') : '',
-          todayMinutes: 0, streakDays: 0,
-          avatar: (myNorm && normalizeFa(m.name) === myNorm) ? getMyAvatar() : PP.defaultAvatarFor(m.name),
+          isPaused,
+          activeLesson: (isLive || isPaused) ? String(m.lesson || '') : '',
+          elapsed: isLive && m.elapsed ? tickElapsedText(m.elapsed, pSyncAt) : (isPaused ? String(m.elapsed || '') : ''),
+          todayMinutes: Number(m.todayMinutes || 0),
+          streakDays: 0,
+          parkSeat: typeof m.parkSeat === 'number' ? m.parkSeat : -1,
+          avatar: isSelfMember ? getMyAvatar() : PP.defaultAvatarFor(m.name),
           source: 'studyfa_park',
           canCheer: Boolean(isLive && Array.isArray(m.cheers) && m.cheers.length > 0),
           cheerName: m.name,
@@ -2017,6 +2090,8 @@
     $('parkInspName').textContent = u.isMe ? `${u.name} (شما)` : u.name;
     $('parkInspStatus').textContent = u.isStudying
       ? `آنلاین • ${[u.activeLesson || 'در حال مطالعه', u.elapsed].filter(Boolean).join(' • ')}`
+      : u.isPaused
+      ? `مکث • ${[u.activeLesson, u.elapsed].filter(Boolean).join(' • ')}`
       : 'آفلاین • در حال مطالعه نیست';
     const meta = [];
     if (u.todayMinutes > 0) meta.push(`امروز: ${fmtWords(u.todayMinutes * 60)}`);
@@ -2165,6 +2240,7 @@
         await window.studyfaAPI.saveConfig(config);
         renderParkTab();
         flashParkHint(`نشستی روی میز ${toFa(seatId + 1)}! ${isBetaBuild ? '(ذخیره محلی در بتا)' : ''}`);
+        playVoiceLine('park_seat');
         if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
       },
     });
@@ -2244,6 +2320,8 @@
           sub.className = 'lesson-sub';
           sub.textContent = u.isStudying
             ? ([u.activeLesson || 'در حال مطالعه', u.elapsed, u.todayMinutes > 0 ? shortDurFa(u.todayMinutes) : ''].filter(Boolean).join(' • '))
+            : u.isPaused
+            ? (['در مکث', u.activeLesson, u.elapsed || (u.todayMinutes > 0 ? shortDurFa(u.todayMinutes) : '')].filter(Boolean).join(' • '))
             : (u.todayMinutes > 0 ? `امروز ${shortDurFa(u.todayMinutes)}` : 'در حال مطالعه نیست');
           mid.appendChild(nm); mid.appendChild(sub);
           row.appendChild(mid);
@@ -2252,6 +2330,9 @@
           if (u.isStudying) {
             tag.style.cssText = 'color:var(--accent);background:var(--accent-bg);border:1px solid transparent;';
             tag.textContent = 'آنلاین';
+          } else if (u.isPaused) {
+            tag.style.cssText = 'color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);';
+            tag.textContent = 'مکث';
           } else {
             tag.textContent = 'آفلاین';
           }
@@ -2268,9 +2349,15 @@
 
   document.querySelectorAll('[data-park-id]').forEach((b) => {
     b.addEventListener('click', () => {
-      activeParkId = b.dataset.parkId;
+      const nextId = b.dataset.parkId;
+      const changed = nextId !== activeParkId;
+      activeParkId = nextId;
       renderParkInspector(null);
       renderParkTab();
+      if (changed) {
+        if (activeParkId === 'public') playVoiceLine(social.park?.inPark ? 'park_public' : 'park_empty');
+        else playVoiceLine('park_abadi');
+      }
     });
   });
   if ($('parkTimeBtn')) $('parkTimeBtn').addEventListener('click', () => {
@@ -2327,6 +2414,7 @@
     renderParkTab();
     if (parkSelectedUser?.isMe) renderParkInspector({ ...parkSelectedUser, avatar: parkDraftAvatar });
     flashParkHint(isBetaBuild ? 'کاراکترت ذخیره شد! (محلی در بتا)' : 'کاراکترت ذخیره و توی پارک به‌روز شد!');
+    playVoiceLine('park_avatar');
     fireConfetti(14);
     if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
   });
@@ -2778,8 +2866,18 @@
     playVoiceLine('guard');
   });
   window.studyfaAPI.onIslandAlert((a) => {
-    if (a.type === 'verification') { showStatus(a.title, a.desc, 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true); playVoiceLine('math_verify'); }
-    else if (a.type === 'break') { showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true); playVoiceLine('pomodoro_done'); }
+    if (a.type === 'verification') {
+      showStatus(a.title, a.desc, 'warn', 0, 'بریم استادیفا جواب بدیم!', () => window.studyfaAPI.showStudyfa(), true, 'verification');
+      if (Date.now() - lastVerifyVoiceAt > 20000) {
+        lastVerifyVoiceAt = Date.now();
+        playVoiceLine('math_verify');
+      }
+    } else if (a.type === 'verification_clear') {
+      if (mode === 'status' && stickyAlertKind === 'verification') collapse();
+    } else if (a.type === 'break') {
+      showStatus(a.title, a.desc, 'ok', 0, 'مکث و استراحت', () => perform('pause_timer'), true, 'break');
+      playVoiceLine('pomodoro_done');
+    }
   });
   window.studyfaAPI.onIslandCommand((c) => {
     if (!c || updateBlocking) return;
@@ -2808,7 +2906,7 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '8.0.0';
+    extDir = boot.extDir; appVersion = boot.version || '8.0.1';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
@@ -2818,8 +2916,35 @@
       if ($('timerBeta')) $('timerBeta').hidden = false;
       if ($('footHint')) $('footHint').innerHTML = '<kbd>Ctrl+Alt+Space</kbd> بتا • <kbd>Ctrl+Alt+S</kbd> استادیفا • <kbd>Ctrl+Alt+V</kbd> صدا';
     }
-    setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); }, 2500);
+    setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); window.studyfaAPI.syncPark(); }, 2500);
     setInterval(() => loadDailyBoard(true), 150000);
+    // Live 1-second ticker for friends, group room, and park elapsed clocks (zero DOM thrashing!)
+    setInterval(() => {
+      if (mode !== 'hub') return;
+      if (activeTab === 'league' || activeTab === 'group') {
+        document.querySelectorAll('[data-live-base]').forEach((el) => {
+          const base = el.dataset.liveBase;
+          const ts = Number(el.dataset.liveAt) || 0;
+          if (base) el.textContent = tickElapsedText(base, ts);
+        });
+      } else if (activeTab === 'park' && parkInstance) {
+        const users = buildParkUsers(activeParkId);
+        if (users.length > 0) {
+          parkInstance.users = users;
+          if (parkSelectedUser) {
+            const refreshed = users.find((u) => normalizeFa(u.name) === normalizeFa(parkSelectedUser.name));
+            if (refreshed) {
+              parkSelectedUser = refreshed;
+              $('parkInspStatus').textContent = refreshed.isStudying
+                ? `آنلاین • ${[refreshed.activeLesson || 'در حال مطالعه', refreshed.elapsed].filter(Boolean).join(' • ')}`
+                : refreshed.isPaused
+                ? `مکث • ${[refreshed.activeLesson, refreshed.elapsed].filter(Boolean).join(' • ')}`
+                : 'آفلاین • در حال مطالعه نیست';
+            }
+          }
+        }
+      }
+    }, 1000);
     setInterval(() => {
       const rotMin = Math.max(0, Number(config.settings.themeRotateMinutes || 0));
       if (rotMin > 0) {

@@ -1,5 +1,5 @@
 /*
- * Studyfa Island v6.0 — Real-DOM Verified Studyfa Driver (by Arshnous)
+ * Studyfa Island v8.1 — Real-DOM Verified Studyfa Driver (by Arshnous)
  * Built directly from verified Studyfa routes: /app, /timer, /leaderboard, /friends, /park, /groups
  *
  * FAIR-PLAY GUARANTEE:
@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.0.0') return;
-  window.__studyfaIslandDriverVersion = '8.0.0';
+  if (window.__studyfaIslandDriverVersion === '8.1.0') return;
+  window.__studyfaIslandDriverVersion = '8.1.0';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -471,6 +471,8 @@
       const lesson = isLive && parts.length >= 3 && isLikelyLesson(parts[2].replace(/[👏🔥💪⭐💚]/g, '').trim())
         ? clean(parts[2].replace(/[👏🔥💪⭐💚]/g, ''))
         : '';
+      const mutedEl = row.querySelector('.muted');
+      const todayText = !isLive && mutedEl ? clean(mutedEl.innerText || mutedEl.textContent || '') : '';
 
       friends.push({
         name,
@@ -478,6 +480,7 @@
         status: isLive ? 'آنلاین' : 'آفلاین',
         elapsed: timeMatch ? timeMatch[1] : '',
         lesson,
+        todayText,
         cheers: cheerBtns.map((b) => ({
           emoji: clean(b.textContent),
           title: b.getAttribute('title') || '',
@@ -696,41 +699,121 @@
   // Snapshot (read-only across ALL Studyfa pages!)
   // -------------------------------------------------------------------------
   function parseFocusPark() {
-    if (detectPageType() === 'login') return { inPark: false, parkName: '', members: [] };
+    if (detectPageType() === 'login') return { inPark: false, parkName: '', members: [], updatedAt: Date.now() };
     const main = document.querySelector('main') || document.body;
-    const rawTxt = main.innerText || '';
-    const leaveBtn = Array.from(main.querySelectorAll('button, [role="button"]')).find((b) => isVisible(b) && (b.innerText || '').includes('ترک پارک'));
-    const hasRoom = Boolean(leaveBtn) || rawTxt.includes('ترک پارک');
-    if (!hasRoom) return { inPark: false, parkName: '', members: [], updatedAt: Date.now() };
-    const name = clean(main.querySelector('h1')?.innerText || '') || 'پارک تمرکز استادیفا';
-    const members = [];
-    const rows = main.querySelectorAll('.person-row, [class*="park-member"], [class*="seat-"], [class*="room-member"], span.room-clock');
-    for (const node of rows) {
-      let card = node.tagName === 'SPAN' ? node.parentElement : node;
-      for (let s = 0; s < 3 && card && card !== main; s++) {
-        const toks = (card.innerText || '').split('\n').map(clean).filter((x) => x && !['👏', '🔥', '💪', '⭐', '💚'].includes(x));
-        if (toks.length >= 2) break;
-        card = card.parentElement;
+    // Strictly scope inside Studyfa's real logged-in user park card (`section.fp-main`) — NEVER scrape `.fp-directory`!
+    const fpMain = main.querySelector('section.fp-main');
+    if (!fpMain) return { inPark: false, parkName: '', members: [], updatedAt: Date.now() };
+    const hasLeave = Array.from(fpMain.querySelectorAll('button')).some((b) => (b.innerText || '').includes('ترک پارک'));
+    const hasPicker = Boolean(fpMain.querySelector('.fp-seat-picker'));
+    const hasStage = Boolean(fpMain.querySelector('.fp-park .fp-stage'));
+    if (!hasLeave && !hasPicker && !hasStage) {
+      return { inPark: false, parkName: '', members: [], updatedAt: Date.now() };
+    }
+
+    const parkName = clean(fpMain.querySelector('#fp-mine-title, h2')?.innerText || '') || 'پارک تمرکز من';
+    const inviteUrl = clean(fpMain.querySelector('.fp-invite input')?.value || '');
+    const seatMetaEl = fpMain.querySelector('.section-line > span');
+    const seatMeta = seatMetaEl ? clean(seatMetaEl.innerText || '') : '';
+
+    // 1. Live / paused overlay labels inside `.fp-stage`
+    const labelMap = new Map(); // normName -> { name, elapsed, isPaused, isLive, isSelf, lesson }
+    let selfName = '';
+    for (const lbl of fpMain.querySelectorAll('.fp-stage .fp-label')) {
+      const mName = clean(lbl.querySelector('.fp-name')?.textContent || '');
+      if (!mName) continue;
+      const elapsed = clean(lbl.querySelector('.fp-time')?.textContent || '');
+      const topic = clean(lbl.querySelector('.fp-topic')?.textContent || '');
+      const isSelf = lbl.classList.contains('is-self');
+      if (isSelf) selfName = mName;
+      const tNorm = normalizeFa(topic);
+      const isPaused = lbl.classList.contains('is-paused') || tNorm === 'مکث' || tNorm === 'در مکث';
+      const isLive = !isPaused && Boolean(elapsed || topic);
+      const lesson = (!isPaused && isLikelyLesson(topic) && tNorm !== 'در حال مطالعه') ? topic : '';
+      labelMap.set(normalizeFa(mName), { name: mName, elapsed, isPaused, isLive, isSelf, lesson, todayMinutes: 0 });
+    }
+
+    // 2. Accessible member details (`ul.sr-only li`: e.g. "Arshnous (تو) — در مکث، ۱۱۵ دقیقه، ریاضی")
+    for (const li of fpMain.querySelectorAll('ul.sr-only li')) {
+      const raw = clean(li.textContent || '');
+      if (!raw) continue;
+      const [headPart, tailPart] = raw.split(/\s*[—–-]\s*/);
+      const isSelf = /\(تو\)/.test(headPart || '');
+      const mName = clean((headPart || '').replace(/\(تو\)/g, ''));
+      if (!mName) continue;
+      if (isSelf && !selfName) selfName = mName;
+      const key = normalizeFa(mName);
+      const cur = labelMap.get(key) || { name: mName, elapsed: '', isPaused: false, isLive: false, isSelf, lesson: '', todayMinutes: 0 };
+      const tail = clean(tailPart || '');
+      const tailNorm = normalizeFa(tail);
+      if (tailNorm.includes('در مکث') || tailNorm.includes('مکث')) { cur.isPaused = true; cur.isLive = false; }
+      else if (tailNorm.includes('در حال مطالعه')) { cur.isLive = true; cur.isPaused = false; }
+      const minMatch = toEn(tail).match(/(\d+)\s*دقیقه/);
+      if (minMatch) cur.todayMinutes = Math.max(cur.todayMinutes || 0, parseInt(minMatch[1], 10) || 0);
+      const segs = tail.split(/[،,]/).map(clean).filter(Boolean);
+      const lastSeg = segs.length >= 2 ? segs[segs.length - 1] : '';
+      if (lastSeg && !/دقیقه|مکث|مطالعه/.test(lastSeg) && isLikelyLesson(lastSeg)) {
+        cur.lesson = lastSeg;
       }
-      if (!card || card === main) continue;
-      const cTxt = clean(card.innerText || '');
-      const cNorm = normalizeFa(cTxt);
-      const isPaused = cNorm.includes('در مکث') || cNorm.includes('متوقف') || cNorm.includes('آفلاین');
-      const clk = toEn(cTxt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
-      const toks = (card.innerText || '').split('\n').map(clean).filter((x) => x && !['👏', '🔥', '💪', '⭐', '💚'].includes(x));
-      const mName = toks.find((x) => !/^\d{1,2}:\d{2}/.test(toEn(x)) && !x.includes('ترک پارک') && !x.includes('در حال مطالعه') && !x.includes('در مکث') && x.length >= 2) || '';
-      if (!mName || members.some((m) => m.name === mName)) continue;
-      const lesson = toks.find((x) => x !== mName && !/^\d{1,2}:\d{2}/.test(toEn(x)) && isLikelyLesson(x)) || '';
-      const cheerBtns = Array.from(card.querySelectorAll('button[aria-label*="برای"]')).map((b) => ({
-        emoji: clean(b.textContent), title: b.getAttribute('title') || '', ariaLabel: b.getAttribute('aria-label') || '',
-      }));
+      labelMap.set(key, cur);
+    }
+
+    // 3. ALL seated park members from `.fp-seat-picker .fp-bench button` (indices 0..7 — includes offline friends like `lighta`!)
+    const JUNK_SEATS = new Set(['خالی', 'انتخاب صندلی', 'ترک پارک', 'کپی لینک', '']);
+    const members = [];
+    const seen = new Set();
+    const seatBtns = fpMain.querySelectorAll('.fp-seat-picker .fp-bench button');
+    seatBtns.forEach((btn, idx) => {
+      const bText = clean(btn.querySelector('bdi')?.textContent || btn.innerText || '');
+      if (!bText || JUNK_SEATS.has(bText)) return;
+      const isSelfBtn = bText === 'تو' || btn.getAttribute('aria-pressed') === 'true';
+      const display = isSelfBtn ? (selfName || 'شما') : bText;
+      const key = normalizeFa(display);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      const extra = labelMap.get(key) || null;
+      const isPaused = Boolean(extra?.isPaused);
+      const isLive = Boolean(extra?.isLive && !isPaused);
       members.push({
-        name: mName, isLive: !isPaused && Boolean(clk || cNorm.includes('در حال مطالعه')),
-        status: !isPaused && Boolean(clk || cNorm.includes('در حال مطالعه')) ? 'آنلاین' : 'آفلاین',
-        elapsed: clk ? clk[1] : '', lesson, cheers: cheerBtns,
+        name: display,
+        isSelf: isSelfBtn || Boolean(extra?.isSelf),
+        isLive,
+        isPaused,
+        status: isLive ? 'آنلاین' : (isPaused ? 'مکث' : 'آفلاین'),
+        elapsed: extra?.elapsed || '',
+        lesson: extra?.lesson || '',
+        todayMinutes: Number(extra?.todayMinutes || 0),
+        parkSeat: idx,
+        cheers: [],
+      });
+    });
+
+    // 4. Include any member present in `.fp-label` / `sr-only` even if seat picker button differed
+    for (const [key, extra] of labelMap.entries()) {
+      if (seen.has(key) || JUNK_SEATS.has(extra.name)) continue;
+      seen.add(key);
+      members.push({
+        name: extra.name,
+        isSelf: Boolean(extra.isSelf),
+        isLive: Boolean(extra.isLive && !extra.isPaused),
+        isPaused: Boolean(extra.isPaused),
+        status: extra.isLive && !extra.isPaused ? 'آنلاین' : (extra.isPaused ? 'مکث' : 'آفلاین'),
+        elapsed: extra.elapsed || '',
+        lesson: extra.lesson || '',
+        todayMinutes: Number(extra.todayMinutes || 0),
+        parkSeat: -1,
+        cheers: [],
       });
     }
-    return { inPark: true, parkName: name, members: members.slice(0, 20), updatedAt: Date.now() };
+
+    return {
+      inPark: true,
+      parkName,
+      inviteUrl,
+      seatMeta,
+      members: members.slice(0, 12),
+      updatedAt: Date.now(),
+    };
   }
 
   function snapshot() {
