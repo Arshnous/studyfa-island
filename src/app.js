@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.4.0';
+  let appVersion = '8.4.1';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -763,8 +763,19 @@
     3: { id: 3, name: 'جغد شب‌خون', sub: 'رفیق تمرکزهای شبانه' },
     4: { id: 4, name: 'جوجه فنری', sub: 'پر انرژی با پرش بامزه' },
   };
+  const FREE_PET_GRANTS = [
+    { matchTight: 'ligta', petId: 2, note: 'هدیه ویژه' },
+  ];
+  function getFreePetGrant(...names) {
+    for (const raw of names) {
+      const k = tightFa(raw || '');
+      if (!k) continue;
+      const hit = FREE_PET_GRANTS.find((g) => tightFa(g.matchTight) === k);
+      if (hit) return hit;
+    }
+    return null;
+  }
   let activeParkId = 'abadi'; // 'abadi' | 'public'
-  let parkTimeOverride = null; // null | 'morning' | 'day' | 'sunset' | 'night'
   let parkOnlyOnline = false;
   let parkInstance = null;
   let parkSelectedUser = null;
@@ -961,6 +972,8 @@
   }
 
   function getMyAllowedPetId() {
+    const gift = getFreePetGrant(config.community?.displayName, social.userName);
+    if (gift) return gift.petId;
     const id = Math.max(0, Math.min(4, Number(config.settings?.wonPetId) || 0));
     if (!id || config.settings?.wonPetSeason !== CONTEST_SEASON.id) return 0;
     if (getContestPhase() === 'ended' && last7DaysBoard.length > 0 && !isMyVerifiedWin()) return 0;
@@ -1374,7 +1387,24 @@
             remotePhotos.set(normalizeFa(row.displayName), String(row.photoUrl).trim());
           }
         }
-        allBoard = r.board.slice().sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+        const boardTodayKey = String(r.todayKey || '').trim() || new Date(Date.now() + 3.5 * 3600 * 1000).toISOString().slice(0, 10);
+        const normalizedBoard = r.board.map((row) => {
+          const rDate = String(row?.rowDate || '').trim().slice(0, 10);
+          const rowIsToday = typeof row?.isToday === 'boolean'
+            ? row.isToday
+            : (!rDate || rDate === boardTodayKey);
+          if (rowIsToday) return { ...row, isToday: true };
+          // Stale row from yesterday (before user synced today): NEVER show yesterday's totals as today!
+          return {
+            ...row,
+            isToday: false,
+            todayMinutes: 0,
+            lessonsText: '',
+            isStudying: false,
+            activeLesson: '',
+          };
+        });
+        allBoard = normalizedBoard.sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0) || (Number(b.streakDays) || 0) - (Number(a.streakDays) || 0));
         const nextBoard = allBoard
           .filter((x) => Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')));
         checkCompetitiveAlerts(lastBoardSnap, nextBoard);
@@ -1459,7 +1489,9 @@
         isRival: Boolean(rivalKey && normalizeFa(nm) === rivalKey),
         isLive: liveSet.has(normalizeFa(nm)) || (myIdx === i && liveState.timerRunning),
         valText: `${fmtWords((r.todayMinutes || 0) * 60)}`,
-        sub: r.lessonsText ? formatLessonsTextFa(r.lessonsText) : (r.streakDays ? `${toFa(r.streakDays)} روز استریک` : ''),
+        sub: r.isToday === false
+          ? 'هنوز امروز همگام نشده'
+          : (r.lessonsText ? formatLessonsTextFa(r.lessonsText) : (r.streakDays ? `${toFa(r.streakDays)} روز استریک` : '')),
       };
     });
     renderPodiumAndRows(list, boardItems, { maxRows: 12, onPinRival: toggleRival });
@@ -2843,7 +2875,9 @@
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
     const mySeatNum = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
     const myAllowedPet = getMyAllowedPetId();
+    const myGiftPet = getFreePetGrant(config.community?.displayName, social.userName);
     const myAvatar = getMyAvatar(myAllowedPet);
+    if (myGiftPet && !myAvatar.pet) myAvatar.pet = myGiftPet.petId;
     const me = {
       name: myDisplay,
       isMe: true,
@@ -2937,7 +2971,12 @@
         const hasCustom = Boolean(r.avatar && /^s\d+-h\d+-c\d+-o\d+(-u\d+-e\d+)?-a\d+(-p\d+)?$/.test(r.avatar));
         const verifiedWinnerTight = getVerifiedPetWinnerTight();
         const petCodeMatch = String(r.avatar || '').match(/-p([1-4])$/);
-        const rowAllowedPet = (verifiedWinnerTight && tightFa(nm) === verifiedWinnerTight && petCodeMatch) ? Number(petCodeMatch[1]) : 0;
+        const rowGift = getFreePetGrant(nm, sf?.handle, getParkAliasFor(nm));
+        const rowAllowedPet = rowGift
+          ? rowGift.petId
+          : ((verifiedWinnerTight && tightFa(nm) === verifiedWinnerTight && petCodeMatch) ? Number(petCodeMatch[1]) : 0);
+        const rowAvatar = hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet) : PP.defaultAvatarFor(nm);
+        if (rowGift) rowAvatar.pet = rowGift.petId;
         const rSeat = typeof r.parkSeat === 'number' && r.parkSeat >= 0 ? r.parkSeat : -1;
         put({
           name: nm, isMe: false, isStudying: finalStudying, isPaused: finalPaused,
@@ -2953,7 +2992,7 @@
           isAliasMatched: Boolean(sfMatch?.byAlias),
           parkSeat: rSeat,
           parkSeatChosen: rSeat >= 0,
-          avatar: hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet) : PP.defaultAvatarFor(nm),
+          avatar: rowAvatar,
           allowedPetId: rowAllowedPet,
           customAvatar: hasCustom, source: useSfStatus ? 'studyfa_live' : 'sheet',
           canCheer: Boolean(finalStudying && !isSelfStudyfaName(nm) && sf && !isSelfStudyfaName(sf.cheerName || sf.handle || '') && Array.isArray(sf.cheers) && sf.cheers.length > 0),
@@ -2984,6 +3023,9 @@
           ? 0
           : (useSf && sf.elapsed ? sf.elapsedAt : (m.elapsed ? pSyncAt : (sf?.elapsedAt || 0)));
         const cheersArr = Array.isArray(m.cheers) && m.cheers.length > 0 ? m.cheers : (sf?.cheers || []);
+        const pubGift = !isSelfMember ? getFreePetGrant(m.name) : null;
+        const pubAvatar = isSelfMember ? myAvatar : PP.defaultAvatarFor(m.name);
+        if (pubGift) pubAvatar.pet = pubGift.petId;
         put({
           name: m.name,
           isMe: isSelfMember,
@@ -3002,8 +3044,8 @@
           updatedAt: useSf ? sf.statusAt : pSyncAt,
           statusSource: isSelfMember && localConnected ? 'دستگاه خودت' : (useSf ? `استادیفا (${sf.sourceLabel})` : 'استادیفا (پارک)'),
           statusUpdatedAt: isSelfMember && localConnected ? nowMs : (useSf ? sf.statusAt : pSyncAt),
-          avatar: isSelfMember ? myAvatar : PP.defaultAvatarFor(m.name),
-          allowedPetId: isSelfMember ? myAllowedPet : 0,
+          avatar: pubAvatar,
+          allowedPetId: isSelfMember ? myAllowedPet : (pubGift ? pubGift.petId : 0),
           source: 'studyfa_park',
           canCheer: Boolean(!isSelfMember && isLive && cheersArr.length > 0),
           cheerName: sf?.cheerName || m.name,
@@ -3167,12 +3209,15 @@
       petChips.appendChild(b);
     });
     if (PP.PETS_LOCKED) {
+      const myGift = getFreePetGrant(config.community?.displayName, social.userName);
       const note = document.createElement('span');
       note.className = 'card-sub';
       note.style.fontSize = '9.4px';
-      note.textContent = myAllowedPet > 0
-        ? `🏆 پت جایزه قهرمانیت (${PET_PRIZE_META[myAllowedPet]?.name || ''}) باز است!`
-        : 'پت‌ها قفل‌اند — نفر اول مسابقه ۷ روزه آقای ابدی یکی را جایزه می‌گیرد!';
+      note.textContent = myGift
+        ? `🎁 پت هدیه اختصاصی تو (${PET_PRIZE_META[myAllowedPet]?.name || ''}) باز است!`
+        : (myAllowedPet > 0
+          ? `🏆 پت جایزه قهرمانیت (${PET_PRIZE_META[myAllowedPet]?.name || ''}) باز است!`
+          : 'پت‌ها قفل‌اند — نفر اول مسابقه ۷ روزه آقای ابدی یکی را جایزه می‌گیرد!');
       petChips.appendChild(note);
     }
     host.appendChild(petRow);
@@ -3282,19 +3327,21 @@
     if ($('parkOnlineBadge')) $('parkOnlineBadge').classList.toggle('online', onlineCount > 0);
     if ($('parkFilterBtn')) $('parkFilterBtn').classList.toggle('active', parkOnlyOnline);
     if ($('parkPlantTag')) $('parkPlantTag').textContent = `گیاه تمرکز: ${toFa(goalPct)}٪`;
-    const todIcons = { auto: '🕐', morning: '🌅', day: '☀️', sunset: '🌇', night: '🌙' };
-    if ($('parkTimeBtn')) $('parkTimeBtn').textContent = todIcons[parkTimeOverride || 'auto'];
 
     const myEffectiveSeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
     inst.setState({
       parkId: activeParkId,
-      timeOverride: parkTimeOverride,
+      timeOverride: null,
       weather: config.settings.ambientSound || 'none',
       onlyOnline: parkOnlyOnline,
       users,
       mySeat: myEffectiveSeat,
       goalPct,
     });
+    if ($('parkLiveEnv') && typeof inst.getEnvInfo === 'function') {
+      const env = inst.getEnvInfo();
+      $('parkLiveEnv').textContent = `${env.todLabel} • ${env.weatherLabel}`;
+    }
     if (mode === 'hub' && activeTab === 'park' && !showEmpty) inst.start();
     else inst.stop();
 
@@ -3370,12 +3417,6 @@
         else playVoiceLine('park_abadi');
       }
     });
-  });
-  if ($('parkTimeBtn')) $('parkTimeBtn').addEventListener('click', () => {
-    const order = [null, 'morning', 'day', 'sunset', 'night'];
-    const idx = order.indexOf(parkTimeOverride);
-    parkTimeOverride = order[(idx + 1) % order.length];
-    renderParkTab();
   });
   if ($('parkFilterBtn')) $('parkFilterBtn').addEventListener('click', () => {
     parkOnlyOnline = !parkOnlyOnline;
@@ -4148,7 +4189,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.4.0';
+    extDir = boot.extDir; appVersion = boot.version || '8.4.1';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
@@ -4191,6 +4232,10 @@
           if (base) el.textContent = tickElapsedText(base, ts);
         });
       } else if (activeTab === 'park' && parkInstance) {
+        if ($('parkLiveEnv') && typeof parkInstance.getEnvInfo === 'function') {
+          const env = parkInstance.getEnvInfo();
+          $('parkLiveEnv').textContent = `${env.todLabel} • ${env.weatherLabel}`;
+        }
         const prevSeats = new Map((parkInstance.users || []).map((x) => [tightFa(x.name), x.assignedSeat]));
         const users = buildParkUsers(activeParkId);
         if (users.length > 0) {

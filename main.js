@@ -1399,7 +1399,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.1 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1924,7 +1924,14 @@ async function exportClassPdfReport(period = 'today') {
     if (res.apiVersion && parseFloat(res.apiVersion) < 8.3) {
       return { ok: false, message: 'ابتدا نسخه جدید Code.gs v8.3 را روی Google Sheet Deploy کن!' };
     }
-    const abadiRows = (res.board || []).filter((r) => Boolean(r.isAbadi)).sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+    const bToday = String(res.todayKey || '').trim() || todayKey();
+    const abadiRows = (res.board || [])
+      .filter((r) => Boolean(r.isAbadi))
+      .map((r) => {
+        const rowIsToday = typeof r.isToday === 'boolean' ? r.isToday : (!r.rowDate || String(r.rowDate).slice(0, 10) === bToday);
+        return rowIsToday ? r : { ...r, isToday: false, todayMinutes: 0, lessonsText: '', isStudying: false, activeLesson: '' };
+      })
+      .sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
     try {
       const fp = await renderFocusPdfReport(abadiRows, `focus-report-abadi-${todayKey()}.pdf`);
       await shell.showItemInFolder(fp);
@@ -1935,7 +1942,13 @@ async function exportClassPdfReport(period = 'today') {
     }
   }
   const p = period === 'yesterday' || period === 'week' ? period : 'today';
-  let sourceRows = res.board || [];
+  const bTodayKey = String(res.todayKey || '').trim() || todayKey();
+  let sourceRows = p === 'today'
+    ? (res.board || []).map((r) => {
+        const rowIsToday = typeof r.isToday === 'boolean' ? r.isToday : (!r.rowDate || String(r.rowDate).slice(0, 10) === bTodayKey);
+        return rowIsToday ? r : { ...r, isToday: false, todayMinutes: 0, lessonsText: '', isStudying: false, activeLesson: '' };
+      })
+    : (res.board || []);
   let label = 'امروز';
   let slug = todayKey();
   let titleSuffix = '';

@@ -1252,6 +1252,13 @@ kbd {
 .park-acts { display: flex; align-items: center; gap: 5px; }
 .park-acts .ico-btn.sm { width: 26px; height: 26px; font-size: 12px; }
 .park-acts .ico-btn.sm.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+.park-env-badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 9.4px; font-weight: 800; color: var(--text);
+  padding: 3px 7px; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--border-soft);
+  white-space: nowrap; opacity: 0.92;
+}
 .park-canvas-wrap {
   width: 100%; border-radius: 14px; overflow: hidden;
   border: 1px solid var(--border);

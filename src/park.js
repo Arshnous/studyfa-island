@@ -1054,6 +1054,8 @@
       this.parkId = 'abadi';
       this.timeOverride = null;
       this.weather = 'none';
+      this.weatherOverride = null;
+      this.weatherSeed = Math.floor(Math.random() * 10000);
       this.onlyOnline = false;
       this.users = [];
       this.mySeat = -1;
@@ -1082,6 +1084,7 @@
       this.lastTick = 0;
       this.stars = Array.from({ length: 42 }, (_, i) => ({ x: hashName('st' + i) % VW, y: (hashName('sy' + i) % 48) + 2, phase: i * 5, big: i % 9 === 0 }));
       this.rain = Array.from({ length: 46 }, (_, i) => ({ x: hashName('rx' + i) % VW, y: hashName('ry' + i) % VH, spd: 2.5 + (i % 3) * 0.7 }));
+      this.snow = Array.from({ length: 42 }, (_, i) => ({ x: hashName('snx' + i) % VW, y: hashName('sny' + i) % VH, spd: 0.45 + (i % 3) * 0.25, sz: i % 5 === 0 ? 2 : 1, ph: i * 0.9 }));
       this.leaves = Array.from({ length: 18 }, (_, i) => ({ x: hashName('lx' + i) % VW, y: 40 + (hashName('ly' + i) % 130), col: i % 3 === 0 ? '#fda4af' : i % 3 === 1 ? '#f9a8d4' : '#86efac' }));
       this.fireflies = Array.from({ length: 14 }, (_, i) => ({ x: 16 + (hashName('fx' + i) % 288), y: 74 + (hashName('fy' + i) % 92), phase: i * 1.1 }));
       this.smoke = Array.from({ length: 5 }, (_, i) => ({ life: i * 4 }));
@@ -1119,10 +1122,46 @@
       });
     }
 
+    _getEffectiveWeather() {
+      if (this.weatherOverride) return this.weatherOverride;
+      if (this.weather === 'rain' || this.weather === 'wind' || this.weather === 'fireplace' || this.weather === 'snow' || this.weather === 'fog') {
+        return this.weather;
+      }
+      // Smooth auto random weather rotating every 2 minutes so the park always feels alive!
+      const slot = Math.floor(Date.now() / (2 * 60 * 1000));
+      const h = hashName(`w:${slot}:${this.weatherSeed}`) % 100;
+      if (h < 28) return 'clear';
+      if (h < 53) return 'rain';
+      if (h < 75) return 'snow';
+      if (h < 90) return 'wind';
+      return 'fog';
+    }
+
+    getEnvInfo() {
+      const tod = this.timeOverride || autoTimeOfDay();
+      const weather = this._getEffectiveWeather();
+      const todLabels = { morning: '🌅 صبح', day: '☀️ روز', sunset: '🌇 غروب', night: '🌙 شب' };
+      const weatherLabels = {
+        clear: tod === 'night' ? '✨ صاف' : 'صاف',
+        rain: '🌧️ بارانی',
+        snow: '❄️ برفی',
+        wind: '🍃 نسیم',
+        fog: '🌫️ مه‌آلود',
+        fireplace: '🔥 دنج',
+      };
+      return {
+        tod,
+        todLabel: todLabels[tod] || '🌙 شب',
+        weather,
+        weatherLabel: weatherLabels[weather] || 'صاف',
+      };
+    }
+
     setState(next = {}) {
       if (next.parkId) this.parkId = next.parkId;
       if (next.timeOverride !== undefined) this.timeOverride = next.timeOverride;
       if (next.weather !== undefined) this.weather = next.weather;
+      if (next.weatherOverride !== undefined) this.weatherOverride = next.weatherOverride;
       if (next.onlyOnline !== undefined) this.onlyOnline = Boolean(next.onlyOnline);
       if (Array.isArray(next.users)) this.users = next.users;
       if (typeof next.mySeat === 'number') this.mySeat = next.mySeat >= 0 ? (next.mySeat % 10) : -1;
@@ -1552,17 +1591,32 @@
         });
       }
 
-      // 7. Dynamic Weather & Magical Fireflies
-      if (this.weather === 'rain') {
+      // 7. Real-Time + Random Dynamic Weather (clear / rain / snow / wind / fog) & Fireflies
+      const effWeather = this._getEffectiveWeather();
+      if (effWeather === 'rain') {
+        px(ctx, 0, 0, VW, VH, pal.isNight ? 'rgba(15,23,42,0.16)' : 'rgba(51,65,85,0.14)');
         for (const d of this.rain) {
           const drawX = (((d.x - Math.floor(f * d.spd)) % VW) + VW) % VW;
           const ry = (d.y + Math.floor(f * d.spd * 2.4)) % VH;
-          px(ctx, drawX, ry, 1, 4, 'rgba(186,230,253,0.68)');
-          if (ry > 165) px(ctx, drawX - 1, ry + 4, 3, 1, 'rgba(186,230,253,0.38)');
+          px(ctx, drawX, ry, 1, 4, 'rgba(186,230,253,0.72)');
+          if (ry > 165) px(ctx, drawX - 1, ry + 4, 3, 1, 'rgba(186,230,253,0.42)');
         }
-      } else if (this.weather === 'wind') {
+      } else if (effWeather === 'snow') {
+        px(ctx, 0, 0, VW, VH, pal.isNight ? 'rgba(15,23,42,0.12)' : 'rgba(226,232,240,0.08)');
+        for (const sn of this.snow) {
+          const sy = (sn.y + Math.floor(f * sn.spd * 2.2)) % VH;
+          const sx = (((sn.x + Math.round(Math.sin(f * 0.16 + sn.ph) * 4)) % VW) + VW) % VW;
+          px(ctx, sx, sy, sn.sz, sn.sz, sn.sz > 1 ? '#f8fafc' : 'rgba(241,245,249,0.86)');
+        }
+      } else if (effWeather === 'wind') {
         for (const lf of this.leaves) px(ctx, (lf.x + f * 2) % VW, lf.y + Math.round(Math.sin((f + lf.x) * 0.14) * 3), 2, 1, lf.col);
-      } else if (pal.isNight || this.weather === 'fireplace') {
+      } else if (effWeather === 'fog') {
+        const mx = Math.round(Math.sin(f * 0.05) * 14);
+        px(ctx, 0, 74, VW, 18, 'rgba(226,232,240,0.09)');
+        px(ctx, mx - 20, 108, VW + 40, 16, 'rgba(203,213,225,0.08)');
+        px(ctx, -mx, 142, VW + 20, 14, 'rgba(226,232,240,0.08)');
+      }
+      if (pal.isNight || effWeather === 'fireplace' || effWeather === 'fog') {
         for (const ff of this.fireflies) {
           const pulse = Math.sin(f * 0.35 + ff.phase);
           if (pulse <= 0.15) continue;
