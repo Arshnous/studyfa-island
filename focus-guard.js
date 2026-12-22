@@ -53,8 +53,9 @@ while ($true) {
 `;
 
 class FocusGuard {
-  constructor(onSwitch) {
+  constructor(onSwitch, onSample = null) {
     this.onSwitch = onSwitch;
+    this.onSample = onSample;
     this.proc = null;
     this.lastProc = '';
     this.candidateProc = '';
@@ -105,6 +106,7 @@ class FocusGuard {
   _handleSample(procName, title) {
     const lower = procName.toLowerCase();
     if (!lower) return;
+    if (this.onSample) this.onSample(lower);
     if (SYSTEM_SAFE_PROCS.has(lower)) {
       this.candidateProc = '';
       return;

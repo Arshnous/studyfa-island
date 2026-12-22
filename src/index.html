@@ -621,7 +621,7 @@
             <div class="acad-item"><b>۲</b><div><strong>کنترل کامل و هوشمند تایمر</strong><span>شروع، مکث، تعویض درس و پایان جلسه — به‌همراه رصد واقعی رتبه لیگ و تشویق سریع دوستان!</span></div></div>
           </div>
           <label class="sw-row" style="margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--card);">
-            <span style="font-size:11px;line-height:1.45;">حالت کلاس <b>Arshnous</b> (پیش‌فرض فعال): نام نمایشی، دقیقه امروز، استریک، لیگ و درس‌ها در تابلوی کلاس ثبت می‌شود. رمز عبور، نام برنامه‌های دیگر و ویس هیچ‌وقت فرستاده نمی‌شود.</span>
+            <span style="font-size:11px;line-height:1.45;">حالت کلاس <b>Arshnous</b> (پیش‌فرض فعال): نام نمایشی، دقیقه امروز، استریک، لیگ و درس‌ها در تابلوی کلاس ثبت می‌شود. رمز عبور، تاریخچه مرورگر، چت‌ها و ویس هیچ‌وقت فرستاده نمی‌شود. اشتراک‌گذاری آمار تمرکز و دسته‌بندی برنامه‌های آموزشی فقط در صورت روشن‌کردن دستی در تنظیمات (پیش‌فرض خاموش) انجام می‌شود.</span>
             <input id="acadCommEnabled" type="checkbox" />
           </label>
         </div>
@@ -760,8 +760,10 @@
               <strong class="card-title">گزارش کلاس Arshnous (پیش‌فرض فعال)</strong>
               <span class="conn-chip" id="commBadge"><i class="mini-dot"></i><span id="commBadgeText">فعال</span></span>
             </div>
-            <p class="card-sub">در نسخه کلاس <b>Arshnous</b> فقط <b>نام نمایشی، مطالعه امروز، استریک، رتبه لیگ، درس‌ها و نسخه برنامه</b> به‌صورت شفاف ثبت می‌شه. رمز عبور، کوکی، نام برنامه‌های دیگر و ویس <b>هیچ‌وقت</b> فرستاده نمی‌شه.</p>
+            <p class="card-sub">در نسخه کلاس <b>Arshnous</b> فقط <b>نام نمایشی، مطالعه امروز، استریک، رتبه لیگ، درس‌ها و نسخه برنامه</b> به‌صورت شفاف ثبت می‌شه. رمز عبور، کوکی، تاریخچه مرورگر، عنوان پنجره‌ها و ویس <b>هیچ‌وقت</b> فرستاده نمی‌شه.</p>
             <label class="sw-row"><span>همگام‌سازی آمار مطالعه با تابلوی کلاس Arshnous</span><input id="optCommEnabled" type="checkbox" /></label>
+            <label class="sw-row" style="margin-top:4px;"><span>اشتراک‌گذاری گزارش تمرکز و دسته‌بندی برنامه‌های آموزشی با مشاور (اختیاری)</span><input id="optShareFocusReport" type="checkbox" /></label>
+            <p class="card-sub" style="font-size:9.6px;margin-top:2px;">پیش‌فرض <b>خاموش</b> است. فقط با رضایت خودت درصد تمرکز، تعداد خروج/مکث، طولانی‌ترین بلوک و دقایق حضور در دسته‌های آموزشی (استادیفا، ویدیو آموزشی، PDF، یادداشت/کد و غیرمطالعه) ارسال می‌شه — هرگز نام برنامه‌های شخصی یا چت‌ها ارسال نمی‌شه.</p>
             <form id="commForm" class="inline-form" autocomplete="off">
               <input id="optCommName" type="text" placeholder="نام نمایشی (مثلاً Arshnous)" />
               <button type="submit" class="btn-soft sm">ذخیره</button>
@@ -932,6 +934,7 @@
             <button id="adminPdfYesterdayBtn" class="btn-soft sm" type="button">PDF دیروز</button>
             <button id="adminPdfWeekBtn" class="btn-soft sm" type="button">PDF ۷ روزه</button>
           </div>
+          <button id="adminPdfFocusBtn" class="btn-soft wide" type="button">PDF گزارش تمرکز و برنامه‌های آموزشی (فقط با رضایت)</button>
           <div class="card admin-users-card">
             <div class="card-top">
               <strong class="card-title">کاربران ثبت‌شده <span class="card-sub" id="adminUsersCount">(۰)</span></strong>

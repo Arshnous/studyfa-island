@@ -180,7 +180,9 @@ function defaultConfig() {
       zenMode: false,
       parkAvatarCode: '',
       parkAvatarDone: false,
-      parkSeat: 6,
+      parkSeat: -1,
+      parkSeatChosen: false,
+      shareFocusReport: false, // Strictly OPT-IN (OFF by default)!
       examTitle: 'کنکور',
       examDate: '',
       glassOpacity: 0.92,
@@ -351,6 +353,29 @@ function recordStudySeconds(seconds, lessonName = '', isNewSession = false) {
   saveJson(statsPath(), st);
 }
 
+let currentFgCategory = 'studyfa';
+let lastFgSampleAt = 0;
+function classifyStudyCategory(lowerProc) {
+  const p = String(lowerProc || '').toLowerCase();
+  if (!p || p === 'studyfa island' || p === 'electron' || p === 'explorer' || p === 'searchhost' || p === 'shellexperiencehost' || p === 'startmenuexperiencehost' || p === 'dwm' || p === 'lockapp' || p === 'applicationframehost' || p === 'textinputhost') return 'studyfa';
+  if (/spotplayer|vlc|kmplayer|potplayer|mpv/.test(p)) return 'video';
+  if (/acrobat|acrord32|sumatrapdf|foxitpdfreader|pdf/.test(p)) return 'pdf';
+  if (/onenote|obsidian|notion|code|notepad|winword|powerpnt|excel|gemini/.test(p)) return 'notes';
+  return 'other';
+}
+function recordFocusCategorySeconds(seconds, cat) {
+  const sec = Math.max(0, Math.min(10, Math.round(Number(seconds) || 0)));
+  if (sec <= 0 || !['studyfa', 'video', 'pdf', 'notes', 'other'].includes(cat)) return;
+  const st = loadStats();
+  const key = todayKey();
+  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+  if (!st.daily[key].focusCats || typeof st.daily[key].focusCats !== 'object') {
+    st.daily[key].focusCats = { studyfa: 0, video: 0, pdf: 0, notes: 0, other: 0 };
+  }
+  st.daily[key].focusCats[cat] = (st.daily[key].focusCats[cat] || 0) + sec;
+  saveJson(statsPath(), st);
+}
+
 function recordFocusEvent(kind) {
   const st = loadStats();
   const key = todayKey();
@@ -509,6 +534,7 @@ function getStatsSummary() {
     distractions: today.distractions || 0,
     pauses: today.pauses || 0,
     longestBlockSec: today.longestBlockSec || 0,
+    focusCats: today.focusCats && typeof today.focusCats === 'object' ? today.focusCats : { studyfa: 0, video: 0, pdf: 0, notes: 0, other: 0 },
     focusScore: computeFocusScore(today, effectiveToday),
     tier: computeMonthlyTier(monthTotalSeconds),
     streak: Math.max(streak, socialCache.streakDays || 0),
@@ -1326,7 +1352,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.2.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.3.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1649,9 +1675,111 @@ async function restoreLocalBackup() {
   }
 }
 
+async function renderFocusPdfReport(rows, filename) {
+  const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const fontUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Regular.ttf').replace(/\\/g, '/')}`;
+  const fontBoldUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Bold.ttf').replace(/\\/g, '/')}`;
+  const consentedRows = rows.filter((r) => r.focusReport && r.focusReport.consented === true);
+  const trs = rows.length
+    ? rows.map((r, i) => {
+      const fr = r.focusReport && r.focusReport.consented === true ? r.focusReport : null;
+      if (!fr) {
+        return `<tr><td class="num">${faNum(i + 1)}</td><td class="name">${escHtml(r.displayName || 'کاربر')}</td><td colspan="5" class="priv">رضایت ثبت نشده (خصوصی — پیش‌فرض خاموش)</td></tr>`;
+      }
+      const c = fr.cats || {};
+      const chips = [
+        ['استادیفا', Number(c.studyfa) || 0, '#047857'],
+        ['ویدیو آموزشی', Number(c.video) || 0, '#2563eb'],
+        ['PDF و جزوه', Number(c.pdf) || 0, '#7c3aed'],
+        ['یادداشت/کد', Number(c.notes) || 0, '#0f766e'],
+        ['غیرمطالعه', Number(c.other) || 0, '#dc2626'],
+      ].filter(([, m]) => m > 0)
+        .map(([lbl, m, col]) => `<span class="cat-chip" style="border-color:${col};color:${col}"><b>${lbl}:</b> ${faNum(m)}د</span>`).join('');
+      return `<tr>
+        <td class="num">${faNum(i + 1)}</td>
+        <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
+        <td class="num score">${fr.score != null ? `${faNum(fr.score)}٪` : '—'}</td>
+        <td class="num">${faNum(fr.distractions || 0)}</td>
+        <td class="num">${faNum(fr.pauses || 0)}</td>
+        <td class="num">${escHtml(fmtMinCompactFa(fr.longestMin || 0))}</td>
+        <td class="cats">${chips || '<span class="priv">هنوز ثبت نشده</span>'}</td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="7" style="text-align:center;padding:24px;color:#64748b;">هنوز دانش‌آموزی ثبت نشده است.</td></tr>`;
+
+  const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+    @font-face { font-family: Vazirmatn; src: url('${fontUrl}'); font-weight: 400; }
+    @font-face { font-family: Vazirmatn; src: url('${fontBoldUrl}'); font-weight: 700; }
+    body { font-family: Vazirmatn, Tahoma, sans-serif; margin: 28px; color: #0f172a; background: #fff; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #7c3aed; padding-bottom: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; color: #4c1d95; }
+    .sub { color: #475569; font-size: 11.5px; margin-top: 4px; }
+    .note { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 9px 12px; font-size: 10.5px; color: #4c1d95; margin-bottom: 14px; }
+    .kpis { display: flex; gap: 12px; margin-bottom: 14px; }
+    .kpi { flex: 1; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; }
+    .kpi span { display: block; font-size: 10.5px; color: #475569; }
+    .kpi strong { font-size: 16px; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th { background: #1e1b4b; color: #fff; padding: 8px 6px; text-align: right; }
+    td { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .num { text-align: center; white-space: nowrap; }
+    .score { font-weight: 700; color: #047857; }
+    .name { font-weight: 700; }
+    .priv { color: #64748b; font-style: italic; font-size: 10px; }
+    .cats { min-width: 220px; }
+    .cat-chip { display: inline-block; margin: 2px 3px 2px 0; padding: 2px 7px; border-radius: 999px; border: 1px solid #cbd5e1; font-size: 9.5px; background: #fff; white-space: nowrap; }
+    .foot { margin-top: 22px; text-align: center; font-size: 10.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  </style></head><body>
+    <div class="hdr">
+      <div><h1>گزارش تمرکز و استفاده از برنامه‌های آموزشی (با رضایت دانش‌آموز)</h1><div class="sub">کلاس آقای ابدی • ${escHtml(dateFa)}</div></div>
+      <div class="sub">Studyfa Island • @Arshnous</div>
+    </div>
+    <div class="note">این گزارش فقط برای دانش‌آموزانی نمایش داده می‌شود که خودشان گزینه «اشتراک‌گذاری گزارش تمرکز» را در تنظیمات روشن کرده‌اند. هیچ نام برنامه شخصی، عنوان پنجره، چت یا تاریخچه مرورگر ذخیره یا ارسال نمی‌شود.</div>
+    <div class="kpis">
+      <div class="kpi"><span>کل دانش‌آموزان آقای ابدی</span><strong>${faNum(rows.length)} نفر</strong></div>
+      <div class="kpi"><span>با رضایت فعال</span><strong>${faNum(consentedRows.length)} نفر</strong></div>
+    </div>
+    <table>
+      <thead><tr><th class="num">#</th><th>نام دانش‌آموز</th><th class="num">تمرکز</th><th class="num">خروج</th><th class="num">مکث</th><th class="num">طولانی‌ترین بلوک</th><th>دسته‌بندی زمان حین مطالعه</th></tr></thead>
+      <tbody>${trs}</tbody>
+    </table>
+    <div class="foot">تولید‌شده توسط Studyfa Island — ساخته‌شده توسط Arshnous</div>
+  </body></html>`;
+
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, javascript: false } });
+  try {
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    await wait(240);
+    const pdfBuf = await win.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
+    const outDir = path.join(app.getPath('pictures'), 'Studyfa Island');
+    fs.mkdirSync(outDir, { recursive: true });
+    const fp = path.join(outDir, filename);
+    fs.writeFileSync(fp, pdfBuf);
+    return fp;
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+  }
+}
+
 async function exportClassPdfReport(period = 'today') {
   const res = await communitySync.fetchBoard(loadConfig().community);
   if (!res?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد — اینترنت را بررسی کن' };
+  if (period === 'focus') {
+    if (res.apiVersion && parseFloat(res.apiVersion) < 8.3) {
+      return { ok: false, message: 'ابتدا نسخه جدید Code.gs v8.3 را روی Google Sheet Deploy کن!' };
+    }
+    const abadiRows = (res.board || []).filter((r) => Boolean(r.isAbadi)).sort((a, b) => (b.todayMinutes || 0) - (a.todayMinutes || 0));
+    try {
+      const fp = await renderFocusPdfReport(abadiRows, `focus-report-abadi-${todayKey()}.pdf`);
+      await shell.showItemInFolder(fp);
+      const cCnt = abadiRows.filter((r) => r.focusReport?.consented).length;
+      return { ok: true, paths: [fp], message: `گزارش PDF تمرکز ذخیره شد (${cCnt} نفر از ${abadiRows.length} نفر رضایت فعال دارند)` };
+    } catch (err) {
+      return { ok: false, message: err.message || 'خطا در ساخت PDF تمرکز' };
+    }
+  }
   const p = period === 'yesterday' || period === 'week' ? period : 'today';
   let sourceRows = res.board || [];
   let label = 'امروز';
@@ -1812,6 +1940,15 @@ app.whenReady().then(() => {
         title: title.slice(0, 60),
         lesson: liveState.activeLesson || 'درس',
       });
+    }
+  }, (lowerProc) => {
+    const now = Date.now();
+    const cat = classifyStudyCategory(lowerProc);
+    const dtSec = lastFgSampleAt > 0 ? Math.min(5, Math.max(0, (now - lastFgSampleAt) / 1000)) : 0;
+    lastFgSampleAt = now;
+    currentFgCategory = cat;
+    if (liveState.timerRunning && !liveState.timerPaused && dtSec >= 0.8) {
+      recordFocusCategorySeconds(dtSec, cat);
     }
   });
   focusGuard.start();

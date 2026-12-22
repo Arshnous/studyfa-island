@@ -141,7 +141,23 @@ class CommunitySync {
       avatar: String(settings?.parkAvatarCode || '').slice(0, 24),
       isStudying,
       activeLesson: isStudying ? String(liveState?.activeLesson || '').slice(0, 28) : '',
-      parkSeat: typeof settings?.parkSeat === 'number' ? settings.parkSeat : -1,
+      parkSeat: (settings?.parkSeatChosen || (typeof settings?.parkSeat === 'number' && settings.parkSeat >= 0 && settings.parkSeat !== 6)) && typeof settings?.parkSeat === 'number' && settings.parkSeat >= 0 && settings.parkSeat < 10 ? Math.floor(settings.parkSeat) : -1,
+      focusReport: settings?.shareFocusReport === true
+        ? {
+          consented: true,
+          score: stats?.focusScore != null ? Math.round(Number(stats.focusScore)) : null,
+          distractions: Math.max(0, Math.round(Number(stats?.distractions) || 0)),
+          pauses: Math.max(0, Math.round(Number(stats?.pauses) || 0)),
+          longestMin: Math.max(0, Math.round((Number(stats?.longestBlockSec) || 0) / 60)),
+          cats: {
+            studyfa: Math.max(0, Math.round((Number(stats?.focusCats?.studyfa) || 0) / 60)),
+            video: Math.max(0, Math.round((Number(stats?.focusCats?.video) || 0) / 60)),
+            pdf: Math.max(0, Math.round((Number(stats?.focusCats?.pdf) || 0) / 60)),
+            notes: Math.max(0, Math.round((Number(stats?.focusCats?.notes) || 0) / 60)),
+            other: Math.max(0, Math.round((Number(stats?.focusCats?.other) || 0) / 60)),
+          },
+        }
+        : null,
       appVersion: String(appVersion || ''),
       ...(clearPhoto ? { clearPhoto: true, photoDataUrl: '' } : (photoDataUrl ? { photoDataUrl } : {})),
     };

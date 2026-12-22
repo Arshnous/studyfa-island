@@ -94,6 +94,36 @@ function sanitizePhotoUrl(val) {
   return '';
 }
 
+function sanitizeFocusReport(val) {
+  if (!val || typeof val !== 'object' || val.consented !== true) return '';
+  var c = val.cats && typeof val.cats === 'object' ? val.cats : {};
+  var clean = {
+    consented: true,
+    score: val.score != null ? clampInt(val.score, 0, 100) : null,
+    distractions: clampInt(val.distractions, 0, 9999),
+    pauses: clampInt(val.pauses, 0, 9999),
+    longestMin: clampInt(val.longestMin, 0, 1440),
+    cats: {
+      studyfa: clampInt(c.studyfa, 0, 1440),
+      video: clampInt(c.video, 0, 1440),
+      pdf: clampInt(c.pdf, 0, 1440),
+      notes: clampInt(c.notes, 0, 1440),
+      other: clampInt(c.other, 0, 1440),
+    },
+  };
+  return JSON.stringify(clean);
+}
+
+function parseFocusReportCell(raw) {
+  var s = String(raw || '').trim();
+  if (!s || s.charAt(0) !== '{') return null;
+  try {
+    var obj = JSON.parse(s);
+    if (!obj || obj.consented !== true) return null;
+    return obj;
+  } catch (e) { return null; }
+}
+
 function writeSetting(ss, key, value) {
   var sh = ensureSheet(ss, SETTINGS_SHEET, ['key', 'value']);
   var vals = sh.getDataRange().getValues();
@@ -196,6 +226,8 @@ function doPost(e) {
     var parkSeatNum = (typeof data.parkSeat === 'number' && data.parkSeat >= 0 && data.parkSeat < 10) ? Math.floor(data.parkSeat) : -1;
     var hasPhotoField = Object.prototype.hasOwnProperty.call(data, 'photoDataUrl') || data.clearPhoto === true;
     var incomingPhoto = data.clearPhoto === true ? '' : sanitizePhotoUrl(data.photoDataUrl);
+    var hasFocusField = Object.prototype.hasOwnProperty.call(data, 'focusReport');
+    var incomingFocus = data.focusReport === null ? '' : sanitizeFocusReport(data.focusReport);
 
     var lessonPairs = [];
     if (data.byLessonMinutes && typeof data.byLessonMinutes === 'object') {
@@ -211,7 +243,7 @@ function doPost(e) {
     var usersSh = ensureSheet(ss, USERS_SHEET, [
       'آخرین آپدیت', 'نام نمایشی', 'مطالعه امروز (دقیقه)', 'استریک (روز)',
       'لیگ', 'رتبه لیگ', 'درس‌های امروز', 'نسخه برنامه', 'شناسه یکتا', 'مشاور',
-      'آواتار', 'در حال مطالعه', 'درس فعلی', 'صندلی پارک', 'عکس پروفایل',
+      'آواتار', 'در حال مطالعه', 'درس فعلی', 'صندلی پارک', 'عکس پروفایل', 'گزارش تمرکز',
     ]);
     var dailySh = ensureSheet(ss, DAILY_SHEET, [
       'تاریخ', 'نام نمایشی', 'مطالعه (دقیقه)', 'استریک (روز)',
@@ -225,7 +257,9 @@ function doPost(e) {
     }
     var existingPhoto = foundUserRow > 0 ? String(uVals[foundUserRow - 1][14] || '') : '';
     var finalPhoto = hasPhotoField ? incomingPhoto : existingPhoto;
-    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel, avatarCode, isStudyingFlag, activeLessonStr, parkSeatNum, finalPhoto];
+    var existingFocus = foundUserRow > 0 ? String(uVals[foundUserRow - 1][15] || '') : '';
+    var finalFocus = hasFocusField ? incomingFocus : existingFocus;
+    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel, avatarCode, isStudyingFlag, activeLessonStr, parkSeatNum, finalPhoto, finalFocus];
     if (foundUserRow > 0) usersSh.getRange(foundUserRow, 1, 1, userRow.length).setValues([userRow]);
     else if (uVals.length < MAX_ROWS_USERS) usersSh.appendRow(userRow);
 
@@ -281,6 +315,7 @@ function doGet() {
         activeLesson: studyFlag && freshLive ? String(vals[i][12] || '') : '',
         parkSeat: vals[i][13] !== '' && vals[i][13] != null ? Number(vals[i][13]) : -1,
         photoUrl: sanitizePhotoUrl(vals[i][14] || ''),
+        focusReport: parseFocusReportCell(vals[i][15] || ''),
       });
     }
     board.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
@@ -366,7 +401,7 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.2',
+    apiVersion: '8.3',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),

@@ -75,14 +75,21 @@
     'کارگر، فک کردی نمی‌بینم؟ ادامه بده!',
   ];
 
+  const MOBIN_LINES = [
+    'جنگه!',
+    'جنگیا کیان؟؟',
+    'آدم حسابیا درس بخونید!',
+    'کلاس انگیزشی منو می‌خواید؟',
+  ];
+
   // Spacious 10 desk coordinates on 320×185 canvas
   const SEATS_ABADI = [
-    { id: 0, x: 56, y: 103 },
+    { id: 0, x: 62, y: 101 },
     { id: 1, x: 112, y: 95 },
     { id: 2, x: 208, y: 95 },
     { id: 3, x: 264, y: 103 },
-    { id: 4, x: 46, y: 148 },
-    { id: 5, x: 104, y: 152 },
+    { id: 4, x: 66, y: 154 },
+    { id: 5, x: 114, y: 156 },
     { id: 6, x: 160, y: 164 },
     { id: 7, x: 216, y: 152 },
     { id: 8, x: 274, y: 148 },
@@ -552,52 +559,81 @@
     }
   }
 
-  // Menacing Boss NPC Mr. Hosseinkhani — exclusively haunts Hadi Kargar!
-  function drawMrHosseinkhani(ctx, cx, by, frame = 0, facing = 1, activeLine = false) {
-    const hover = Math.floor(frame / 5) % 2;
+  // Calm Boss NPC Mr. Hosseinkhani — sleek charcoal/slate (no red glow!), slowly orbits Hadi Kargar
+  function drawMrHosseinkhani(ctx, cx, by, frame = 0, facing = 1) {
+    const hover = Math.floor(frame / 7) % 2;
     const x = Math.round(cx - 9);
-    const y = Math.round(by - 26 - hover);
+    const y = Math.round(by - 25 - hover);
 
-    // Ominous crimson aura pulsing behind him
-    const pulse = 0.24 + (Math.sin(frame * 0.38) + 1) * 0.08;
-    drawGlow(ctx, cx, by - 13, 19, `rgba(220,38,38,${pulse.toFixed(2)})`);
-    px(ctx, cx - 8, by - 1, 16, 3, 'rgba(0,0,0,0.68)');
+    px(ctx, cx - 7, by - 1, 14, 3, 'rgba(0,0,0,0.46)');
 
-    // Floating dark trenchcoat hem + shadow boots
-    px(ctx, x + 3, y + 19, 12, 6, '#050507');
-    px(ctx, x + 4, y + 20, 4, 5, '#0f0f14');
-    px(ctx, x + 10, y + 20, 4, 5, '#0f0f14');
-    // Broad obsidian long trenchcoat with crimson high collar
-    px(ctx, x + 1, y + 9, 16, 12, '#050507');
-    px(ctx, x + 2, y + 10, 14, 10, '#141418');
-    px(ctx, x + 6, y + 10, 6, 9, '#09090b');
-    px(ctx, x + 2, y + 9, 4, 3, '#7f1d1d');
-    px(ctx, x + 12, y + 9, 4, 3, '#7f1d1d');
-    px(ctx, x + 8, y + 11, 2, 7, '#dc2626'); // Blood-red inner stripe
+    // Dark trenchcoat hem + boots
+    px(ctx, x + 3, y + 19, 12, 6, '#090d16');
+    px(ctx, x + 4, y + 20, 4, 5, '#1e293b');
+    px(ctx, x + 10, y + 20, 4, 5, '#1e293b');
+    // Sleek matte charcoal-slate trenchcoat
+    px(ctx, x + 1, y + 9, 16, 12, '#090d16');
+    px(ctx, x + 2, y + 10, 14, 10, '#1e293b');
+    px(ctx, x + 6, y + 10, 6, 9, '#0f172a');
+    px(ctx, x + 2, y + 9, 4, 3, '#334155');
+    px(ctx, x + 12, y + 9, 4, 3, '#334155');
+    px(ctx, x + 8, y + 11, 2, 7, '#64748b');
 
-    // Head in dark shadow + slicked-back jet hair
-    px(ctx, x + 3, y + 1, 12, 9, '#050507');
-    px(ctx, x + 4, y + 2, 10, 7, '#c79a7e'); // Shadowed skin
-    px(ctx, x + 3, y + 0, 12, 4, '#050507');
-    px(ctx, x + 4, y + 0, 10, 2, '#18181b');
-    // Deep shadow across upper face
-    px(ctx, x + 4, y + 2, 10, 4, 'rgba(5,5,7,0.68)');
-    // Piercing glowing crimson eyes!
+    // Head in calm shadow + slicked dark hair
+    px(ctx, x + 3, y + 1, 12, 9, '#090d16');
+    px(ctx, x + 4, y + 2, 10, 7, '#c79a7e');
+    px(ctx, x + 3, y + 0, 12, 4, '#090d16');
+    px(ctx, x + 4, y + 0, 10, 2, '#1f2937');
+    px(ctx, x + 4, y + 2, 10, 3, 'rgba(15,23,42,0.5)');
+    // Sharp cool silver-slate eyes
     const eyeShift = facing >= 0 ? 1 : -1;
-    px(ctx, x + 5 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#ef4444');
-    px(ctx, x + 10 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#ef4444');
-    if (frame % 10 < 7) {
-      px(ctx, x + 6, y + 4, 1, 1, '#fef2f2');
-      px(ctx, x + 11, y + 4, 1, 1, '#fef2f2');
+    px(ctx, x + 5 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#94a3b8');
+    px(ctx, x + 10 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#94a3b8');
+    if (frame % 12 < 8) {
+      px(ctx, x + 6, y + 4, 1, 1, '#f1f5f9');
+      px(ctx, x + 11, y + 4, 1, 1, '#f1f5f9');
     }
-    // Cold stern frown
-    px(ctx, x + 6, y + 7, 6, 1, '#09090b');
-    // Tiny ominous floating red dust sparks while glaring
-    if (activeLine) {
-      const sOff = frame % 4;
-      px(ctx, x - 2, y + 2 + sOff, 2, 2, '#ef4444');
-      px(ctx, x + 17, y + 5 - sOff, 2, 2, '#991b1b');
-    }
+    px(ctx, x + 6, y + 7, 6, 1, '#1e293b');
+  }
+
+  // Stationary Corner Motivational NPC: Mobin Piri standing beside a growing seed ("بذر")!
+  function drawMobinPiri(ctx, cx, by, frame = 0) {
+    const wave = Math.floor(frame / 6) % 2;
+    const x = Math.round(cx - 8);
+    const y = Math.round(by - 23);
+
+    // Shadow under Mobin + soil mound for seed
+    px(ctx, cx - 7, by - 1, 14, 3, 'rgba(0,0,0,0.42)');
+    // Cute soil mound + growing seed sprout right beside him!
+    const sx = cx + 10, sy = by - 2;
+    px(ctx, sx - 4, sy + 1, 9, 3, '#3b2514');
+    px(ctx, sx - 3, sy, 7, 2, '#5c3a21');
+    px(ctx, sx - 1, sy - 1, 3, 2, '#facc15'); // Bright golden seed
+    px(ctx, sx, sy - 5 - (wave ? 1 : 0), 1, 5, '#22c55e');
+    px(ctx, sx - 2, sy - 6 - (wave ? 1 : 0), 2, 2, '#4ade80');
+    px(ctx, sx + 1, sy - 5 - (wave ? 1 : 0), 2, 2, '#86efac');
+
+    // Legs
+    px(ctx, x + 4, y + 17, 3, 6, '#090d16');
+    px(ctx, x + 9, y + 17, 3, 6, '#090d16');
+    px(ctx, x + 5, y + 17, 2, 5, '#1e293b');
+    px(ctx, x + 9, y + 17, 2, 5, '#1e293b');
+    // Warm teal motivational hoodie
+    px(ctx, x + 1, y + 9, 14, 9, '#090d16');
+    px(ctx, x + 2, y + 10, 12, 7, '#0f766e');
+    px(ctx, x + 5, y + 10, 6, 6, '#14b8a6');
+    px(ctx, x + 7, y + 12, 2, 2, '#fde047'); // Coach badge
+    // Raised cheering hand gesturing toward the seed
+    px(ctx, x + 14, y + 8 - wave, 2, 4, '#0f766e');
+    px(ctx, x + 14, y + 7 - wave, 2, 2, '#f1c29b');
+    // Head + neat dark hair + friendly determined eyes + smile
+    px(ctx, x + 2, y + 1, 12, 9, '#090d16');
+    px(ctx, x + 3, y + 2, 10, 7, '#f1c29b');
+    px(ctx, x + 3, y + 0, 10, 3, '#090d16');
+    px(ctx, x + 4, y + 0, 8, 2, '#292524');
+    px(ctx, x + 5, y + 4, 2, 2, '#0f172a');
+    px(ctx, x + 9, y + 4, 2, 2, '#0f172a');
+    px(ctx, x + 6, y + 7, 4, 1, '#9a3412');
   }
 
   function renderAvatarPreview(canvas, avatar) {
@@ -772,7 +808,7 @@
       this.weather = 'none';
       this.onlyOnline = false;
       this.users = [];
-      this.mySeat = 6;
+      this.mySeat = -1;
       this.goalPct = 0;
       this.selectedName = '';
       this.hoveredSeat = -1;
@@ -781,7 +817,12 @@
       this.onSelectSeat = opts.onSelectSeat || (() => {});
 
       this.abadi = { x: 118, y: 122, targetIdx: 0, pauseFrames: 0, facing: 1, line: '', crack: false };
-      this.hosseinkhani = { x: 196, y: 122, angle: 0, facing: -1, line: '', lineTick: 0 };
+      this.hosseinkhani = {
+        x: 196, y: 122, angle: 0, facing: -1, line: '', lineTick: 0,
+        phase: 'present', // 'present' (~18s) -> 'leaving' -> 'away' (~40s calm rest) -> 'entering'
+        phaseFrames: 128,
+        visible: true,
+      };
 
       this.frame = 0;
       this.raf = null;
@@ -821,7 +862,7 @@
         const hit = this._hitTest(x, y);
         if (!hit) { this.selectedName = ''; this.onSelectUser(null); return; }
         if (hit.kind === 'user') { this.selectedName = hit.user.name; this.onSelectUser(hit.user); }
-        else if (hit.kind === 'seat') { this.mySeat = hit.seatId; this.onSelectSeat(hit.seatId); }
+        else if (hit.kind === 'seat') { this.onSelectSeat(hit.seatId); }
       });
     }
 
@@ -831,7 +872,7 @@
       if (next.weather !== undefined) this.weather = next.weather;
       if (next.onlyOnline !== undefined) this.onlyOnline = Boolean(next.onlyOnline);
       if (Array.isArray(next.users)) this.users = next.users;
-      if (typeof next.mySeat === 'number' && next.mySeat >= 0) this.mySeat = next.mySeat % 10;
+      if (typeof next.mySeat === 'number') this.mySeat = next.mySeat >= 0 ? (next.mySeat % 10) : -1;
       if (typeof next.goalPct === 'number') this.goalPct = next.goalPct;
       if (next.selectedName !== undefined) this.selectedName = next.selectedName;
       this.renderOnce();
@@ -850,20 +891,43 @@
 
     _assignSeats(seats) {
       const filtered = this.onlyOnline ? this.users.filter((u) => u.isStudying) : this.users;
+      // Strictly deterministic order across ALL clients (NO `isMe` bias!) so everyone sees the EXACT same seat map!
       const sorted = filtered.slice().sort((a, b) => {
-        if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+        const ac = Number(Boolean(a.parkSeatChosen && typeof a.parkSeat === 'number' && a.parkSeat >= 0));
+        const bc = Number(Boolean(b.parkSeatChosen && typeof b.parkSeat === 'number' && b.parkSeat >= 0));
+        if (ac !== bc) return bc - ac;
         if (a.isStudying !== b.isStudying) return b.isStudying ? 1 : -1;
-        return (b.todayMinutes || 0) - (a.todayMinutes || 0);
+        const td = (b.todayMinutes || 0) - (a.todayMinutes || 0);
+        if (td !== 0) return td;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'fa');
       });
+
+      const capped = sorted.slice(0, seats.length);
       const used = new Set();
-      const placed = [];
-      for (const u of sorted.slice(0, seats.length)) {
+      const placedMap = new Map();
+
+      // Pass 1: Honored explicit chosen seats FIRST so nobody kicks someone off their chosen desk!
+      for (const u of capped) {
         const pref = u.isMe ? this.mySeat : (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1);
-        let sIdx = -1;
-        if (pref >= 0 && pref < seats.length && !used.has(pref)) sIdx = pref;
-        else { for (let i = 0; i < seats.length; i++) if (!used.has(i)) { sIdx = i; break; } }
-        if (sIdx >= 0) { used.add(sIdx); placed.push({ seat: seats[sIdx], user: u }); }
+        if (pref >= 0 && pref < seats.length && !used.has(pref)) {
+          used.add(pref);
+          u.assignedSeat = pref;
+          placedMap.set(u, seats[pref]);
+        }
       }
+      // Pass 2: Place remaining users (unassigned or tie-collided) into first free desk deterministically!
+      for (const u of capped) {
+        if (placedMap.has(u)) continue;
+        for (let i = 0; i < seats.length; i++) {
+          if (!used.has(i)) {
+            used.add(i);
+            u.assignedSeat = i;
+            placedMap.set(u, seats[i]);
+            break;
+          }
+        }
+      }
+      const placed = Array.from(placedMap.entries()).map(([user, seat]) => ({ seat, user }));
       return { placed, used };
     }
 
@@ -899,37 +963,87 @@
     }
 
     _stepHosseinkhani(placed) {
-      if (this.parkId !== 'abadi') { this.hosseinkhani.line = ''; return; }
-      // Exclusively orbit Hadi Kargar (`محمد هادی کارگر` / `کارگر`)!
+      const h = this.hosseinkhani;
+      if (this.parkId !== 'abadi') { h.line = ''; h.visible = false; return; }
       const kargar = placed.find((p) => /کارگر|kargar/i.test(String(p.user?.name || '')))
         || placed.find((p) => /هادی|hadi/i.test(String(p.user?.name || '')));
       const anchorX = kargar ? kargar.seat.x : 160;
       const anchorY = kargar ? kargar.seat.y : 120;
       const rx = kargar ? 36 : 46;
       const ry = kargar ? 14 : 18;
-      this.hosseinkhani.angle = (this.hosseinkhani.angle + 0.19) % (Math.PI * 2);
-      const tx = Math.max(20, Math.min(VW - 20, anchorX + Math.cos(this.hosseinkhani.angle) * rx));
-      const ty = Math.max(82, Math.min(VH - 18, anchorY + Math.sin(this.hosseinkhani.angle) * ry));
-      this.hosseinkhani.x = tx;
-      this.hosseinkhani.y = ty;
-      this.hosseinkhani.facing = anchorX >= tx ? 1 : -1;
-      this.hosseinkhani.lineTick++;
-      if (kargar) {
-        // Immediately replace stale "کجاست" line as soon as Kargar sits down!
-        if (!this.hosseinkhani.line || this.hosseinkhani.line.includes('کجاست')) {
-          const idx = Math.floor(this.hosseinkhani.lineTick / 32) % HOSSEINKHANI_LINES.length;
-          this.hosseinkhani.line = HOSSEINKHANI_LINES[idx];
+      h.lineTick++;
+
+      // Calm resting phase (~40s away so park stays focused & peaceful!)
+      if (h.phase === 'away') {
+        h.visible = false;
+        h.line = '';
+        h.phaseFrames--;
+        if (h.phaseFrames <= 0) {
+          h.phase = 'entering';
+          h.x = VW + 22;
+          h.y = Math.max(88, Math.min(VH - 22, anchorY));
+          h.facing = -1;
+          h.visible = true;
+          h.line = kargar ? 'اومدم سراغت کارگر...' : 'کارگر کجاست...؟ 👀';
+        }
+        return;
+      }
+
+      if (h.phase === 'entering') {
+        h.visible = true;
+        const tx = Math.max(24, Math.min(VW - 24, anchorX + rx));
+        const ty = Math.max(82, Math.min(VH - 18, anchorY));
+        const dx = tx - h.x, dy = ty - h.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 5) {
+          h.angle = 0;
+          h.phase = 'present';
+          h.phaseFrames = 144; // ~18 seconds haunting Kargar, then rests again!
+          h.line = kargar ? HOSSEINKHANI_LINES[Math.floor(h.lineTick / 30) % HOSSEINKHANI_LINES.length] : 'کارگر کجاست...؟ 👀';
         } else {
-          const cycle = this.hosseinkhani.lineTick % 46;
-          if (cycle === 1) {
-            const idx = Math.floor(this.hosseinkhani.lineTick / 46) % HOSSEINKHANI_LINES.length;
-            this.hosseinkhani.line = HOSSEINKHANI_LINES[idx];
-          } else if (cycle > 36) {
-            this.hosseinkhani.line = '';
-          }
+          h.x += (dx / dist) * 2.2;
+          h.y += (dy / dist) * 2.2;
+          h.facing = dx >= 0 ? 1 : -1;
+        }
+        return;
+      }
+
+      if (h.phase === 'leaving') {
+        h.visible = true;
+        const exitX = VW + 28;
+        const dx = exitX - h.x;
+        h.x += Math.max(2.0, Math.min(2.6, dx * 0.14));
+        h.facing = 1;
+        if (h.x > VW + 18) {
+          h.visible = false;
+          h.line = '';
+          h.phase = 'away';
+          h.phaseFrames = 320; // ~40 seconds resting quietly off-screen!
+        }
+        return;
+      }
+
+      // Active haunting phase ('present') — slowly & calmly orbits Hadi Kargar!
+      h.visible = true;
+      h.angle = (h.angle + 0.065) % (Math.PI * 2);
+      h.x = Math.max(20, Math.min(VW - 20, anchorX + Math.cos(h.angle) * rx));
+      h.y = Math.max(82, Math.min(VH - 18, anchorY + Math.sin(h.angle) * ry));
+      h.facing = anchorX >= h.x ? 1 : -1;
+      if (kargar) {
+        if (!h.line || h.line.includes('کجاست') || h.line.includes('اومدم')) {
+          h.line = HOSSEINKHANI_LINES[Math.floor(h.lineTick / 32) % HOSSEINKHANI_LINES.length];
+        } else {
+          const cycle = h.lineTick % 46;
+          if (cycle === 1) h.line = HOSSEINKHANI_LINES[Math.floor(h.lineTick / 46) % HOSSEINKHANI_LINES.length];
+          else if (cycle > 36) h.line = '';
         }
       } else {
-        this.hosseinkhani.line = this.hosseinkhani.lineTick % 60 < 26 ? 'کارگر کجاست...؟ 👀' : '';
+        h.line = h.lineTick % 60 < 26 ? 'کارگر کجاست...؟ 👀' : '';
+      }
+      h.phaseFrames--;
+      if (h.phaseFrames <= 0) {
+        h.phase = 'leaving';
+        h.line = kargar ? 'برمی‌گردم کارگر... حواسم هست!' : '';
       }
     }
 
@@ -1158,8 +1272,14 @@
       for (const seat of orderedSeats) {
         const user = seatToUser.get(seat.id) || null;
         if (!user) {
-          drawDesk(ctx, seat.x, seat.y, { pal, empty: true, hovered: this.hoveredSeat === seat.id, frame: f });
-          this.hitBoxes.push({ kind: 'seat', seatId: seat.id, x: seat.x - 15, y: seat.y - 12, w: 30, h: 18 });
+          const isHov = this.hoveredSeat === seat.id;
+          drawDesk(ctx, seat.x, seat.y, { pal, empty: true, hovered: isHov, frame: f });
+          if (isHov) {
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(seat.x - 14, seat.y - 10, 28, 14);
+          }
+          this.hitBoxes.push({ kind: 'seat', seatId: seat.id, x: seat.x - 19, y: seat.y - 16, w: 38, h: 26 });
           continue;
         }
         drawCharacter(ctx, seat.x, seat.y + 4, user.avatar || defaultAvatarFor(user.name), {
@@ -1185,11 +1305,21 @@
           user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'ناظر پارک با شلاق!', todayMinutes: 0, lessonsText: 'حواسش به همه دانش‌آموزای کلاس هست 😄', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
           x: this.abadi.x - 10, y: this.abadi.y - 24, w: 20, h: 26,
         });
-        drawMrHosseinkhani(ctx, this.hosseinkhani.x, this.hosseinkhani.y, f, this.hosseinkhani.facing, Boolean(this.hosseinkhani.line));
+        if (this.hosseinkhani.visible) {
+          drawMrHosseinkhani(ctx, this.hosseinkhani.x, this.hosseinkhani.y, f, this.hosseinkhani.facing);
+          this.hitBoxes.push({
+            kind: 'user',
+            user: { name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'ناظر آرامِ هادی کارگر', todayMinutes: 0, lessonsText: 'با سرعت آروم یه مدت دور هادی کارگر می‌چرخه و بعد می‌ره استراحت 👀', streakDays: 0, avatar: { skin: 2, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
+            x: this.hosseinkhani.x - 11, y: this.hosseinkhani.y - 27, w: 22, h: 29,
+          });
+        }
+        // Stationary corner motivational NPC: Mobin Piri next to the growing seed!
+        const mx = 18, my = 134;
+        drawMobinPiri(ctx, mx, my, f);
         this.hitBoxes.push({
           kind: 'user',
-          user: { name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'ناظر مخوفِ هادی کارگر!', todayMinutes: 0, lessonsText: 'همش دور هادی کارگر می‌چرخه — حواسش به کوچک‌ترین خطاست 👀', streakDays: 0, avatar: { skin: 2, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
-          x: this.hosseinkhani.x - 11, y: this.hosseinkhani.y - 27, w: 22, h: 29,
+          user: { name: 'مبین پیری', isNpc: true, isStudying: true, activeLesson: 'مربی انگیزشی کنار بذر!', todayMinutes: 0, lessonsText: 'ثابت گوشه پارک کنار بذر — همیشه آماده کلاس انگیزشی! 🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 0, outfitStyle: 0, eyes: 2, accessory: 0, pet: 0 } },
+          x: mx - 10, y: my - 24, w: 26, h: 26,
         });
       }
 
@@ -1231,6 +1361,34 @@
       const ui = this.canvas.width / 640; // 2.0 at 1280×740
       out.textAlign = 'center';
       out.textBaseline = 'middle';
+
+      const fa = (x) => String(x).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+      // Subtle hovered empty desk badge (`بشین • میز X`) so users know desks are clickable & synced!
+      if (this.hoveredSeat >= 0) {
+        const hs = seats.find((s) => s.id === this.hoveredSeat);
+        if (hs) {
+          const hx = Math.round(hs.x * sx);
+          const hy = Math.round((hs.y - 14) * sy);
+          const txt = `بشین • میز ${fa(hs.id + 1)}`;
+          out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          const hw = out.measureText(txt).width + Math.round(18 * ui);
+          const hh = Math.round(20 * ui);
+          const drawHx = Math.max(hw / 2 + 6, Math.min(this.canvas.width - hw / 2 - 6, hx));
+          out.save();
+          out.shadowColor = 'rgba(0,0,0,0.6)';
+          out.shadowBlur = Math.round(4 * ui);
+          out.fillStyle = 'rgba(6,78,59,0.96)';
+          out.beginPath(); out.roundRect(drawHx - hw / 2, hy - hh / 2, hw, hh, Math.round(7 * ui)); out.fill();
+          out.restore();
+          out.strokeStyle = '#34d399';
+          out.lineWidth = Math.max(1.4, 1.6 * ui);
+          out.stroke();
+          out.fillStyle = '#ecfdf5';
+          out.direction = 'rtl';
+          out.fillText(txt, drawHx, hy + Math.round(0.6 * ui));
+          out.direction = 'ltr';
+        }
+      }
 
       for (const { seat, user } of placed) {
         const lx = Math.round(seat.x * sx);
@@ -1335,47 +1493,94 @@
           out.direction = 'ltr';
         }
 
-        // Menacing Mr. Hosseinkhani crimson name badge + dark scary comic bubble!
+        // Calm Mr. Hosseinkhani slate badge + dark-slate comic bubble (NO red glow!)
+        if (this.hosseinkhani.visible) {
         const hx = Math.round(this.hosseinkhani.x * sx);
         const hy = Math.round(this.hosseinkhani.y * sy);
         out.font = `800 ${Math.round(11 * ui)}px Vazirmatn, Tahoma, sans-serif`;
         const hnw = out.measureText('آقای حسینخانی').width + Math.round(16 * ui);
         const hnh = Math.round(19 * ui);
         const hDrawX = Math.max(hnw / 2 + 6, Math.min(this.canvas.width - hnw / 2 - 6, hx));
-        const hDrawY = hy + Math.round(17 * ui);
+        const hDrawY = hy + Math.round(13 * ui);
         out.save();
-        out.shadowColor = 'rgba(220,38,38,0.65)';
-        out.shadowBlur = Math.round(6 * ui);
-        out.fillStyle = 'rgba(10,5,8,0.96)';
+        out.shadowColor = 'rgba(0,0,0,0.55)';
+        out.shadowBlur = Math.round(4 * ui);
+        out.fillStyle = 'rgba(15,23,42,0.95)';
         out.beginPath(); out.roundRect(hDrawX - hnw / 2, hDrawY - hnh / 2, hnw, hnh, Math.round(6 * ui)); out.fill();
         out.restore();
-        out.strokeStyle = '#ef4444'; out.lineWidth = Math.max(1.5, 1.7 * ui); out.stroke();
-        out.fillStyle = '#fca5a5';
+        out.strokeStyle = '#64748b'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
+        out.fillStyle = '#e2e8f0';
         out.fillText('آقای حسینخانی', hDrawX, hDrawY + Math.round(0.5 * ui));
 
         if (this.hosseinkhani.line) {
-          out.font = `900 ${Math.round(13 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          out.font = `800 ${Math.round(12.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
           const hbtxt = this.hosseinkhani.line;
-          const hbw = Math.min(this.canvas.width - 28, out.measureText(hbtxt).width + Math.round(28 * ui));
-          const hbh = Math.round(31 * ui);
+          const hbw = Math.min(this.canvas.width - 28, out.measureText(hbtxt).width + Math.round(26 * ui));
+          const hbh = Math.round(30 * ui);
           const hbx = Math.max(hbw / 2 + 10, Math.min(this.canvas.width - hbw / 2 - 10, hx));
           const hby = Math.max(Math.round(30 * ui), hy - Math.round(92 * ui));
           out.save();
-          out.shadowColor = 'rgba(220,38,38,0.6)';
-          out.shadowBlur = Math.round(8 * ui);
-          out.fillStyle = 'rgba(15,6,10,0.97)';
-          out.beginPath(); out.roundRect(hbx - hbw / 2, hby - hbh / 2, hbw, hbh, Math.round(12 * ui)); out.fill();
+          out.shadowColor = 'rgba(0,0,0,0.55)';
+          out.shadowBlur = Math.round(6 * ui);
+          out.fillStyle = 'rgba(15,23,42,0.96)';
+          out.beginPath(); out.roundRect(hbx - hbw / 2, hby - hbh / 2, hbw, hbh, Math.round(11 * ui)); out.fill();
           out.restore();
-          out.strokeStyle = '#ef4444';
-          out.lineWidth = Math.max(2, 2.2 * ui);
+          out.strokeStyle = '#64748b';
+          out.lineWidth = Math.max(1.6, 1.8 * ui);
           out.stroke();
           out.beginPath();
           const hTailX = Math.max(hbx - hbw / 2 + 16, Math.min(hbx + hbw / 2 - 16, hx));
           out.moveTo(hTailX - 7 * ui, hby + hbh / 2 - 1); out.lineTo(hTailX, hby + hbh / 2 + 8 * ui); out.lineTo(hTailX + 7 * ui, hby + hbh / 2 - 1);
           out.closePath(); out.fill();
-          out.fillStyle = '#fecaca';
+          out.fillStyle = '#f1f5f9';
           out.direction = 'rtl';
           out.fillText(hbtxt, hbx, hby + Math.round(0.6 * ui));
+          out.direction = 'ltr';
+        }
+        }
+
+        // Mobin Piri corner NPC badge + motivational comic bubble cycling his 4 quotes!
+        const mx = Math.round(18 * sx);
+        const my = Math.round(134 * sy);
+        out.font = `800 ${Math.round(10.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+        const mnw = out.measureText('مبین پیری').width + Math.round(14 * ui);
+        const mnh = Math.round(18 * ui);
+        const mDrawX = Math.max(mnw / 2 + 6, Math.min(this.canvas.width - mnw / 2 - 6, mx));
+        const mDrawY = my + Math.round(15 * ui);
+        out.save();
+        out.shadowColor = 'rgba(0,0,0,0.55)';
+        out.shadowBlur = Math.round(4 * ui);
+        out.fillStyle = 'rgba(4,47,46,0.95)';
+        out.beginPath(); out.roundRect(mDrawX - mnw / 2, mDrawY - mnh / 2, mnw, mnh, Math.round(6 * ui)); out.fill();
+        out.restore();
+        out.strokeStyle = '#2dd4bf'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
+        out.fillStyle = '#99f6e4';
+        out.fillText('مبین پیری', mDrawX, mDrawY + Math.round(0.5 * ui));
+
+        const mobinPhase = f % 48;
+        if (mobinPhase < 34) {
+          const mbtxt = MOBIN_LINES[Math.floor(f / 48) % MOBIN_LINES.length];
+          out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          const mbw = Math.min(this.canvas.width - 28, out.measureText(mbtxt).width + Math.round(22 * ui));
+          const mbh = Math.round(27 * ui);
+          const mbx = Math.max(mbw / 2 + 8, Math.min(this.canvas.width - mbw / 2 - 8, mx + Math.round(24 * ui)));
+          const mby = Math.max(Math.round(28 * ui), my - Math.round(68 * ui));
+          out.save();
+          out.shadowColor = 'rgba(0,0,0,0.5)';
+          out.shadowBlur = Math.round(5 * ui);
+          out.fillStyle = 'rgba(4,47,46,0.96)';
+          out.beginPath(); out.roundRect(mbx - mbw / 2, mby - mbh / 2, mbw, mbh, Math.round(10 * ui)); out.fill();
+          out.restore();
+          out.strokeStyle = '#2dd4bf';
+          out.lineWidth = Math.max(1.5, 1.7 * ui);
+          out.stroke();
+          out.beginPath();
+          const mTailX = Math.max(mbx - mbw / 2 + 12, Math.min(mbx + mbw / 2 - 12, mx));
+          out.moveTo(mTailX - 6 * ui, mby + mbh / 2 - 1); out.lineTo(mTailX, mby + mbh / 2 + 7 * ui); out.lineTo(mTailX + 6 * ui, mby + mbh / 2 - 1);
+          out.closePath(); out.fill();
+          out.fillStyle = '#ccfbf1';
+          out.direction = 'rtl';
+          out.fillText(mbtxt, mbx, mby + Math.round(0.5 * ui));
           out.direction = 'ltr';
         }
       }
