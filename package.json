@@ -1,7 +1,7 @@
 {
   "name": "studyfa-island",
   "productName": "Studyfa Island",
-  "version": "8.4.1",
+  "version": "8.4.2",
   "description": "داینامیک آیلند اختصاصی استادیفا — ساخته‌شده توسط Arshnous",
   "author": {
     "name": "Arshnous"
@@ -60,7 +60,11 @@
           "ggml.dll",
           "ggml-base.dll",
           "ggml-cpu.dll",
-          "SDL2.dll"
+          "SDL2.dll",
+          "vcruntime140.dll",
+          "vcruntime140_1.dll",
+          "msvcp140.dll",
+          "vcomp140.dll"
         ]
       }
     ],

@@ -35,6 +35,11 @@ jobs:
           $cli = Get-ChildItem -Path $ext -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
           if (-not $cli) { throw "whisper-cli.exe not found inside whisper-bin-x64.zip!" }
           Copy-Item -Path (Join-Path $cli.DirectoryName "*") -Destination $dest -Force
+          foreach ($dll in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "vcomp140.dll")) {
+            $sysDll = Join-Path "$env:SystemRoot\System32" $dll
+            if (Test-Path $sysDll) { Copy-Item -Path $sysDll -Destination $dest -Force }
+            else { Write-Warning "System32 missing $dll" }
+          }
           Get-ChildItem $dest | Select-Object Name, Length
 
       - name: Install dependencies

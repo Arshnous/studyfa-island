@@ -379,6 +379,7 @@ html, body {
 .island.auto-hide[data-mode="timer"]:not(:hover) { opacity: 0.64; }
 
 .island[data-mode="hub"] { inline-size: 516px; border-radius: 32px; }
+.island[data-mode="hub"].is-park-tab { inline-size: 576px; }
 .island[data-mode="ask"] { inline-size: 468px; border-radius: 28px; }
 .island[data-mode="guard"] { inline-size: 484px; border-radius: 28px; border-color: rgba(251, 191, 36, 0.5); }
 .island[data-mode="update"] { inline-size: 484px; border-radius: 28px; border-color: rgba(52, 211, 153, 0.55); }
@@ -1224,22 +1225,57 @@ kbd {
 .about-card code { font-family: Consolas, monospace; font-size: 10.5px; direction: ltr; display: inline-block; }
 
 .voice-banner {
-  display: flex; flex-direction: column; gap: 7px;
-  padding: 9px 11px; margin-bottom: 8px;
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 7px 10px; margin-bottom: 6px;
   border-radius: 13px;
   background: var(--accent-bg);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 }
-.vb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.vb-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.vb-copy strong { font-size: 11.5px; font-weight: 800; color: var(--text); }
-.vb-copy .sub { font-size: 10px; color: var(--muted); line-height: 1.4; }
+.vb-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vb-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.vb-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vb-copy strong { font-size: 11px; font-weight: 800; color: var(--text); }
+.vb-copy .sub { font-size: 9.5px; color: var(--muted); line-height: 1.35; }
+.vb-foot { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--muted); flex-wrap: wrap; }
+.vb-link {
+  border: 0; background: transparent; padding: 0; color: var(--accent);
+  font-family: inherit; font-size: 9.5px; font-weight: 700; cursor: pointer;
+}
+.vb-link:hover { text-decoration: underline; }
+.vb-err { display: block; font-size: 9.7px; font-weight: 700; color: var(--danger); line-height: 1.4; }
+.mic-setup-box {
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px dashed var(--border-soft);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.mic-setup-box .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+.mic-setup-box select {
+  flex: 1; max-width: 260px; min-width: 170px;
+  padding: 6px 10px; border-radius: 10px;
+  background: var(--surface-2, rgba(255,255,255,0.06));
+  border: 1px solid var(--border);
+  color: var(--text); font-family: inherit; font-size: 11px; font-weight: 700;
+  outline: none; cursor: pointer;
+}
+.mic-setup-box select option { background: #141820; color: #f1f5f9; }
+.mic-test-row { display: flex; align-items: center; gap: 8px; }
+.mic-meter {
+  flex: 1; height: 8px; border-radius: 999px;
+  background: rgba(127, 127, 127, 0.22); overflow: hidden;
+  border: 1px solid var(--border-soft);
+}
+.mic-meter i {
+  display: block; width: 0%; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #22c55e);
+  transition: width 70ms linear;
+}
+.mic-test-hint { margin: 0 !important; font-size: 9.6px !important; line-height: 1.4; }
 .btn-solid:disabled, .btn-soft:disabled { opacity: 0.6; cursor: default; }
 
 /* ---------------------------------------------------------------------------
    Pixel-Art Study Park (Abadi + Public/Studyfa) & Character Builder
    --------------------------------------------------------------------------- */
-.park-card { padding: 10px; gap: 8px; }
+.park-card { padding: 8px 9px; gap: 7px; }
 .park-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .park-switch { display: inline-flex; padding: 2px; border-radius: 10px; background: rgba(127, 127, 127, 0.14); border: 1px solid var(--border-soft); gap: 2px; }
 .park-sw {
@@ -1260,6 +1296,7 @@ kbd {
   white-space: nowrap; opacity: 0.92;
 }
 .park-canvas-wrap {
+  position: relative;
   width: 100%; border-radius: 14px; overflow: hidden;
   border: 1px solid var(--border);
   background: #0b1026;
@@ -1268,6 +1305,105 @@ kbd {
 .park-canvas {
   display: block; width: 100%; height: auto;
   aspect-ratio: 320 / 185;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+/* Crisp vector DirectWrite HTML overlay for ALL Park Persian badges & bubbles (zero canvas blur!) */
+.park-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  direction: rtl;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  -webkit-font-smoothing: subpixel-antialiased;
+  text-rendering: optimizeLegibility;
+}
+.pk-ov-badge,
+.pk-ov-top,
+.pk-ov-npc,
+.pk-ov-hover {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  line-height: 1.25;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.62);
+  letter-spacing: 0;
+}
+.pk-ov-badge {
+  font-size: 10.2px; font-weight: 800; color: #f1f5f9;
+  background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(148, 163, 184, 0.45);
+  padding: 2px 6.5px;
+  z-index: 4;
+}
+.pk-ov-badge.is-studying { color: #ffffff; border-color: rgba(52, 211, 153, 0.55); }
+.pk-ov-badge.is-me { background: rgba(6, 78, 59, 0.95); border-color: #34d399; color: #ecfdf5; }
+.pk-ov-top {
+  font-size: 10.2px; font-weight: 900; color: #f1f5f9;
+  background: rgba(15, 23, 42, 0.94); border: 1.2px solid #94a3b8;
+  padding: 2px 7px; border-radius: 7px;
+  z-index: 5;
+}
+.pk-ov-top.is-studying { background: rgba(4, 40, 28, 0.96); border-color: #34d399; color: #6ee7b7; }
+.pk-ov-npc {
+  font-size: 9.8px; font-weight: 900; padding: 1.5px 6.5px;
+  z-index: 6;
+}
+.pk-ov-npc.abadi { background: rgba(127, 29, 29, 0.96); border: 1.2px solid #fbbf24; color: #fef08a; }
+.pk-ov-npc.farh { background: rgba(6, 78, 59, 0.96); border: 1.2px solid #fbbf24; color: #fef08a; }
+.pk-ov-npc.mobin { background: rgba(4, 47, 46, 0.96); border: 1.2px solid #2dd4bf; color: #99f6e4; }
+.pk-ov-hover {
+  font-size: 10.5px; font-weight: 800; color: #ecfdf5;
+  background: rgba(6, 78, 59, 0.96); border: 1.3px solid #34d399;
+  padding: 2.5px 8px; border-radius: 7px;
+  z-index: 10;
+}
+.pk-ov-bubble {
+  position: absolute;
+  max-width: 72%;
+  padding: 6px 10px;
+  border-radius: 11px;
+  font-size: 11.4px;
+  font-weight: 800;
+  line-height: 1.48;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+  z-index: 12;
+  white-space: normal;
+  word-break: break-word;
+}
+.pk-ov-bubble.with-pill { padding-top: 9px; }
+.pk-ov-bubble .pk-ov-pill {
+  position: absolute;
+  top: -8.5px; right: 9px;
+  font-size: 8.8px; font-weight: 900; line-height: 1.2;
+  padding: 1.5px 7px; border-radius: 999px;
+  white-space: nowrap;
+}
+.pk-ov-bubble.abadi { background: rgba(254, 243, 199, 0.98); border: 1.6px solid #92400e; color: #451a03; font-size: 10.8px; max-width: 58%; }
+.pk-ov-bubble.mobin { background: rgba(4, 47, 46, 0.97); border: 1.4px solid #2dd4bf; color: #ccfbf1; font-size: 10.4px; padding: 4px 8px; max-width: 38%; }
+.pk-ov-bubble.farh { background: rgba(255, 253, 245, 0.99); border: 1.6px solid #0f766e; color: #064e3b; z-index: 14; }
+.pk-ov-bubble.farh .pk-ov-pill { background: #065f46; border: 1px solid #0f766e; color: #fef08a; }
+.pk-ov-bubble.kargar { background: rgba(240, 249, 255, 0.99); border: 1.6px solid #0284c7; color: #0c4a6e; z-index: 14; }
+.pk-ov-bubble.kargar .pk-ov-pill { background: #0369a1; border: 1px solid #0284c7; color: #e0f2fe; }
+.pk-ov-tail {
+  position: absolute;
+  bottom: -6px;
+  width: 9px; height: 9px;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 1.6px solid; border-bottom: 1.6px solid;
+  background: inherit; border-color: inherit;
+}
+.pk-ov-bubble.is-below .pk-ov-tail {
+  bottom: auto;
+  top: -6px;
+  border-right: none; border-bottom: none;
+  border-left: 1.6px solid; border-top: 1.6px solid;
+}
+.pk-ov-bubble.is-below.with-pill .pk-ov-pill {
+  top: auto;
+  bottom: -9px;
 }
 .park-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9.8px; color: var(--muted); }
 .park-hint #parkPlantTag { color: var(--accent); font-weight: 800; white-space: nowrap; }

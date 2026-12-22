@@ -1046,6 +1046,8 @@
     constructor(canvas, opts = {}) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
+      this.overlay = opts.overlay || (canvas.parentElement ? canvas.parentElement.querySelector('.park-overlay') : null);
+      this.lastOverlayKey = '';
       this.off = document.createElement('canvas');
       this.off.width = VW; this.off.height = VH;
       this.octx = this.off.getContext('2d');
@@ -1633,71 +1635,41 @@
       vig.addColorStop(1, pal.isNight ? 'rgba(4,7,18,0.38)' : 'rgba(10,20,16,0.16)');
       ctx.fillStyle = vig; ctx.fillRect(0, 0, VW, VH);
 
-      // 8. Integer 4× Crisp Pixel-Art Scale + High-DPI Sharp Vector Persian Badges & Comic Bubble!
+      // 8. Integer Crisp Pixel-Art Scale (pixel world ONLY — ALL Persian text renders in razor-sharp vector HTML #parkOverlay!)
       const out = this.ctx;
       out.imageSmoothingEnabled = false;
       out.clearRect(0, 0, this.canvas.width, this.canvas.height);
       out.drawImage(this.off, 0, 0, this.canvas.width, this.canvas.height);
 
-      const sx = this.canvas.width / VW;
-      const sy = this.canvas.height / VH;
-      const ui = this.canvas.width / 640; // 2.0 at 1280×740
-      out.textAlign = 'center';
-      out.textBaseline = 'middle';
+      if (this.overlay) {
+        this._renderOverlay(seats, placed, f);
+      }
+    }
 
+    _renderOverlay(seats, placed, f) {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const fa = (x) => String(x).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-      // Subtle hovered empty desk badge (`بشین • میز X`) so users know desks are clickable & synced!
+      const clampPct = (v, lo = 9, hi = 91) => Math.max(lo, Math.min(hi, v));
+      const pctX = (vx) => ((vx / VW) * 100).toFixed(2);
+      const pctY = (vy) => ((vy / VH) * 100).toFixed(2);
+
+      const parts = [];
+
+      // Hovered empty desk pill
       if (this.hoveredSeat >= 0) {
         const hs = seats.find((s) => s.id === this.hoveredSeat);
         if (hs) {
-          const hx = Math.round(hs.x * sx);
-          const hy = Math.round((hs.y - 14) * sy);
-          const txt = `بشین • میز ${fa(hs.id + 1)}`;
-          out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const hw = out.measureText(txt).width + Math.round(18 * ui);
-          const hh = Math.round(20 * ui);
-          const drawHx = Math.max(hw / 2 + 6, Math.min(this.canvas.width - hw / 2 - 6, hx));
-          out.save();
-          out.shadowColor = 'rgba(0,0,0,0.6)';
-          out.shadowBlur = Math.round(4 * ui);
-          out.fillStyle = 'rgba(6,78,59,0.96)';
-          out.beginPath(); out.roundRect(drawHx - hw / 2, hy - hh / 2, hw, hh, Math.round(7 * ui)); out.fill();
-          out.restore();
-          out.strokeStyle = '#34d399';
-          out.lineWidth = Math.max(1.4, 1.6 * ui);
-          out.stroke();
-          out.fillStyle = '#ecfdf5';
-          out.direction = 'rtl';
-          out.fillText(txt, drawHx, hy + Math.round(0.6 * ui));
-          out.direction = 'ltr';
+          parts.push(`<div class="pk-ov-hover" style="left:${pctX(hs.x)}%;top:${pctY(hs.y - 16)}%;">بشین • میز ${fa(hs.id + 1)}</div>`);
         }
       }
 
+      // Seated users: crisp name pill + crisp top lesson/time pill
       for (const { seat, user } of placed) {
-        const lx = Math.round(seat.x * sx);
-        const ly = Math.round((seat.y + 11) * sy);
-        const fullTag = String(user.name || '').trim();
-        out.font = `800 ${Math.round(12.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-        const tw = Math.max(Math.round(48 * ui), out.measureText(fullTag).width + Math.round(18 * ui));
-        const th = Math.round(21 * ui);
-        const drawLx = Math.max(tw / 2 + 6, Math.min(this.canvas.width - tw / 2 - 6, lx));
-        out.save();
-        out.shadowColor = 'rgba(0,0,0,0.65)';
-        out.shadowBlur = Math.round(4 * ui);
-        out.fillStyle = user.isMe ? 'rgba(6,78,59,0.96)' : (user.isStudying ? 'rgba(9,13,24,0.95)' : 'rgba(15,23,42,0.90)');
-        out.beginPath(); out.roundRect(drawLx - tw / 2, ly - th / 2, tw, th, Math.round(7 * ui)); out.fill();
-        out.restore();
-        if (this.selectedName === user.name || user.isMe) {
-          out.strokeStyle = '#34d399';
-          out.lineWidth = Math.max(1.5, 1.8 * ui);
-          out.stroke();
-        } else {
-          out.strokeStyle = user.isStudying ? 'rgba(52,211,153,0.45)' : 'rgba(148,163,184,0.38)';
-          out.lineWidth = Math.max(1, 1.1 * ui);
-          out.stroke();
-        }
-        out.fillStyle = user.isStudying ? '#ffffff' : '#e2e8f0';
-        out.fillText(fullTag, drawLx, ly + Math.round(0.6 * ui));
+        const nameCls = `pk-ov-badge${user.isStudying ? ' is-studying' : ''}${user.isMe || this.selectedName === user.name ? ' is-me' : ''}`;
+        const nameLeft = clampPct((seat.x / VW) * 100, 12, 88).toFixed(2);
+        const nameTop = pctY(seat.y + 11.5);
+        parts.push(`<div class="${nameCls}" style="left:${nameLeft}%;top:${nameTop}%;">${esc(String(user.name || '').trim())}</div>`);
 
         const faTime = user.isStudying
           ? (formatElapsedShort(user.elapsed) || formatStudyBadgeTime(user.todayMinutes))
@@ -1710,263 +1682,107 @@
           ? ['مکث', user.activeLesson, faTime].filter(Boolean).join(' • ')
           : faTime;
         if (topLabel) {
-          const bTxt = String(topLabel).trim();
-          const isKargarWithTeacher = Boolean(this.farhangian.visible && Math.abs(seat.x - this.farhangian.kargarX) < 1 && Math.abs(seat.y - this.farhangian.kargarY) < 1);
-          const by = Math.round((seat.y - (isKargarWithTeacher ? 45 : 31)) * sy);
-          out.font = `900 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const bw = Math.max(Math.round(46 * ui), out.measureText(bTxt).width + Math.round(20 * ui));
-          const bh = Math.round(22 * ui);
-          const drawBx = Math.max(bw / 2 + 6, Math.min(this.canvas.width - bw / 2 - 6, lx));
-          out.save();
-          out.shadowColor = 'rgba(0,0,0,0.72)';
-          out.shadowBlur = Math.round(5 * ui);
-          out.fillStyle = user.isStudying ? 'rgba(4,40,28,0.96)' : 'rgba(15,23,42,0.93)';
-          out.beginPath(); out.roundRect(drawBx - bw / 2, by - bh / 2, bw, bh, Math.round(8 * ui)); out.fill();
-          out.restore();
-          out.strokeStyle = user.isStudying ? '#34d399' : '#94a3b8';
-          out.lineWidth = Math.max(1.5, 1.8 * ui);
-          out.stroke();
-          out.fillStyle = user.isStudying ? '#6ee7b7' : '#f1f5f9';
-          out.direction = 'rtl';
-          out.fillText(bTxt, drawBx, by + Math.round(0.8 * ui));
-          out.direction = 'ltr';
+          const isKargarWithTeacher = Boolean(
+            this.farhangian.visible &&
+            Math.abs(seat.x - this.farhangian.kargarX) < 1 &&
+            Math.abs(seat.y - this.farhangian.kargarY) < 1
+          );
+          const topY = seat.y - (isKargarWithTeacher ? 45 : 31);
+          const topCls = `pk-ov-top${user.isStudying ? ' is-studying' : ''}`;
+          parts.push(`<div class="${topCls}" style="left:${clampPct((seat.x / VW) * 100, 14, 86).toFixed(2)}%;top:${pctY(topY)}%;">${esc(topLabel)}</div>`);
         }
       }
 
-      if (this.parkId === 'abadi') {
-        const ax = Math.round(this.abadi.x * sx);
-        const ay = Math.round(this.abadi.y * sy);
-        out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-        const nw = out.measureText('آقای ابدی').width + Math.round(16 * ui);
-        const nh = Math.round(19 * ui);
-        const nDrawX = Math.max(nw / 2 + 6, Math.min(this.canvas.width - nw / 2 - 6, ax));
-        const nDrawY = ay + Math.round(16 * ui);
-        out.save();
-        out.shadowColor = 'rgba(0,0,0,0.68)';
-        out.shadowBlur = Math.round(4 * ui);
-        out.fillStyle = 'rgba(127,29,29,0.96)';
-        out.beginPath(); out.roundRect(nDrawX - nw / 2, nDrawY - nh / 2, nw, nh, Math.round(6 * ui)); out.fill();
-        out.restore();
-        out.strokeStyle = '#fbbf24'; out.lineWidth = Math.max(1.4, 1.6 * ui); out.stroke();
-        out.fillStyle = '#fef08a';
-        out.fillText('آقای ابدی', nDrawX, nDrawY + Math.round(0.5 * ui));
+      const placeBubble = ({ cls, text, speaker = '', anchorVx, bottomVy, topVy = null }) => {
+        const axPct = (anchorVx / VW) * 100;
+        const below = topVy !== null;
+        const vStyle = below
+          ? `top:${Math.max(8, Math.min(82, (topVy / VH) * 100)).toFixed(2)}%;`
+          : `bottom:${(100 - Math.max(12, Math.min(92, (bottomVy / VH) * 100))).toFixed(2)}%;`;
+        let posStyle;
+        let tailLeft = '50%';
+        if (axPct < 24) {
+          posStyle = `left:2.2%;${vStyle}transform:none;`;
+          tailLeft = `${Math.max(10, Math.min(72, axPct * 1.4)).toFixed(1)}%`;
+        } else if (axPct > 76) {
+          posStyle = `right:2.2%;${vStyle}transform:none;`;
+          tailLeft = `${Math.max(24, Math.min(88, 100 - (100 - axPct) * 1.6)).toFixed(1)}%`;
+        } else {
+          posStyle = `left:${axPct.toFixed(2)}%;${vStyle}transform:translateX(-50%);`;
+          tailLeft = '50%';
+        }
+        const pillHtml = speaker ? `<span class="pk-ov-pill">${esc(speaker)}</span>` : '';
+        parts.push(
+          `<div class="pk-ov-bubble ${cls}${speaker ? ' with-pill' : ''}${below ? ' is-below' : ''}" style="${posStyle}">` +
+          `${pillHtml}${esc(text)}` +
+          `<span class="pk-ov-tail" style="left:${tailLeft};"></span></div>`
+        );
+      };
 
+      if (this.parkId === 'abadi') {
+        // Mr. Abadi badge & bubble
+        const ax = Math.round(this.abadi.x);
+        const ay = Math.round(this.abadi.y);
+        parts.push(`<div class="pk-ov-npc abadi" style="left:${clampPct((ax / VW) * 100, 10, 90).toFixed(2)}%;top:${pctY(ay + 9)}%;">آقای ابدی</div>`);
         if (this.abadi.line) {
-          out.font = `800 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const btxt = this.abadi.line;
-          const bw = Math.min(this.canvas.width - 28, out.measureText(btxt).width + Math.round(28 * ui));
-          const bh = Math.round(32 * ui);
-          const bx = Math.max(bw / 2 + 10, Math.min(this.canvas.width - bw / 2 - 10, ax));
-          const by = Math.max(Math.round(32 * ui), ay - Math.round(70 * ui));
-          out.save();
-          out.shadowColor = 'rgba(0,0,0,0.55)';
-          out.shadowBlur = Math.round(6 * ui);
-          out.fillStyle = 'rgba(254,243,199,0.98)';
-          out.beginPath(); out.roundRect(bx - bw / 2, by - bh / 2, bw, bh, Math.round(12 * ui)); out.fill();
-          out.restore();
-          out.strokeStyle = '#92400e';
-          out.lineWidth = Math.max(2, 2.2 * ui);
-          out.stroke();
-          out.beginPath();
-          const tailX = Math.max(bx - bw / 2 + 16, Math.min(bx + bw / 2 - 16, ax));
-          out.moveTo(tailX - 7 * ui, by + bh / 2 - 1); out.lineTo(tailX, by + bh / 2 + 8 * ui); out.lineTo(tailX + 7 * ui, by + bh / 2 - 1);
-          out.closePath(); out.fill();
-          out.fillStyle = '#451a03';
-          out.direction = 'rtl';
-          out.fillText(btxt, bx, by + Math.round(0.6 * ui));
-          out.direction = 'ltr';
+          const abBelow = ay < 68;
+          placeBubble({
+            cls: 'abadi',
+            text: this.abadi.line,
+            anchorVx: ax,
+            bottomVy: Math.max(38, ay - 28),
+            topVy: abBelow ? ay + 18 : null,
+          });
         }
 
-        // Ostade Farhangian badge + cozy auto-wrapped RTL comic bubbles anchored right ABOVE him & Kargar!
+        // Ostade Farhangian badge & cozy two-way Dini 12th ch. 1-5 comic bubbles!
         if (this.farhangian.visible) {
-          const ox = Math.round(this.farhangian.x * sx);
-          const oy = Math.round(this.farhangian.y * sy);
-          const kx = Math.round(this.farhangian.kargarX * sx);
-          const ky = Math.round(this.farhangian.kargarY * sy);
-          out.font = `800 ${Math.round(9.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const fnw = out.measureText('استاد فرهنگیان').width + Math.round(14 * ui);
-          const fnh = Math.round(17 * ui);
-          const fDrawX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, ox));
-          const fDrawY = Math.max(Math.round(16 * ui), oy + Math.round(12 * ui));
-          const badgeOff = this.farhangian.facing > 0 ? Math.round(13 * ui) : -Math.round(13 * ui);
-          const bX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, fDrawX + badgeOff));
-          out.save();
-          out.shadowColor = 'rgba(0,0,0,0.58)';
-          out.shadowBlur = Math.round(4 * ui);
-          out.fillStyle = 'rgba(6,78,59,0.96)';
-          out.beginPath(); out.roundRect(bX - fnw / 2, fDrawY - fnh / 2, fnw, fnh, Math.round(6 * ui)); out.fill();
-          out.restore();
-          out.strokeStyle = '#fbbf24'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
-          out.fillStyle = '#fef08a';
-          out.fillText('استاد فرهنگیان', bX, fDrawY + Math.round(0.5 * ui));
+          const ox = Math.round(this.farhangian.x);
+          const oy = Math.round(this.farhangian.y);
+          const kx = Math.round(this.farhangian.kargarX);
+          const badgeVx = Math.max(22, Math.min(VW - 22, ox + (this.farhangian.facing > 0 ? 7 : -7)));
+          parts.push(`<div class="pk-ov-npc farh" style="left:${clampPct((badgeVx / VW) * 100, 12, 88).toFixed(2)}%;top:${pctY(oy + 6)}%;">استاد فرهنگیان</div>`);
 
-          const wrapFaLines = (text, maxW, fontSpec) => {
-            out.font = fontSpec;
-            const words = String(text || '').trim().split(/\s+/).filter(Boolean);
-            const lines = [];
-            let cur = '';
-            for (const w of words) {
-              const cand = cur ? `${cur} ${w}` : w;
-              if (cur && out.measureText(cand).width > maxW) {
-                lines.push(cur);
-                cur = w;
-              } else {
-                cur = cand;
-              }
-            }
-            if (cur) lines.push(cur);
-            return lines;
-          };
-
-          const drawComicBubble = ({ text, speaker, anchorX, bottomY, bg, border, fg, pillBg, pillFg }) => {
-            let fontPx = Math.round(10.8 * ui);
-            let lines = wrapFaLines(text, Math.round(244 * ui), `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`);
-            if (lines.length > 2) {
-              fontPx = Math.round(9.9 * ui);
-              lines = wrapFaLines(text, Math.round(272 * ui), `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`);
-            }
-            if (lines.length > 3) lines = lines.slice(0, 3);
-            out.font = `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`;
-            const maxLineW = Math.max(...lines.map((l) => out.measureText(l).width), Math.round(92 * ui));
-            out.font = `900 ${Math.round(8.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-            const pillW = out.measureText(speaker).width + Math.round(16 * ui);
-            const pillH = Math.round(16 * ui);
-            const lineH = Math.round(fontPx * 1.48);
-            const padX = Math.round(15 * ui);
-            const padTop = Math.round(13 * ui);
-            const padBot = Math.round(9 * ui);
-            const bw = Math.min(this.canvas.width - 24, Math.max(maxLineW + padX * 2, pillW + Math.round(20 * ui)));
-            const bh = padTop + lines.length * lineH + padBot;
-            const bx = Math.max(bw / 2 + 12, Math.min(this.canvas.width - bw / 2 - 12, anchorX));
-            // Anchor snugly right above the character's lifted badge — NEVER flying way up in the empty sky!
-            const byBottom = Math.max(bh + Math.round(16 * ui), bottomY);
-            const byTop = byBottom - bh;
-
-            out.save();
-            out.shadowColor = 'rgba(0,0,0,0.52)';
-            out.shadowBlur = Math.round(7 * ui);
-            out.fillStyle = bg;
-            out.beginPath(); out.roundRect(bx - bw / 2, byTop, bw, bh, Math.round(12 * ui)); out.fill();
-            out.restore();
-            out.strokeStyle = border;
-            out.lineWidth = Math.max(1.8, 2 * ui);
-            out.stroke();
-
-            // Tail pointing right down at speaker's head/badge
-            const tailX = Math.max(bx - bw / 2 + 18, Math.min(bx + bw / 2 - 18, anchorX));
-            out.fillStyle = bg;
-            out.beginPath();
-            out.moveTo(tailX - 6 * ui, byBottom - 1);
-            out.lineTo(tailX, byBottom + 7 * ui);
-            out.lineTo(tailX + 6 * ui, byBottom - 1);
-            out.closePath();
-            out.fill();
-            out.strokeStyle = border;
-            out.lineWidth = Math.max(1.5, 1.8 * ui);
-            out.beginPath();
-            out.moveTo(tailX - 6 * ui, byBottom);
-            out.lineTo(tailX, byBottom + 7 * ui);
-            out.lineTo(tailX + 6 * ui, byBottom);
-            out.stroke();
-
-            // Crisp speaker + chapter mini-pill on top-right corner (prevents RTL parenthesis glitches!)
-            const pillX = bx + bw / 2 - pillW - Math.round(10 * ui);
-            const pillY = byTop - Math.round(pillH * 0.56);
-            out.fillStyle = pillBg;
-            out.beginPath(); out.roundRect(pillX, pillY, pillW, pillH, Math.round(999)); out.fill();
-            out.strokeStyle = border;
-            out.lineWidth = Math.max(1, 1.2 * ui);
-            out.stroke();
-            out.fillStyle = pillFg;
-            out.font = `900 ${Math.round(8.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-            out.direction = 'rtl';
-            out.fillText(speaker, pillX + pillW / 2, pillY + pillH / 2 + Math.round(0.4 * ui));
-
-            // Wrapped clean RTL lines
-            out.fillStyle = fg;
-            out.font = `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`;
-            out.direction = 'rtl';
-            lines.forEach((ln, idx) => {
-              const ly = byTop + padTop + idx * lineH + lineH * 0.42;
-              out.fillText(ln, bx, ly);
-            });
-            out.direction = 'ltr';
-          };
-
-          // Bottom anchor right above Kargar's lifted lesson badge (`seat.y - 45`) with cozy 12px gap!
-          const liftedBadgeTop = Math.round((this.farhangian.kargarY - 45) * sy) - Math.round(11 * ui);
-          const cozyBottomY = liftedBadgeTop - Math.round(10 * ui);
+          const rawBottomVy = this.farhangian.kargarY - 56;
+          const flipBelow = rawBottomVy < 43;
+          const bubbleBottomVy = Math.max(43, rawBottomVy);
+          const bubbleTopVy = flipBelow ? this.farhangian.kargarY + 21 : null;
           if (this.farhangian.fLine) {
-            drawComicBubble({
+            placeBubble({
+              cls: 'farh',
               text: this.farhangian.fLine,
               speaker: `استاد فرهنگیان • ${this.farhangian.ch}`,
-              anchorX: ox,
-              bottomY: cozyBottomY,
-              bg: 'rgba(255,253,245,0.98)',
-              border: '#0f766e',
-              fg: '#064e3b',
-              pillBg: '#065f46',
-              pillFg: '#fef08a',
+              anchorVx: ox,
+              bottomVy: bubbleBottomVy,
+              topVy: bubbleTopVy,
             });
           } else if (this.farhangian.kLine) {
-            drawComicBubble({
+            placeBubble({
+              cls: 'kargar',
               text: this.farhangian.kLine,
               speaker: 'محمد هادی کارگر',
-              anchorX: kx,
-              bottomY: cozyBottomY,
-              bg: 'rgba(240,249,255,0.98)',
-              border: '#0284c7',
-              fg: '#0c4a6e',
-              pillBg: '#0369a1',
-              pillFg: '#e0f2fe',
+              anchorVx: kx,
+              bottomVy: bubbleBottomVy,
+              topVy: bubbleTopVy,
             });
           }
         }
 
-        // Mobin Piri corner NPC badge + motivational comic bubble cycling his 4 quotes!
-        const mx = Math.round(18 * sx);
-        const my = Math.round(134 * sy);
-        out.font = `800 ${Math.round(10.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-        const mnw = out.measureText('مبین پیری').width + Math.round(14 * ui);
-        const mnh = Math.round(18 * ui);
-        const mDrawX = Math.max(mnw / 2 + 6, Math.min(this.canvas.width - mnw / 2 - 6, mx));
-        const mDrawY = my + Math.round(15 * ui);
-        out.save();
-        out.shadowColor = 'rgba(0,0,0,0.55)';
-        out.shadowBlur = Math.round(4 * ui);
-        out.fillStyle = 'rgba(4,47,46,0.95)';
-        out.beginPath(); out.roundRect(mDrawX - mnw / 2, mDrawY - mnh / 2, mnw, mnh, Math.round(6 * ui)); out.fill();
-        out.restore();
-        out.strokeStyle = '#2dd4bf'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
-        out.fillStyle = '#99f6e4';
-        out.fillText('مبین پیری', mDrawX, mDrawY + Math.round(0.5 * ui));
-
+        // Mobin Piri corner NPC badge & bubble
+        const mx = 18;
+        const my = 134;
+        parts.push(`<div class="pk-ov-npc mobin" style="left:${clampPct((mx / VW) * 100, 10, 90).toFixed(2)}%;top:${pctY(my + 8)}%;">مبین پیری</div>`);
         const mobinPhase = f % 48;
         if (mobinPhase < 34) {
           const mbtxt = MOBIN_LINES[Math.floor(f / 48) % MOBIN_LINES.length];
-          out.font = `800 ${Math.round(11.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const mbw = Math.min(this.canvas.width - 28, out.measureText(mbtxt).width + Math.round(22 * ui));
-          const mbh = Math.round(27 * ui);
-          const mbx = Math.max(mbw / 2 + 8, Math.min(this.canvas.width - mbw / 2 - 8, mx + Math.round(24 * ui)));
-          const mby = Math.max(Math.round(28 * ui), my - Math.round(68 * ui));
-          out.save();
-          out.shadowColor = 'rgba(0,0,0,0.5)';
-          out.shadowBlur = Math.round(5 * ui);
-          out.fillStyle = 'rgba(4,47,46,0.96)';
-          out.beginPath(); out.roundRect(mbx - mbw / 2, mby - mbh / 2, mbw, mbh, Math.round(10 * ui)); out.fill();
-          out.restore();
-          out.strokeStyle = '#2dd4bf';
-          out.lineWidth = Math.max(1.5, 1.7 * ui);
-          out.stroke();
-          out.beginPath();
-          const mTailX = Math.max(mbx - mbw / 2 + 12, Math.min(mbx + mbw / 2 - 12, mx));
-          out.moveTo(mTailX - 6 * ui, mby + mbh / 2 - 1); out.lineTo(mTailX, mby + mbh / 2 + 7 * ui); out.lineTo(mTailX + 6 * ui, mby + mbh / 2 - 1);
-          out.closePath(); out.fill();
-          out.fillStyle = '#ccfbf1';
-          out.direction = 'rtl';
-          out.fillText(mbtxt, mbx, mby + Math.round(0.5 * ui));
-          out.direction = 'ltr';
+          placeBubble({ cls: 'mobin', text: mbtxt, anchorVx: mx + 4, bottomVy: my - 28 });
         }
+      }
+
+      const nextHtml = parts.join('');
+      if (nextHtml !== this.lastOverlayKey) {
+        this.lastOverlayKey = nextHtml;
+        this.overlay.innerHTML = nextHtml;
       }
     }
   }

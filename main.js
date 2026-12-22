@@ -1399,7 +1399,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.1 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.2 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1638,10 +1638,28 @@ ipcMain.handle('open-ext-folder', async () => { await shell.openPath(EXT_DIR); r
 ipcMain.handle('open-external', (_e, url) => { if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url); return { ok: true }; });
 
 ipcMain.handle('voice-status', () => voiceManager.getStatus());
-ipcMain.handle('voice-transcribe', (_e, { wavBytes, hint }) => voiceManager.transcribeWavBuffer(Buffer.from(wavBytes), hint || ''));
-ipcMain.handle('voice-download-pack', () => voiceManager.downloadModelPack((pct) => {
+ipcMain.handle('voice-transcribe', (_e, { wavBytes, hint } = {}) => {
+  if (!wavBytes) return { ok: true, text: '', silent: true };
+  return voiceManager.transcribeWavBuffer(Buffer.from(wavBytes), hint || '');
+});
+ipcMain.handle('voice-download-pack', (_e, variant) => voiceManager.downloadModelPack((pct) => {
   if (islandWin && !islandWin.isDestroyed()) islandWin.webContents.send('voice-download-progress', pct);
-}));
+}, typeof variant === 'string' ? variant : 'base'));
+ipcMain.handle('voice-download-cancel', () => voiceManager.cancelDownload());
+ipcMain.handle('voice-import-model', async () => {
+  const res = await dialog.showOpenDialog(islandWin && !islandWin.isDestroyed() ? islandWin : undefined, {
+    title: 'انتخاب فایل مدل صدای فارسی (ggml-base-q5_1.bin یا ggml-small-q5_1.bin)',
+    filters: [{ name: 'Whisper GGML Model', extensions: ['bin'] }],
+    properties: ['openFile'],
+  });
+  if (res.canceled || !res.filePaths?.[0]) return { ok: false, cancelled: true, status: await voiceManager.getStatus() };
+  return voiceManager.importModelFile(res.filePaths[0]);
+});
+ipcMain.handle('open-mic-settings', async (_e, target = 'privacy') => {
+  const allowed = target === 'sound' ? 'ms-settings:sound' : 'ms-settings:privacy-microphone';
+  await shell.openExternal(allowed);
+  return { ok: true };
+});
 
 ipcMain.handle('update-check', () => updateManager.checkNow());
 ipcMain.handle('update-install', () => { updateManager.installNow(); return { ok: true }; });
@@ -2057,7 +2075,9 @@ app.on('second-instance', () => {
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media' || perm === 'audioCapture' || perm === 'notifications'));
+  const allowPerm = (perm) => perm === 'media' || perm === 'audioCapture' || perm === 'notifications';
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowPerm(perm)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowPerm(perm));
   // Track real HTTP status of Studyfa cheer API so UI NEVER lies about cheer success!
   const studyfaSession = session.fromPartition('persist:studyfa');
   studyfaSession.webRequest.onCompleted({ urls: ['https://studyfa.ir/api/v1/social/cheer*', 'https://*.studyfa.ir/api/v1/social/cheer*'] }, (details) => {

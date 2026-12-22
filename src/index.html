@@ -230,12 +230,21 @@
           <div id="voiceBanner" class="voice-banner" hidden>
             <div class="vb-top">
               <div class="vb-copy">
-                <strong id="vbTitle">بسته صدای فارسی آفلاین (۱۸۱MB)</strong>
-                <span class="sub" id="vbSub">فقط یک‌بار دانلود می‌شه و توی آپدیت‌ها می‌مونه</span>
+                <strong id="vbTitle">بسته صدای فارسی آفلاین (فقط ۵۷MB)</strong>
+                <span class="sub" id="vbSub">یک‌بار دانلود می‌شه، روی ویس سریع‌تر و آفلاینه و با آپدیت پاک نمی‌شه</span>
               </div>
-              <button id="vbBtn" class="btn-solid sm" type="button">دانلود</button>
+              <div class="vb-actions">
+                <button id="vbBtn" class="btn-solid sm" type="button">دانلود سریع</button>
+                <button id="vbCancelBtn" class="btn-soft sm" type="button" hidden>لغو</button>
+              </div>
             </div>
             <div class="goal-bar" id="vbProgWrap" hidden><div class="goal-fill" id="vbProgFill"></div></div>
+            <div class="vb-foot" id="vbFoot">
+              <button id="vbSmallBtn" class="vb-link" type="button">نسخه دقیق‌تر (۱۸۱MB)</button>
+              <span>•</span>
+              <button id="vbImportBtn" class="vb-link" type="button">انتخاب فایل دستی (.bin)</button>
+            </div>
+            <span class="vb-err" id="vbErr" hidden></span>
           </div>
 
           <!-- Calm Quick Lessons Row -->
@@ -396,6 +405,7 @@
 
             <div class="park-canvas-wrap" id="parkCanvasWrap">
               <canvas id="parkCanvas" width="1280" height="740" class="park-canvas"></canvas>
+              <div id="parkOverlay" class="park-overlay" aria-hidden="true"></div>
             </div>
             <div class="park-empty" id="parkPublicEmpty" hidden>
               <strong>توی هیچ پارک تمرکز استادیفا نیستی</strong>
@@ -722,13 +732,16 @@
         <div class="acad-slide" data-slide="3" hidden>
           <h2>صدای فارسی آفلاین و میانبرها</h2>
           <div class="acad-list">
-            <div class="acad-item"><b>۱</b><div><strong>نسخه سبک + صدای فارسی آفلاین</strong><span>فایل نصب خیلی کم‌حجمه! فقط یک‌بار داخل برنامه بسته ویس فارسی (۱۸۱MB، با قابلیت ادامه دانلود) رو بگیر تا همیشه آفلاین کار کنه. صدای فان <b>Arshnisa</b> و بقیه امکانات همین الان آماده‌ان!</span></div></div>
+            <div class="acad-item"><b>۱</b><div><strong>نسخه سبک + صدای فارسی آفلاین (فقط ۵۷MB!)</strong><span>فقط یک‌بار با یک کلیک بسته سریع ویس فارسی (<b>۵۷MB</b>، قابل ادامه، هماهنگ با VPN ویندوز) رو بگیر تا همیشه آفلاین کار کنه. اگه اینترنت قطع شد یا فایلش رو از تلگرام گرفتی، می‌تونی دستی هم ایمپورت کنی!</span></div></div>
             <div class="acad-item"><b>⌘</b><div><strong>میانبرهای سریع</strong><span><kbd>Alt+Space</kbd> باز/بسته آیلند • <kbd>Alt+S</kbd> پنجره استادیفا • <kbd>Alt+V</kbd> ویس</span></div></div>
           </div>
           <div class="inline-btns" style="margin-top:8px;">
-            <button id="acadDlVoiceBtn" class="btn-soft sm" type="button" hidden>دانلود بسته ویس فارسی (۱۸۱MB)</button>
+            <button id="acadDlVoiceBtn" class="btn-solid sm" type="button" hidden>دانلود سریع ویس (۵۷MB)</button>
+            <button id="acadCancelVoiceBtn" class="btn-soft sm" type="button" hidden>لغو</button>
+            <button id="acadImportVoiceBtn" class="btn-soft sm" type="button" hidden>انتخاب فایل دستی</button>
           </div>
           <div class="goal-bar" id="acadProgWrap" hidden style="margin-top:6px;"><div class="goal-fill" id="acadProgFill"></div></div>
+          <span class="vb-err" id="acadVoiceErr" hidden></span>
         </div>
 
         <div class="act-row" style="margin-top:14px;">
@@ -830,13 +843,33 @@
 
           <div class="card">
             <div class="card-top">
-              <strong class="card-title">فرمان صوتی فارسی (آفلاین — دانلود یک‌باره)</strong>
+              <strong class="card-title">فرمان صوتی فارسی و میکروفون</strong>
               <span class="conn-chip online" id="vBadge"><i class="mini-dot"></i><span id="vBadgeText">آماده</span></span>
             </div>
-            <p class="card-sub" id="vDesc">بسته صدای فارسی دقیق (Whisper small، ۱۸۱MB) فقط یک‌بار دانلود می‌شه و با آپدیت‌های بعدی برنامه پاک نمی‌شه!</p>
+            <p class="card-sub" id="vDesc">بسته سریع صدای فارسی (فقط ۵۷MB) فقط یک‌بار دانلود می‌شه، با آپدیت‌های بعدی پاک نمی‌شه و از پروکسی/VPN ویندوز هم پشتیبانی می‌کنه!</p>
             <div class="goal-bar" id="vProgWrap" hidden><div class="goal-fill" id="vProgFill"></div></div>
+            <span class="vb-err" id="vErr" hidden></span>
             <div class="inline-btns">
-              <button id="vDownloadBtn" class="btn-solid sm" type="button" hidden>دانلود بسته ویس (۱۸۱MB)</button>
+              <button id="vDownloadBtn" class="btn-solid sm" type="button" hidden>دانلود سریع (۵۷MB)</button>
+              <button id="vDownloadSmallBtn" class="btn-soft sm" type="button" hidden>نسخه دقیق (۱۸۱MB)</button>
+              <button id="vCancelBtn" class="btn-soft sm" type="button" hidden>لغو</button>
+              <button id="vImportBtn" class="btn-soft sm" type="button">انتخاب فایل دستی</button>
+              <button id="vCopyLinkBtn" class="btn-soft sm" type="button" hidden>کپی لینک</button>
+            </div>
+            <div class="mic-setup-box">
+              <div class="set-row">
+                <span>میکروفون</span>
+                <select id="optMicDevice"><option value="">پیش‌فرض ویندوز</option></select>
+              </div>
+              <div class="mic-test-row">
+                <button id="micTestBtn" class="btn-soft sm" type="button">تست میکروفون</button>
+                <div class="mic-meter"><i id="micTestFill"></i></div>
+              </div>
+              <span class="card-sub mic-test-hint" id="micTestHint">اگر میکروفون کار نمی‌کنه، تست رو بزن و یه کلمه بگو تا ببینی صدا می‌رسه یا نه.</span>
+              <div class="inline-btns">
+                <button id="openWinMicBtn" class="btn-soft sm" type="button">دسترسی میکروفون ویندوز</button>
+                <button id="openWinSoundBtn" class="btn-soft sm" type="button">تنظیمات ورودی صدا</button>
+              </div>
             </div>
           </div>
 
@@ -940,7 +973,7 @@
               <div class="brand">
                 <img src="assets/icons/app.png" alt="" class="logo" />
                 <div>
-                  <strong>Studyfa Island <span id="verTag">v8.4.1</span></strong>
+                  <strong>Studyfa Island <span id="verTag">v8.4.2</span></strong>
                   <span class="sub">ساخته‌شده با علاقه توسط <b>Arshnous</b></span>
                 </div>
               </div>

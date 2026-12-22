@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.4.1';
+  let appVersion = '8.4.2';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -35,7 +35,9 @@
   // Audio capture state
   let audioCtx = null, micStream = null, scriptNode = null, analyser = null;
   let recChunks = [], recRate = 44100, isListening = false, waveRaf = null;
-  let listenStartAt = 0, speechDetected = false, lastLoudAt = 0;
+  let listenStartAt = 0, speechDetected = false, lastLoudAt = 0, maxInputRms = 0;
+  let listenReqId = 0;
+  let micTestCtx = null, micTestStream = null, micTestRaf = null, micTestActive = false;
 
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
@@ -459,7 +461,11 @@
     if (updateBlocking && next !== 'update') return;
     clearTimeout(statusTimer);
     if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
-    if (next !== 'listening' && isListening) stopRecording(false);
+    if (next !== 'listening') {
+      if (isListening) stopRecording(false);
+      else listenReqId++;
+    }
+    if (next !== 'settings' && micTestActive) stopMicTest();
     if (next !== 'status') stickyAlertKind = '';
     mode = next;
     island.dataset.mode = next;
@@ -597,6 +603,7 @@
     if (nav) nav.dataset.tabIdx = String(idx);
     document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
     document.querySelectorAll('.tab-pane').forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
+    if (island) island.classList.toggle('is-park-tab', activeTab === 'park');
   }
 
   function renderPills() {
@@ -1923,79 +1930,304 @@
     $('acadCommEnabled').checked = Boolean(config.community?.enabled);
   }
 
+  function fmtEta(sec) {
+    if (!sec || !Number.isFinite(sec) || sec <= 0) return '';
+    if (sec < 60) return `حدود ${toFa(Math.max(1, Math.round(sec)))} ثانیه`;
+    return `حدود ${toFa(Math.ceil(sec / 60))} دقیقه`;
+  }
+
   function renderVoiceUI(prog = null) {
     const ready = Boolean(voiceStatus?.ready);
     const downloading = Boolean(voiceStatus?.downloading || (prog && prog.pct < 100));
+    const variant = prog?.variant || voiceStatus?.downloadVariant || 'base';
+    const baseMb = voiceStatus?.baseModelSizeMb || 57;
+    const smallMb = voiceStatus?.smallModelSizeMb || 181;
     const pct = prog ? prog.pct : (voiceStatus?.downloadProgress || 0);
     const gotMb = prog ? prog.gotMb : (voiceStatus?.downloadGotMb || voiceStatus?.partialMb || 0);
-    const totalMb = prog ? prog.totalMb : (voiceStatus?.downloadTotalMb || voiceStatus?.modelSizeMb || 181);
-    const hasPartial = Boolean(voiceStatus?.hasPartial && gotMb > 0.1 && !ready);
+    const totalMb = prog ? prog.totalMb : (voiceStatus?.downloadTotalMb || (variant === 'small' ? smallMb : baseMb));
+    const speedMbps = Number(prog?.speedMbps ?? voiceStatus?.downloadSpeedMbps ?? 0);
+    const etaText = fmtEta(prog?.etaSec ?? voiceStatus?.downloadEtaSec);
+    const retryNote = String(prog?.retryNote ?? voiceStatus?.downloadRetryNote ?? '').trim();
+    const errText = !downloading ? String(voiceStatus?.downloadError || '').trim() : '';
+    const hasPartial = Boolean(voiceStatus?.hasPartial && (voiceStatus?.partialMb || 0) > 0.1 && !ready);
+    const partialVar = voiceStatus?.partialVariant || variant;
+    const partialMb = Math.round(Number(voiceStatus?.partialMb || 0));
+    const partialTotal = voiceStatus?.partialTotalMb || (partialVar === 'small' ? smallMb : baseMb);
+    const modelVar = voiceStatus?.modelVariant || 'base';
+    const missingCli = voiceStatus?.mode === 'missing_cli';
+    const speedBits = [
+      `${toFa(gotMb)} از ${toFa(totalMb)} مگابایت`,
+      speedMbps > 0.01 ? `${toFa(speedMbps.toFixed(1))} مگ/ثانیه` : '',
+      etaText,
+      retryNote,
+    ].filter(Boolean).join(' • ');
+
     const btnLabel = downloading
       ? `${toFa(pct)}٪`
       : hasPartial
-      ? `ادامه (${toFa(Math.round(gotMb))}MB)`
-      : 'دانلود یک‌بار';
+      ? `ادامه (${toFa(partialMb)}/${toFa(partialTotal)}MB)`
+      : `دانلود سریع (${toFa(baseMb)}MB)`;
 
-    // 1. Hub Banner
+    // 1. Hub Banner (hidden automatically when ready!)
     $('voiceBanner').hidden = ready;
     if (!ready) {
-      $('vbTitle').textContent = downloading
+      $('vbTitle').textContent = missingCli
+        ? 'موتور صدا در این نصب ناقص است'
+        : downloading
         ? `در حال دانلود صدای فارسی… ${toFa(pct)}٪`
         : hasPartial
         ? 'ادامه دانلود بسته صدای فارسی'
-        : `بسته صدای فارسی آفلاین (${toFa(totalMb)}MB)`;
-      $('vbSub').textContent = downloading
-        ? `${toFa(gotMb)} از ${toFa(totalMb)} مگابایت — قابل ادامه در صورت قطع اینترنت`
-        : 'یک‌بار دانلود می‌شه و با آپدیت‌ها پاک نمی‌شه';
+        : `بسته صدای فارسی آفلاین (فقط ${toFa(baseMb)}MB)`;
+      $('vbSub').textContent = missingCli
+        ? 'لطفاً آخرین نسخه نصبی Studyfa Island را یک‌بار روی این ویندوز نصب کن.'
+        : downloading
+        ? speedBits
+        : 'یک‌بار دانلود می‌شه، هماهنگ با VPN ویندوزه و با آپدیت‌ها پاک نمی‌شه';
       $('vbBtn').textContent = btnLabel;
-      $('vbBtn').disabled = downloading;
-      $('vbProgWrap').hidden = !downloading && !hasPartial;
-      $('vbProgFill').style.width = `${pct}%`;
+      $('vbBtn').disabled = downloading || missingCli;
+      $('vbBtn').hidden = missingCli;
+      if ($('vbCancelBtn')) $('vbCancelBtn').hidden = !downloading;
+      if ($('vbFoot')) $('vbFoot').hidden = downloading || missingCli;
+      if ($('vbProgWrap')) $('vbProgWrap').hidden = !downloading && !hasPartial;
+      if ($('vbProgFill')) $('vbProgFill').style.width = `${hasPartial && !downloading ? Math.round((partialMb / Math.max(1, partialTotal)) * 100) : pct}%`;
+      if ($('vbErr')) {
+        $('vbErr').hidden = !errText;
+        $('vbErr').textContent = errText;
+      }
     }
 
-    // 2. Academy Slide 3 button
-    $('acadDlVoiceBtn').hidden = ready;
+    // 2. Academy Slide 3 controls
+    $('acadDlVoiceBtn').hidden = ready || missingCli;
     $('acadDlVoiceBtn').disabled = downloading;
     $('acadDlVoiceBtn').textContent = downloading
-      ? `در حال دانلود… ${toFa(pct)}٪ (${toFa(gotMb)}/${toFa(totalMb)}MB)`
+      ? `در حال دانلود… ${toFa(pct)}٪`
       : hasPartial
-      ? `ادامه دانلود بسته ویس (${toFa(Math.round(gotMb))}/${toFa(totalMb)}MB)`
-      : `دانلود بسته ویس فارسی (${toFa(totalMb)}MB)`;
+      ? `ادامه دانلود (${toFa(partialMb)}/${toFa(partialTotal)}MB)`
+      : `دانلود سریع ویس (${toFa(baseMb)}MB)`;
+    if ($('acadCancelVoiceBtn')) $('acadCancelVoiceBtn').hidden = !downloading;
+    if ($('acadImportVoiceBtn')) $('acadImportVoiceBtn').hidden = ready || downloading;
     $('acadProgWrap').hidden = ready || (!downloading && !hasPartial);
-    $('acadProgFill').style.width = `${pct}%`;
+    $('acadProgFill').style.width = `${hasPartial && !downloading ? Math.round((partialMb / Math.max(1, partialTotal)) * 100) : pct}%`;
+    if ($('acadVoiceErr')) {
+      $('acadVoiceErr').hidden = !errText;
+      $('acadVoiceErr').textContent = errText;
+    }
 
     // 3. Settings Voice Card
-    if (ready) {
+    if (ready && !downloading) {
       $('vBadge').className = 'conn-chip online';
-      $('vBadgeText').textContent = voiceStatus.mode === 'external_bridge' ? 'صدای محلی فعال' : 'آفلاین آماده';
+      $('vBadgeText').textContent = voiceStatus.mode === 'external_bridge'
+        ? 'صدای محلی فعال'
+        : modelVar === 'small'
+        ? `آماده • دقیق (${toFa(smallMb)}MB)`
+        : `آماده • سریع (${toFa(baseMb)}MB)`;
       $('vDownloadBtn').hidden = true;
+      if ($('vDownloadSmallBtn')) $('vDownloadSmallBtn').hidden = modelVar === 'small' || voiceStatus.mode === 'external_bridge';
+      if ($('vCancelBtn')) $('vCancelBtn').hidden = true;
+      if ($('vCopyLinkBtn')) $('vCopyLinkBtn').hidden = modelVar === 'small';
       $('vProgWrap').hidden = true;
-      $('vDesc').textContent = 'تشخیص صدای فارسی آماده است — با Alt+V یا آیکون میکروفون دستور بده!';
+      $('vDesc').textContent = modelVar === 'small'
+        ? 'نسخه دقیق صدای فارسی آماده است — با Alt+V یا آیکون میکروفون دستور بده!'
+        : `نسخه سریع (${toFa(baseMb)}MB) آماده است! اگه خواستی می‌تونی نسخه دقیق‌تر (${toFa(smallMb)}MB) رو هم بگیری.`;
+      if ($('vErr')) { $('vErr').hidden = !errText; $('vErr').textContent = errText; }
     } else {
       $('vBadge').className = 'conn-chip';
-      $('vBadgeText').textContent = downloading ? `${toFa(pct)}٪` : hasPartial ? 'ناتمام' : 'دانلود نشده';
-      $('vDownloadBtn').hidden = false;
+      $('vBadgeText').textContent = missingCli ? 'نقص نصب' : downloading ? `${toFa(pct)}٪` : hasPartial ? 'ناتمام' : 'دانلود نشده';
+      $('vDownloadBtn').hidden = missingCli;
       $('vDownloadBtn').disabled = downloading;
-      $('vDownloadBtn').textContent = downloading ? `در حال دانلود… ${toFa(pct)}٪` : hasPartial ? `ادامه دانلود (${toFa(Math.round(gotMb))} از ${toFa(totalMb)}MB)` : `دانلود بسته ویس (${toFa(totalMb)}MB)`;
+      $('vDownloadBtn').textContent = downloading
+        ? `در حال دانلود… ${toFa(pct)}٪`
+        : hasPartial
+        ? `ادامه دانلود (${toFa(partialMb)} از ${toFa(partialTotal)}MB)`
+        : `دانلود سریع (${toFa(baseMb)}MB)`;
+      if ($('vDownloadSmallBtn')) {
+        $('vDownloadSmallBtn').hidden = downloading || missingCli;
+        $('vDownloadSmallBtn').disabled = downloading;
+      }
+      if ($('vCancelBtn')) $('vCancelBtn').hidden = !downloading;
+      if ($('vCopyLinkBtn')) $('vCopyLinkBtn').hidden = downloading || missingCli;
       $('vProgWrap').hidden = !downloading && !hasPartial;
-      $('vProgFill').style.width = `${pct}%`;
-      $('vDesc').textContent = downloading
-        ? `${toFa(gotMb)} از ${toFa(totalMb)} مگابایت دریافت شده — می‌تونی در همین حین از بقیه امکانات استفاده کنی.`
-        : `بسته صدای فارسی (Whisper small، ${toFa(totalMb)}MB) فقط یک‌بار دانلود می‌شه و با آپدیت‌های بعدی پاک نمی‌شه!`;
+      $('vProgFill').style.width = `${hasPartial && !downloading ? Math.round((partialMb / Math.max(1, partialTotal)) * 100) : pct}%`;
+      $('vDesc').textContent = missingCli
+        ? 'فایل whisper-cli.exe در پوشه نصب پیدا نشد — آخرین نسخه Studyfa Island را نصب کن.'
+        : downloading
+        ? `${speedBits} — همزمان می‌تونی از بقیه امکانات استفاده کنی.`
+        : `بسته سریع (${toFa(baseMb)}MB) خیلی زود دانلود می‌شه و با آپدیت‌ها پاک نمی‌شه. از پروکسی/VPN ویندوز هم خودکار استفاده می‌کنه!`;
+      if ($('vErr')) { $('vErr').hidden = !errText; $('vErr').textContent = errText; }
     }
   }
 
-  async function triggerVoiceDownload() {
+  async function triggerVoiceDownload(variant) {
     if (voiceStatus?.downloading) return;
-    voiceStatus = { ...voiceStatus, downloading: true };
+    const chosen = variant === 'small' ? 'small' : (variant === 'base' ? 'base' : (voiceStatus?.hasPartial ? (voiceStatus.partialVariant || 'base') : 'base'));
+    voiceStatus = { ...voiceStatus, downloading: true, downloadVariant: chosen, downloadError: null };
     renderVoiceUI();
-    const r = await window.studyfaAPI.voiceDownloadPack();
+    try {
+      const r = await window.studyfaAPI.voiceDownloadPack(chosen);
+      voiceStatus = r?.status || await window.studyfaAPI.voiceStatus();
+      renderVoiceUI();
+      if (r?.ok) {
+        showStatus('بسته صدای فارسی آماده شد!', 'از الان فرمان صوتی آفلاین فعاله', 'ok', 3200);
+      } else if (r?.cancelled) {
+        showStatus('دانلود متوقف شد', 'هر وقت خواستی از همین‌جا ادامه پیدا می‌کنه', 'ok', 2600);
+      } else {
+        showStatus('دانلود ناتمام ماند', r?.error || 'روی ادامه دانلود بزن تا از همین‌جا ادامه پیدا کنه', 'warn', 4600, 'ادامه دانلود', () => triggerVoiceDownload(chosen));
+      }
+    } catch (err) {
+      voiceStatus = { ...(await window.studyfaAPI.voiceStatus().catch(() => voiceStatus)), downloading: false, downloadError: err?.message || 'خطا در دانلود' };
+      renderVoiceUI();
+      showStatus('دانلود ناموفق بود', err?.message || 'دوباره امتحان کن', 'error', 4200);
+    }
+  }
+
+  async function cancelVoiceDownload() {
+    await window.studyfaAPI.voiceDownloadCancel().catch(() => {});
+  }
+
+  async function importVoiceModelFile() {
+    const r = await window.studyfaAPI.voiceImportModel();
     voiceStatus = r?.status || await window.studyfaAPI.voiceStatus();
     renderVoiceUI();
     if (r?.ok) {
-      showStatus('بسته صدای فارسی آماده شد!', 'از الان فرمان صوتی آفلاین فعاله', 'ok', 3200);
-    } else {
-      showStatus('دانلود ناتمام ماند', r?.error || 'روی ادامه دانلود بزن تا از همین‌جا ادامه پیدا کنه', 'warn', 4200, 'ادامه دانلود', () => triggerVoiceDownload());
+      showStatus('مدل صوتی با موفقیت اضافه شد!', 'میکروفون الان آماده کاره', 'ok', 3200);
+    } else if (!r?.cancelled) {
+      showStatus('فایل مدل معتبر نبود', r?.error || 'باید فایل ggml-base-q5_1.bin یا ggml-small-q5_1.bin باشد', 'warn', 4600);
+    }
+  }
+
+  async function refreshMicDeviceList() {
+    const sel = $('optMicDevice');
+    if (!sel || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const mics = list.filter((d) => d.kind === 'audioinput');
+      const saved = String(config.settings.micDeviceId || '');
+      sel.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = mics.length ? 'پیش‌فرض ویندوز' : 'میکروفونی پیدا نشد!';
+      sel.appendChild(defOpt);
+      mics.forEach((m, i) => {
+        const opt = document.createElement('option');
+        opt.value = m.deviceId;
+        opt.textContent = m.label || `میکروفون ${toFa(i + 1)}`;
+        sel.appendChild(opt);
+      });
+      if (saved && [...sel.options].some((o) => o.value === saved)) sel.value = saved;
+      else sel.value = '';
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function mapMicError(err) {
+    const name = String(err?.name || '');
+    const msg = String(err?.message || '');
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || /denied|permission/i.test(msg)) {
+      return {
+        title: 'اجازه دسترسی به میکروفون بسته است',
+        desc: 'توی تنظیمات حریم خصوصی ویندوز، دسترسی میکروفون را روشن کن.',
+        actionLabel: 'تنظیمات میکروفون',
+        action: () => window.studyfaAPI.openMicSettings('privacy'),
+      };
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || /not found/i.test(msg)) {
+      return {
+        title: 'میکروفونی پیدا نشد',
+        desc: 'هدست یا میکروفون را وصل کن و در تنظیمات صدا بررسی کن.',
+        actionLabel: 'تنظیمات صدا',
+        action: () => window.studyfaAPI.openMicSettings('sound'),
+      };
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError' || /in use|could not start/i.test(msg)) {
+      return {
+        title: 'میکروفون الان در دست برنامه دیگری است',
+        desc: 'برنامه‌ای مثل دیسکورد/میت رو ببند یا ورودی صدا را بررسی کن.',
+        actionLabel: 'تنظیمات صدا',
+        action: () => window.studyfaAPI.openMicSettings('sound'),
+      };
+    }
+    return {
+      title: 'میکروفون در دسترس نیست',
+      desc: msg || 'تنظیمات میکروفون ویندوز را بررسی کن.',
+      actionLabel: 'تنظیمات میکروفون',
+      action: () => window.studyfaAPI.openMicSettings('privacy'),
+    };
+  }
+
+  async function openMicStream() {
+    const preferred = String(config.settings.micDeviceId || '').trim();
+    const tries = [];
+    if (preferred) {
+      tries.push({ audio: { deviceId: { exact: preferred }, channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      tries.push({ audio: { deviceId: { ideal: preferred } } });
+    }
+    tries.push({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    tries.push({ audio: true });
+    let lastErr = null;
+    for (const c of tries) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(c);
+      } catch (err) {
+        lastErr = err;
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') throw err;
+      }
+    }
+    throw lastErr || new Error('Microphone unavailable');
+  }
+
+  function stopMicTest() {
+    micTestActive = false;
+    if (micTestRaf) { cancelAnimationFrame(micTestRaf); micTestRaf = null; }
+    try { micTestStream?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+    try { micTestCtx?.close(); } catch { /* ignore */ }
+    micTestStream = null; micTestCtx = null;
+    if ($('micTestBtn')) $('micTestBtn').textContent = 'تست میکروفون';
+    if ($('micTestFill')) $('micTestFill').style.width = '0%';
+  }
+
+  async function toggleMicTest() {
+    if (micTestActive) {
+      stopMicTest();
+      if ($('micTestHint')) $('micTestHint').textContent = 'تست میکروفون متوقف شد.';
+      return;
+    }
+    if (isListening) stopRecording(false);
+    try {
+      const stream = await openMicStream();
+      refreshMicDeviceList(); // labels unlock right after permission grant
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') await ctx.resume();
+      const src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 256;
+      src.connect(an);
+      micTestStream = stream; micTestCtx = ctx; micTestActive = true;
+      if ($('micTestBtn')) $('micTestBtn').textContent = 'توقف تست';
+      if ($('micTestHint')) $('micTestHint').textContent = 'الان یه کلمه بگو — نوار سبز باید حرکت کنه!';
+      const buf = new Float32Array(an.fftSize);
+      let peakSeen = 0;
+      const startedAt = Date.now();
+      const tick = () => {
+        if (!micTestActive) return;
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        if (rms > peakSeen) peakSeen = rms;
+        const pct = Math.min(100, Math.round(rms * 650));
+        if ($('micTestFill')) $('micTestFill').style.width = `${pct}%`;
+        if ($('micTestHint')) {
+          if (peakSeen > 0.015) $('micTestHint').textContent = 'عالیه! صدای میکروفون واضح دریافت می‌شه.';
+          else if (Date.now() - startedAt > 2500 && peakSeen < 0.002) $('micTestHint').textContent = 'هیچ صدایی نمی‌رسه! دکمه میوت هدست یا میکروفون انتخابی رو چک کن.';
+        }
+        micTestRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (err) {
+      const info = mapMicError(err);
+      if ($('micTestHint')) $('micTestHint').textContent = `${info.title} — ${info.desc}`;
+      stopMicTest();
     }
   }
 
@@ -2047,9 +2279,10 @@
       wlBox.appendChild(chip);
     }
 
-    // Voice status
+    // Voice status & microphone selector
     voiceStatus = await window.studyfaAPI.voiceStatus();
     renderVoiceUI();
+    refreshMicDeviceList();
 
     // Community Opt-In Sync
     if (!config.community) config.community = { enabled: false, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 };
@@ -2413,12 +2646,19 @@
     let total = 0; chunks.forEach((c) => { total += c.length; });
     const merged = new Float32Array(total);
     let off = 0; chunks.forEach((c) => { merged.set(c, off); off += c.length; });
+    // Remove DC offset (common on Realtek/USB Windows mics)
+    let mean = 0;
+    for (let i = 0; i < merged.length; i++) mean += merged[i];
+    if (merged.length > 0) mean /= merged.length;
+    if (Math.abs(mean) > 0.0001) {
+      for (let i = 0; i < merged.length; i++) merged[i] -= mean;
+    }
     // Anti-aliased box-filter decimation (much cleaner for Persian speech than nearest-neighbor!)
     const ratio = inRate / outRate;
-    const outLen = Math.max(1, Math.floor(merged.length / ratio));
-    const filtered = new Float32Array(outLen);
+    const rawOutLen = Math.max(1, Math.floor(merged.length / ratio));
+    const filtered = new Float32Array(rawOutLen);
     let peak = 0;
-    for (let i = 0; i < outLen; i++) {
+    for (let i = 0; i < rawOutLen; i++) {
       const start = Math.floor(i * ratio);
       const end = Math.min(merged.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
       let sum = 0;
@@ -2428,12 +2668,15 @@
       const a = Math.abs(val);
       if (a > peak) peak = a;
     }
-    // Gentle peak normalization so quiet microphones sound crisp to Whisper
-    const gain = peak > 0.01 && peak < 0.8 ? Math.min(8, 0.82 / peak) : 1;
+    // Gentle peak normalization so quiet laptop/headset mics sound crisp to Whisper
+    const gain = peak > 0.0025 && peak < 0.8 ? Math.min(16, 0.82 / peak) : 1;
+    // Soft 80ms silence pad on each end prevents Whisper from chopping first/last Persian consonant
+    const padLen = Math.round(outRate * 0.08);
+    const outLen = rawOutLen + padLen * 2;
     const pcm = new Int16Array(outLen);
-    for (let i = 0; i < outLen; i++) {
+    for (let i = 0; i < rawOutLen; i++) {
       const s = Math.max(-1, Math.min(1, filtered[i] * gain));
-      pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      pcm[padLen + i] = s < 0 ? s * 0x8000 : s * 0x7fff;
     }
     const buf = new ArrayBuffer(44 + pcm.byteLength);
     const v = new DataView(buf);
@@ -2447,64 +2690,116 @@
   }
 
   async function startListening(purpose = 'command') {
+    if (isListening) return;
+    if (micTestActive) stopMicTest();
     voiceStatus = await window.studyfaAPI.voiceStatus();
     if (!voiceStatus.ready) {
-      return showStatus('مدل صوتی هنوز دانلود نشده', 'فقط یک‌بار (۱۸۱MB، قابل ادامه) دانلود کن تا همیشه آفلاین کار کنه', 'warn', 5000, 'دانلود الان', () => triggerVoiceDownload());
+      if (voiceStatus.mode === 'missing_cli') {
+        return showStatus('موتور صدا در نصب ناقص است', 'لطفاً آخرین نسخه Studyfa Island را دوباره نصب کن', 'error', 5000);
+      }
+      const mb = voiceStatus.baseModelSizeMb || 57;
+      return showStatus('بسته صدای فارسی هنوز دانلود نشده', `فقط یک‌بار (${toFa(mb)}MB، سریع و قابل ادامه) دانلود کن تا همیشه آفلاین کار کنه`, 'warn', 5200, `دانلود سریع (${toFa(mb)}MB)`, () => triggerVoiceDownload('base'));
     }
-    if (isListening) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return showStatus('میکروفون پشتیبانی نمی‌شه', 'تنظیمات صدای ویندوز را بررسی کن', 'error', 3600, 'تنظیمات میکروفون', () => window.studyfaAPI.openMicSettings('privacy'));
+    }
     stopVoiceLine();
     listenPurpose = purpose;
-    $('listenTitle').textContent = purpose === 'lesson' ? 'کدوم درس؟' : 'گوش می‌دهم…';
-    setMode('listening');
-    playChime('listen');
+    const myReqId = ++listenReqId;
+    let stream = null;
+    let ctx = null;
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      recRate = audioCtx.sampleRate;
-      const src = audioCtx.createMediaStreamSource(micStream);
-      analyser = audioCtx.createAnalyser(); analyser.fftSize = 128; src.connect(analyser);
-      scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
-      recChunks = []; isListening = true; listenStartAt = Date.now(); speechDetected = false; lastLoudAt = Date.now();
+      stream = await openMicStream();
+      if (myReqId !== listenReqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') {
+        await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 600))]);
+      }
+      if (myReqId !== listenReqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        ctx.close().catch(() => {});
+        return;
+      }
+      micStream = stream;
+      audioCtx = ctx;
+      recRate = ctx.sampleRate || 48000;
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser(); analyser.fftSize = 128; src.connect(analyser);
+      scriptNode = ctx.createScriptProcessor(2048, 1, 1);
+      recChunks = []; isListening = true; listenStartAt = Date.now(); speechDetected = false; lastLoudAt = Date.now(); maxInputRms = 0;
+
+      $('listenTitle').textContent = purpose === 'lesson' ? 'کدوم درس؟' : 'گوش می‌دهم…';
+      $('listenSub').textContent = 'بگو مثلاً «ریاضی»، «مکث» یا «تموم»';
+      setMode('listening');
+      // Refresh mic device labels silently once permission is active
+      refreshMicDeviceList();
+
+      // Handle headset unplugged / driver reset mid-recording
+      const audioTrack = stream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.onended = () => {
+          if (isListening && myReqId === listenReqId) stopRecording(recChunks.length > 4);
+        };
+      }
+
       let noiseSamples = [];
-      let noiseFloor = 0.004;
+      let noiseFloor = 0.0025;
+      let hintedQuiet = false;
       scriptNode.onaudioprocess = (e) => {
-        if (!isListening) return;
+        if (!isListening || myReqId !== listenReqId) return;
         const inp = e.inputBuffer.getChannelData(0);
         recChunks.push(new Float32Array(inp));
         let s = 0; for (let i = 0; i < inp.length; i++) s += inp[i] * inp[i];
         const rms = Math.sqrt(s / inp.length);
+        if (rms > maxInputRms) maxInputRms = rms;
         const now = Date.now();
         const el = now - listenStartAt;
-        if (el < 220) {
+        // Skip first 160ms hardware warm-up / click pop
+        if (el >= 160 && el < 420) {
           noiseSamples.push(rms);
           noiseFloor = noiseSamples.reduce((a, b) => a + b, 0) / noiseSamples.length;
         }
-        const speechThreshold = Math.max(0.012, Math.min(0.032, noiseFloor * 2.5));
-        if (rms > speechThreshold) { speechDetected = true; lastLoudAt = now; }
-        if ((speechDetected && now - lastLoudAt > 1050 && el > 950) || (!speechDetected && el > 5500) || el > 9500) stopRecording(true);
+        const speechThreshold = Math.max(0.006, Math.min(0.025, noiseFloor * 2.6));
+        if (el >= 200 && rms > speechThreshold) { speechDetected = true; lastLoudAt = now; }
+        if (!speechDetected && !hintedQuiet && el > 2200) {
+          hintedQuiet = true;
+          $('listenSub').textContent = maxInputRms < 0.0005
+            ? 'صدایی از میکروفون نمی‌رسه — میوت یا ورودی صدا رو چک کن'
+            : 'نزدیک‌تر و واضح‌تر بگو…';
+        }
+        if ((speechDetected && now - lastLoudAt > 1150 && el > 1050) || (!speechDetected && el > 5800) || el > 10500) stopRecording(true);
       };
-      const sink = audioCtx.createGain(); sink.gain.value = 0;
-      src.connect(scriptNode); scriptNode.connect(sink); sink.connect(audioCtx.destination);
+      const sink = ctx.createGain(); sink.gain.value = 0;
+      src.connect(scriptNode); scriptNode.connect(sink); sink.connect(ctx.destination);
       const bars = Array.from(document.querySelectorAll('#eqBars i'));
       const data = new Uint8Array(analyser.frequencyBinCount);
       const draw = () => {
-        if (!isListening || !analyser) return;
+        if (!isListening || !analyser || myReqId !== listenReqId) return;
         analyser.getByteFrequencyData(data);
         bars.forEach((b, i) => { b.style.height = `${5 + Math.round(((data[(i * 2) % data.length] || 0) / 255) * 19)}px`; });
         waveRaf = requestAnimationFrame(draw);
       };
       draw();
     } catch (err) {
-      showStatus('میکروفون در دسترس نیست', err?.message || '', 'error', 3400);
+      if (stream) try { stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+      if (ctx) try { ctx.close().catch(() => {}); } catch { /* ignore */ }
+      isListening = false; micStream = null; audioCtx = null; scriptNode = null; analyser = null;
+      if (myReqId !== listenReqId) return;
+      const info = mapMicError(err);
+      showStatus(info.title, info.desc, 'error', 5200, info.actionLabel, info.action);
     }
   }
 
   async function stopRecording(transcribe = true) {
     if (!isListening) return;
     isListening = false;
+    listenReqId++;
     if (waveRaf) cancelAnimationFrame(waveRaf);
     waveRaf = null;
-    const chunks = recChunks.slice(), sr = recRate; recChunks = [];
+    const chunks = recChunks.slice(), sr = recRate, peakRms = maxInputRms; recChunks = [];
     const oldNode = scriptNode, oldStream = micStream, oldCtx = audioCtx;
     scriptNode = null; micStream = null; audioCtx = null; analyser = null;
     try { oldNode?.disconnect(); } catch { /* ignore */ }
@@ -2515,6 +2810,16 @@
       }
     } catch { /* ignore */ }
     if (!transcribe) return setMode(listenPurpose === 'lesson' ? 'ask' : 'hub', { focus: true });
+    if (chunks.length < 2 || peakRms < 0.00025) {
+      return showStatus(
+        'صدایی از میکروفون نرسید',
+        'ممکنه میکروفون میوت باشه یا ورودی اشتباه انتخاب شده باشه.',
+        'warn',
+        4800,
+        'تنظیمات میکروفون',
+        () => setMode('settings')
+      );
+    }
     $('thinkText').textContent = 'در حال تشخیص صدا…';
     setMode('thinking');
 
@@ -2522,29 +2827,29 @@
     let finished = false;
     const failsafe = setTimeout(() => {
       if (!finished && mode === 'thinking') {
-        showStatus('تشخیص صدا طول کشید', 'لطفاً دوباره امتحان کن یا تایپ کن', 'warn', 3200);
+        showStatus('تشخیص صدا طول کشید', 'لطفاً دوباره امتحان کن یا تایپ کن', 'warn', 3600);
       }
-    }, 16000);
+    }, 38000);
 
     try {
       const wav = encodeWav(chunks, sr, 16000);
       const res = await window.studyfaAPI.voiceTranscribe(wav, getLessons().join('، '));
       finished = true;
       clearTimeout(failsafe);
-      if (!res?.ok) return showStatus('تشخیص صدا انجام نشد', res?.error || '', 'warn', 3600);
+      if (!res?.ok) return showStatus('تشخیص صدا انجام نشد', res?.error || '', 'warn', 4600);
       const txt = String(res.text || '').trim();
-      if (!txt) { playVoiceLine('voice_miss'); return showStatus('صدایی نشنیدم', 'می‌تونی دوباره بگی یا تایپ کنی', 'warn', 2400); }
+      if (!txt) { playVoiceLine('voice_miss'); return showStatus('صدایی نشنیدم', 'نزدیک‌تر و واضح‌تر بگو یا تایپ کن', 'warn', 2800); }
       if (listenPurpose === 'lesson') {
         const matched = findLesson(normalizeFa(txt));
         if (matched) submitAsk(matched);
-        else showStatus('درس پیدا نشد', `شنیدم: «${txt}»`, 'warn', 2800, 'انتخاب درس', () => openAsk('start'));
+        else showStatus('درس پیدا نشد', `شنیدم: «${txt}»`, 'warn', 3000, 'انتخاب درس', () => openAsk('start'));
       } else {
         routeText(txt, true);
       }
     } catch (err) {
       finished = true;
       clearTimeout(failsafe);
-      showStatus('خطا در تشخیص صدا', err?.message || 'دوباره امتحان کن', 'error', 3600);
+      showStatus('خطا در تشخیص صدا', err?.message || 'دوباره امتحان کن', 'error', 3800);
     }
   }
 
@@ -3263,6 +3568,7 @@
   function ensureParkInstance() {
     if (parkInstance || !window.PixelPark || !$('parkCanvas')) return parkInstance;
     parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
+      overlay: $('parkOverlay'),
       onSelectUser: (u) => renderParkInspector(u),
       onSelectSeat: async (seatId) => {
         if (activeParkId === 'public') {
@@ -3840,9 +4146,30 @@
     await window.studyfaAPI.saveConfig(config);
     renderSettings();
   });
-  $('vbBtn').addEventListener('click', triggerVoiceDownload);
-  $('acadDlVoiceBtn').addEventListener('click', triggerVoiceDownload);
-  $('vDownloadBtn').addEventListener('click', triggerVoiceDownload);
+  $('vbBtn').addEventListener('click', () => triggerVoiceDownload());
+  if ($('vbSmallBtn')) $('vbSmallBtn').addEventListener('click', () => triggerVoiceDownload('small'));
+  if ($('vbCancelBtn')) $('vbCancelBtn').addEventListener('click', cancelVoiceDownload);
+  if ($('vbImportBtn')) $('vbImportBtn').addEventListener('click', importVoiceModelFile);
+  $('acadDlVoiceBtn').addEventListener('click', () => triggerVoiceDownload());
+  if ($('acadCancelVoiceBtn')) $('acadCancelVoiceBtn').addEventListener('click', cancelVoiceDownload);
+  if ($('acadImportVoiceBtn')) $('acadImportVoiceBtn').addEventListener('click', importVoiceModelFile);
+  $('vDownloadBtn').addEventListener('click', () => triggerVoiceDownload());
+  if ($('vDownloadSmallBtn')) $('vDownloadSmallBtn').addEventListener('click', () => triggerVoiceDownload('small'));
+  if ($('vCancelBtn')) $('vCancelBtn').addEventListener('click', cancelVoiceDownload);
+  if ($('vImportBtn')) $('vImportBtn').addEventListener('click', importVoiceModelFile);
+  if ($('vCopyLinkBtn')) $('vCopyLinkBtn').addEventListener('click', async () => {
+    const url = voiceStatus?.downloadUrl || 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin';
+    await window.studyfaAPI.copyText(url);
+    showStatus('لینک مستقیم دانلود کپی شد', 'می‌تونی با مرورگر یا IDM دانلود کنی و «انتخاب فایل دستی» بزنی', 'ok', 3200);
+  });
+  if ($('optMicDevice')) $('optMicDevice').addEventListener('change', async (e) => {
+    config.settings.micDeviceId = e.target.value || '';
+    await window.studyfaAPI.saveConfig(config);
+    if (micTestActive) { stopMicTest(); toggleMicTest(); }
+  });
+  if ($('micTestBtn')) $('micTestBtn').addEventListener('click', toggleMicTest);
+  if ($('openWinMicBtn')) $('openWinMicBtn').addEventListener('click', () => window.studyfaAPI.openMicSettings('privacy'));
+  if ($('openWinSoundBtn')) $('openWinSoundBtn').addEventListener('click', () => window.studyfaAPI.openMicSettings('sound'));
   $('acadCommEnabled').addEventListener('change', async (e) => {
     config.community = { ...(config.community || {}), enabled: e.target.checked, displayName: config.community?.displayName || social.userName || '' };
     await window.studyfaAPI.saveConfig(config);
@@ -4171,9 +4498,20 @@
   window.studyfaAPI.onConfigUpdated((c) => { config = c; if (mode === 'hub') renderHub(); });
   window.studyfaAPI.onVoiceDownloadProgress((p) => {
     const prog = typeof p === 'number'
-      ? { pct: p, gotMb: Math.round((p / 100) * 181), totalMb: 181 }
+      ? { pct: p, gotMb: Math.round((p / 100) * 57), totalMb: 57, variant: 'base' }
       : p;
-    voiceStatus = { ...voiceStatus, downloading: true, downloadProgress: prog.pct, downloadGotMb: prog.gotMb, downloadTotalMb: prog.totalMb };
+    voiceStatus = {
+      ...voiceStatus,
+      downloading: true,
+      downloadVariant: prog.variant || voiceStatus?.downloadVariant || 'base',
+      downloadProgress: prog.pct,
+      downloadGotMb: prog.gotMb,
+      downloadTotalMb: prog.totalMb,
+      downloadSpeedMbps: prog.speedMbps ?? 0,
+      downloadEtaSec: prog.etaSec ?? null,
+      downloadRetryNote: prog.retryNote || '',
+      downloadError: null,
+    };
     renderVoiceUI(prog);
   });
   window.studyfaAPI.onUpdateStatus((s) => {
@@ -4189,7 +4527,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.4.1';
+    extDir = boot.extDir; appVersion = boot.version || '8.4.2';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
