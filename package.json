@@ -1,7 +1,7 @@
 {
   "name": "studyfa-island",
   "productName": "Studyfa Island",
-  "version": "8.3.0",
+  "version": "8.4.0",
   "description": "داینامیک آیلند اختصاصی استادیفا — ساخته‌شده توسط Arshnous",
   "author": {
     "name": "Arshnous"
@@ -41,6 +41,7 @@
       "focus-guard.js",
       "updater.js",
       "community-sync.js",
+      "podium-renderer.js",
       "voice-manager.js",
       "bridge-server.js",
       "package.json"

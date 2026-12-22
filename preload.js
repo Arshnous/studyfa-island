@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('studyfaAPI', {
   copyText: (t) => ipcRenderer.invoke('copy-text', t),
   copyImageDataUrl: (d) => ipcRenderer.invoke('copy-image-dataurl', d),
   saveSummaryImage: (d) => ipcRenderer.invoke('save-summary-image', d),
+  renderLeaguePodium: (opts) => ipcRenderer.invoke('render-league-podium', opts),
   openExtFolder: () => ipcRenderer.invoke('open-ext-folder'),
   openExternal: (u) => ipcRenderer.invoke('open-external', u),
   voiceStatus: () => ipcRenderer.invoke('voice-status'),

@@ -48,6 +48,9 @@
     'به خدا اسمِتو می‌ذارم تابلوی تنبلا!',
     'میزو گرم کردی یا درس می‌خونی؟!',
     'یک، دو، سه... تا شلاق نخوردی شروع کن!',
+    'پت می‌خوای؟ پس شل نکن، ۷ روزه باید بترکونی!',
+    'گربه، سگ، جغد یا جوجه؟ فقط مال قهرمانِ!',
+    'بقیه دارن واسه پت می‌جنگن، تو چی؟!',
   ];
   const ABADI_LINES_STUDY = [
     'آفرین! شل نکنی چشمم روته!',
@@ -62,17 +65,57 @@
     'آره دیگه، باید ازت بترسن بقیه!',
     'این سرعت قشنگه، ولی کم نیاری یه وقت!',
     'اگه امشب بالای ۵ ساعت بزنی دمت گرم!',
+    'نفر اول این ۷ روز یه پت خفن از من جایزه می‌گیره!',
+    'همینجوری ادامه بدی پت جایزه‌تو گرفتی!',
   ];
 
-  const HOSSEINKHANI_LINES = [
-    'حواسم بهت هست خطا کنی کارگر...',
-    'کارگر! پلک بزنی می‌فهمم!',
-    'یه ثانیه وایستی خودم میام سراغت کارگر!',
-    'نفس بکش... ولی فقط سرِ درس کارگر!',
-    'به فکر گوشی نباش کارگر... می‌بینمت!',
-    'خطا ازت سر بزنه تمومه کارگر...',
-    'سایه‌م همیشه پشتِ سرته کارگر!',
-    'کارگر، فک کردی نمی‌بینم؟ ادامه بده!',
+  // 40 funny & textbook-accurate 12th-grade Dini dialogues (Lessons 1-5 from دینی ۳) between Ostade Farhangian & Hadi Kargar!
+  const FARHANGIAN_DIALOGUES = [
+    // درس ۱: هستی‌بخش
+    { ch: 'د۱', f: 'کارگر، اگه بی‌نهایت چرخ‌دنده باشه ولی موتور نباشه؟', k: 'ساعت می‌خوابه، مثل برنامه من!', pat: true },
+    { ch: 'د۱', f: 'مسجد گوهرشاد بی‌بنا می‌مونه، جهان چی؟', k: 'مثل گوشی بی‌شارژ؛ همیشه وصل به مولّد!', pat: false },
+    { ch: 'د۱', f: 'ذات نایافته از هستی، بخش…', k: 'مثل من که بی‌خوابم، خواب نمی‌بخشم!', pat: true },
+    { ch: 'د۱', f: '«کل یوم هو فی شأن» یعنی چی؟', k: 'خدا هر لحظه فعاله، برعکس من سر تست!', pat: false },
+    { ch: 'د۱', f: 'چرا خدا رو با چشم مادی نمی‌بینیم؟', k: 'چشمم حتی ماورای بنفش نمی‌بینه استاد!', pat: false },
+    { ch: 'د۱', f: 'در همه‌چیز تفکر کنید، نه در ذات خدا!', k: 'چشم! ذهن محدودم همینجوریش هنگه!', pat: true },
+    { ch: 'د۱', f: 'مولوی گفت: ما همه شیران ولی شیر عَلَم!', k: 'دمش گرم، منم شیرِ رو پتوئم استاد!', pat: false },
+    { ch: 'د۱', f: 'افزایش خودشناسی چی میاره کارگر؟', k: 'درک نیاز و بندگی… و گریه بعد آزمون!', pat: true },
+    // درس ۲: یگانهٔ بی‌همتا
+    { ch: 'د۲', f: 'چرا چند خدایی محاله پسرکم؟', k: 'دو تا مدیر تو یه کلاس دعواشون می‌شه!', pat: true },
+    { ch: 'د۲', f: 'دریای بی‌ساحل مثال کدوم صفته؟', k: 'واحد قهّار! جا واسه دومی نمی‌ذاره!', pat: false },
+    { ch: 'د۲', f: 'تو توحید ربوبیت، کشاورز نقشی نداره؟', k: 'داره، ولی زارع اصلی خود خداست استاد!', pat: false },
+    { ch: 'د۲', f: 'واژه «رب» چند بار تو قرآن اومده؟', k: 'بیش از ۹۰۰ بار! بعد الله پرتکرارترینه!', pat: true },
+    { ch: 'د۲', f: 'رفتن پیش دکتر یا معلم شرکه کارگر؟', k: 'نه، اسبابِ به اذن خدا عین توحیده!', pat: false },
+    { ch: 'د۲', f: 'فرق مالکیت با ولایت چیه قهرمان؟', k: 'مالکیت داراییه، ولایت حق تصرف!', pat: false },
+    { ch: 'د۲', f: 'نمونه توسل تو قرآن کجاست؟', k: 'بچه‌های یعقوب از پدرشون دعا خواستن!', pat: true },
+    { ch: 'د۲', f: 'کی توسل رو به غلط شرک می‌دونه؟', k: 'فقط تکفیری‌ها با فکر خشکشون استاد!', pat: false },
+    // درس ۳: توحید و سبک زندگی
+    { ch: 'د۳', f: 'سبک زندگی از کجا سرچشمه می‌گیره؟', k: 'از جهان‌بینی! مثل خرید تو بازار!', pat: true },
+    { ch: 'د۳', f: 'توحید عملی چند تا بُعد داره؟', k: 'فردی و اجتماعی؛ رابطه‌شون دوسویه‌ست!', pat: false },
+    { ch: 'د۳', f: 'کی پیش نجاشی از توحید عملی گفت؟', k: 'جعفر بن ابی‌طالب، خیلی هم شیک!', pat: true },
+    { ch: 'د۳', f: '«علی حرف» تو سوره حج چیه کارگر؟', k: 'پرستش رو لبه! تا بلا بیاد درو!', pat: false },
+    { ch: 'د۳', f: 'بت درون و بت بیرون چیان؟', k: 'هوای نفس و طاغوت! هر دو خط!', pat: false },
+    { ch: 'د۳', f: 'شهید مطهری درباره دنیا چی گفت؟', k: 'دنیا بد نیست، فقط کمه! ۷۰ سال کمه!', pat: true },
+    { ch: 'د۳', f: 'خطبه ۱۶۷ نهج‌البلاغه چی می‌گه؟', k: 'حتی در برابر شهرها و چهارپایان مسئولیم!', pat: false },
+    { ch: 'د۳', f: 'شعار شرک امروزی مثل فرعون چیه؟', k: 'أنا ربکم الأعلى! سقف اعتماد به نفس!', pat: false },
+    // درس ۴: فقط برای تو
+    { ch: 'د۴', f: 'ورود شرک به دل مثل چیه کارگر؟', k: 'مورچه سیاه تو شب تاریک رو سنگ سیاه!', pat: true },
+    { ch: 'د۴', f: 'روح عمل چیه و کالبدش چیه؟', k: 'نیت روحه، شکل ظاهرش کالبد بی‌جان!', pat: false },
+    { ch: 'د۴', f: 'نماز درست ولی واسه ریا چطوره؟', k: 'حُسن فعلی داره، حُسن فاعلی نه!', pat: false },
+    { ch: 'د۴', f: 'کدوم واجب اخلاص رو ویژه تقویت می‌کنه؟', k: 'روزه! تو نهج‌البلاغه اومده استاد!', pat: true },
+    { ch: 'د۴', f: '۴۰ روز اخلاص چه ثمره‌ای داره؟', k: 'چشمه‌های حکمت از دل رو زبون میاد!', pat: false },
+    { ch: 'د۴', f: 'شیطان کی رو نمی‌تونه فریب بده؟', k: 'مُخلَصین رو! مثل حضرت یوسف!', pat: true },
+    { ch: 'د۴', f: 'هر که فکرت نکند نقش بود بر…؟', k: 'دیوار! ولی من الان بیدارم استاد!', pat: false },
+    { ch: 'د۴', f: 'برتری مؤمنان از نظر پیامبر به چیه؟', k: 'مراتب اخلاص! عین عیار طلا استاد!', pat: false },
+    // درس ۵: قدرت پرواز
+    { ch: 'د۵', f: 'خرما دزد مولوی آخرش چی گفت؟', k: 'توبه کردم از جبر؛ اختیار است اختیار!', pat: true },
+    { ch: 'د۵', f: 'ضربان قلبت اختیاریه کارگر؟', k: 'نه، ولی انتخاب تست زدن با خودمه!', pat: false },
+    { ch: 'د۵', f: 'شواهد وجدانی اختیار رو بگو!', k: 'تفکر و تصمیم، پشیمانی، مسئولیت‌پذیری!', pat: true },
+    { ch: 'د۵', f: 'هیچ گویی سنگ را فردا بیا؟', k: 'نه! اگه اختیار داشت باهاش حرف می‌زدم!', pat: false },
+    { ch: 'د۵', f: 'فرق قَدر و قَضا چیه عزیز دلم؟', k: 'قَدر اندازه‌ست، قَضا اجرا و حتمی کردن!', pat: false },
+    { ch: 'د۵', f: 'امام علی زیر دیوار کج چی فرمود؟', k: 'از قضای الهی به قدر الهی پناه می‌برم!', pat: true },
+    { ch: 'د۵', f: 'باغبان و آب و خاک چه علتی‌ان؟', k: 'علل عرضی! ولی روح←دست←قلم طولی‌ان!', pat: false },
+    { ch: 'د۵', f: 'علم خدا فقط نتیجه آخر رو می‌بینه؟', k: 'نه! کل فرآیند و انتخاب‌های وسط راه رو!', pat: true },
   ];
 
   const MOBIN_LINES = [
@@ -177,8 +220,11 @@
     };
   }
 
-  function clampAvatar(a) {
+  function clampAvatar(a, allowPetId = 0) {
     const d = a && typeof a === 'object' ? a : {};
+    const rawPet = Math.max(0, Math.min(PETS.length - 1, Number(d.pet) || 0));
+    const allowed = Math.max(0, Math.min(PETS.length - 1, Number(allowPetId) || 0));
+    const petVal = !PETS_LOCKED ? rawPet : (rawPet > 0 && rawPet === allowed ? rawPet : 0);
     return {
       skin: Math.max(0, Math.min(SKINS.length - 1, Number(d.skin) || 0)),
       hairStyle: Math.max(0, Math.min(HAIR_STYLES.length - 1, Number(d.hairStyle) || 0)),
@@ -187,30 +233,30 @@
       outfitStyle: Math.max(0, Math.min(OUTFIT_STYLES.length - 1, Number(d.outfitStyle) || 0)),
       eyes: Math.max(0, Math.min(EYE_STYLES.length - 1, Number(d.eyes) || 0)),
       accessory: Math.max(0, Math.min(ACCESSORIES.length - 1, Number(d.accessory) || 0)),
-      pet: PETS_LOCKED ? 0 : Math.max(0, Math.min(PETS.length - 1, Number(d.pet) || 0)),
+      pet: petVal,
     };
   }
 
-  function serializeAvatar(a) {
-    const c = clampAvatar(a);
+  function serializeAvatar(a, allowPetId = 0) {
+    const c = clampAvatar(a, allowPetId);
     return `s${c.skin}-h${c.hairStyle}-c${c.hairColor}-o${c.outfit}-u${c.outfitStyle}-e${c.eyes}-a${c.accessory}-p${c.pet}`;
   }
 
-  function parseAvatar(str, fallbackName = '') {
+  function parseAvatar(str, fallbackName = '', allowPetId = 0) {
     const s = String(str || '').trim();
     const m2 = s.match(/^s(\d+)-h(\d+)-c(\d+)-o(\d+)-u(\d+)-e(\d+)-a(\d+)-p(\d+)$/);
     if (m2) {
       return clampAvatar({
         skin: Number(m2[1]), hairStyle: Number(m2[2]), hairColor: Number(m2[3]), outfit: Number(m2[4]),
         outfitStyle: Number(m2[5]), eyes: Number(m2[6]), accessory: Number(m2[7]), pet: Number(m2[8]),
-      });
+      }, allowPetId);
     }
     const m1 = s.match(/^s(\d+)-h(\d+)-c(\d+)-o(\d+)-a(\d+)$/);
     if (m1) {
       return clampAvatar({
         skin: Number(m1[1]), hairStyle: Number(m1[2]), hairColor: Number(m1[3]), outfit: Number(m1[4]),
         accessory: Number(m1[5]), outfitStyle: 0, eyes: 0, pet: 0,
-      });
+      }, allowPetId);
     }
     return defaultAvatarFor(fallbackName);
   }
@@ -324,7 +370,7 @@
 
   // Ultra Crisp Outlined 18×24 Pixel Character (centered cx, feet by)
   function drawCharacter(ctx, cx, by, avatarRaw, opts = {}) {
-    const a = clampAvatar(avatarRaw);
+    const a = clampAvatar(avatarRaw, opts.allowPetId || 0);
     const skin = SKINS[a.skin];
     const skinSh = darken(skin, 0.16);
     const skinHi = lighten(skin, 0.14);
@@ -559,41 +605,91 @@
     }
   }
 
-  // Calm Boss NPC Mr. Hosseinkhani — sleek charcoal/slate (no red glow!), slowly orbits Hadi Kargar
-  function drawMrHosseinkhani(ctx, cx, by, frame = 0, facing = 1) {
-    const hover = Math.floor(frame / 7) % 2;
-    const x = Math.round(cx - 9);
-    const y = Math.round(by - 25 - hover);
+  // Lovable 12th-grade Dini Teacher NPC: Ostade Farhangian — gently hovers beside Kargar, holds "دینی ۳" book & pats Kargar's head!
+  function drawOstadeFarhangian(ctx, cx, by, frame = 0, facing = -1, isPatting = false, patTargetX = null, patTargetY = null) {
+    const hover = Math.round(Math.sin(frame * 0.25) * 1.4);
+    const x = Math.round(cx - 8);
+    const y = Math.round(by - 23 + hover);
+    const dir = facing >= 0 ? 1 : -1;
 
-    px(ctx, cx - 7, by - 1, 14, 3, 'rgba(0,0,0,0.46)');
+    // Warm friendly teacher halo glow (soft gold-emerald aura!)
+    drawGlow(ctx, cx, y + 10, 14, 'rgba(251,191,36,0.18)');
+    px(ctx, cx - 6, by - 1, 12, 2, 'rgba(0,0,0,0.28)');
 
-    // Dark trenchcoat hem + boots
-    px(ctx, x + 3, y + 19, 12, 6, '#090d16');
-    px(ctx, x + 4, y + 20, 4, 5, '#1e293b');
-    px(ctx, x + 10, y + 20, 4, 5, '#1e293b');
-    // Sleek matte charcoal-slate trenchcoat
-    px(ctx, x + 1, y + 9, 16, 12, '#090d16');
-    px(ctx, x + 2, y + 10, 14, 10, '#1e293b');
-    px(ctx, x + 6, y + 10, 6, 9, '#0f172a');
-    px(ctx, x + 2, y + 9, 4, 3, '#334155');
-    px(ctx, x + 12, y + 9, 4, 3, '#334155');
-    px(ctx, x + 8, y + 11, 2, 7, '#64748b');
+    // Neat trousers & shoes
+    px(ctx, x + 4, y + 18, 3, 5, '#090d16');
+    px(ctx, x + 9, y + 18, 3, 5, '#090d16');
+    px(ctx, x + 5, y + 18, 2, 4, '#334155');
+    px(ctx, x + 9, y + 18, 2, 4, '#334155');
+    // Warm olive-emerald tweed jacket + cream shirt + cozy collar
+    px(ctx, x + 1, y + 9, 14, 10, '#090d16');
+    px(ctx, x + 2, y + 10, 12, 8, '#0f766e');
+    px(ctx, x + 6, y + 10, 4, 7, '#fef3c7');
+    px(ctx, x + 7, y + 11, 2, 5, '#f59e0b');
+    px(ctx, x + 3, y + 10, 2, 6, '#115e59');
+    px(ctx, x + 11, y + 10, 2, 6, '#115e59');
 
-    // Head in calm shadow + slicked dark hair
-    px(ctx, x + 3, y + 1, 12, 9, '#090d16');
-    px(ctx, x + 4, y + 2, 10, 7, '#c79a7e');
-    px(ctx, x + 3, y + 0, 12, 4, '#090d16');
-    px(ctx, x + 4, y + 0, 10, 2, '#1f2937');
-    px(ctx, x + 4, y + 2, 10, 3, 'rgba(15,23,42,0.5)');
-    // Sharp cool silver-slate eyes
-    const eyeShift = facing >= 0 ? 1 : -1;
-    px(ctx, x + 5 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#94a3b8');
-    px(ctx, x + 10 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#94a3b8');
-    if (frame % 12 < 8) {
-      px(ctx, x + 6, y + 4, 1, 1, '#f1f5f9');
-      px(ctx, x + 11, y + 4, 1, 1, '#f1f5f9');
+    // Tiny golden "دینی ۳" book tucked on the outer side!
+    const bkX = dir < 0 ? x + 12 : x + 0;
+    px(ctx, bkX, y + 11, 5, 6, '#78350f');
+    px(ctx, bkX + 1, y + 12, 3, 4, '#facc15');
+    px(ctx, bkX + 1, y + 12, 1, 4, '#fef08a');
+
+    // Head + neat hair + warm beard + glinting round glasses + gentle eyes
+    px(ctx, x + 2, y + 1, 12, 9, '#090d16');
+    px(ctx, x + 3, y + 2, 10, 7, '#f1c29b');
+    px(ctx, x + 3, y + 0, 10, 3, '#090d16');
+    px(ctx, x + 4, y + 0, 8, 2, '#334155'); // Wise slightly-salt-pepper hair
+    // Round smiling glasses
+    px(ctx, x + 4, y + 4, 3, 2, 'rgba(186,230,253,0.55)');
+    px(ctx, x + 9, y + 4, 3, 2, 'rgba(186,230,253,0.55)');
+    px(ctx, x + 7, y + 5, 2, 1, '#92400e');
+    if (isPatting) {
+      // Happy ^ ^ teacher eyes while patting Kargar's head!
+      px(ctx, x + 4, y + 5, 1, 1, '#0f172a'); px(ctx, x + 5, y + 4, 1, 1, '#0f172a'); px(ctx, x + 6, y + 5, 1, 1, '#0f172a');
+      px(ctx, x + 9, y + 5, 1, 1, '#0f172a'); px(ctx, x + 10, y + 4, 1, 1, '#0f172a'); px(ctx, x + 11, y + 5, 1, 1, '#0f172a');
+    } else {
+      px(ctx, x + 5, y + 4, 1, 1, '#0f172a');
+      px(ctx, x + 10, y + 4, 1, 1, '#0f172a');
     }
-    px(ctx, x + 6, y + 7, 6, 1, '#1e293b');
+    // Neat short beard & warm smile
+    px(ctx, x + 4, y + 7, 8, 2, '#334155');
+    px(ctx, x + 6, y + 7, 4, 1, '#fca5a5');
+
+    // Animated pixel head-patting arm reaching right onto Kargar's head!
+    if (isPatting && patTargetX != null && patTargetY != null) {
+      const patBob = Math.floor(frame / 2) % 2 === 0 ? 0 : 2;
+      const sx0 = dir > 0 ? x + 13 : x + 2;
+      const sy0 = y + 11;
+      const tx = Math.round(patTargetX);
+      const ty = Math.round(patTargetY + patBob);
+      const steps = 8;
+      // Dark outline pass first so the arm pops unmistakably!
+      for (let i = 0; i <= steps; i++) {
+        const ax = Math.round(sx0 + ((tx - sx0) * i) / steps);
+        const ay = Math.round(sy0 + ((ty - sy0) * i) / steps);
+        px(ctx, ax - 2, ay - 2, 4, 4, '#090d16');
+      }
+      for (let i = 0; i <= steps; i++) {
+        const ax = Math.round(sx0 + ((tx - sx0) * i) / steps);
+        const ay = Math.round(sy0 + ((ty - sy0) * i) / steps);
+        px(ctx, ax - 1, ay - 1, 2, 2, i < steps - 1 ? '#14b8a6' : '#f1c29b');
+      }
+      // Cute gentle palm resting on Kargar's hair
+      px(ctx, tx - 3, ty - 1, 6, 3, '#090d16');
+      px(ctx, tx - 2, ty, 4, 1, '#fde2c8');
+      // Soft floating pixel hearts & golden sparkles rising off Kargar's head!
+      const rise = (frame % 16) >> 1;
+      const hy = ty - 6 - Math.min(6, rise);
+      const hx = tx + (frame % 16 < 8 ? -4 : 2);
+      px(ctx, hx, hy, 1, 1, '#fb7185');
+      px(ctx, hx + 2, hy, 1, 1, '#fb7185');
+      px(ctx, hx, hy + 1, 3, 1, '#fb7185');
+      px(ctx, hx + 1, hy + 2, 1, 1, '#fb7185');
+      // Second smaller sparkle heart on the opposite side
+      px(ctx, tx + 4, ty - 4 - (rise % 4), 1, 1, '#fde047');
+      px(ctx, tx - 6, ty - 3 - ((rise + 2) % 4), 1, 1, '#fda4af');
+    }
   }
 
   // Stationary Corner Motivational NPC: Mobin Piri standing beside a growing seed ("بذر")!
@@ -636,7 +732,7 @@
     px(ctx, x + 6, y + 7, 4, 1, '#9a3412');
   }
 
-  function renderAvatarPreview(canvas, avatar) {
+  function renderAvatarPreview(canvas, avatar, allowPetId = 0) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
@@ -649,8 +745,39 @@
     // Cozy meadow pedestal
     drawSoftDisc(ox, 16, 28, 10, 'rgba(34,197,94,0.22)');
     px(ox, 8, 27, 16, 2, 'rgba(52,211,153,0.34)');
-    drawCharacter(ox, 14, 28, avatar, { frame: Math.floor(Date.now() / 180), isStudying: true, seated: false });
+    drawCharacter(ox, 14, 28, avatar, { frame: Math.floor(Date.now() / 180), isStudying: true, seated: false, allowPetId: Number(allowPetId) || 0 });
     ctx.drawImage(off, 0, 0, W, H);
+  }
+
+  function renderPetPreview(canvas, petId, frame = null) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+    const off = document.createElement('canvas');
+    off.width = 16; off.height = 16;
+    const ox = off.getContext('2d');
+    ox.imageSmoothingEnabled = false;
+    const f = frame != null ? frame : Math.floor(Date.now() / 160);
+    drawGlow(ox, 8, 10, 7, 'rgba(251,191,36,0.28)');
+    drawPet(ox, 5, 13, Math.max(1, Math.min(4, Number(petId) || 1)), f);
+    ctx.drawImage(off, 0, 0, W, H);
+  }
+
+  // Glowing golden cushion + rotating prize pet beside the Abadi campfire so everyone sees Mr. Abadi's pet giveaway!
+  function drawPrizePedestal(ctx, cx, by, frame = 0) {
+    const petId = (Math.floor(frame / 28) % 4) + 1;
+    drawGlow(ctx, cx, by - 5, 17, 'rgba(251,191,36,0.32)');
+    px(ctx, cx - 7, by + 1, 14, 3, 'rgba(0,0,0,0.42)');
+    px(ctx, cx - 6, by - 2, 12, 4, '#78350f');
+    px(ctx, cx - 5, by - 3, 10, 2, '#f59e0b');
+    px(ctx, cx - 4, by - 4, 8, 1, '#fef08a');
+    drawPet(ctx, cx - 3, by - 4, petId, frame);
+    if (frame % 10 < 5) {
+      px(ctx, cx - 6, by - 11, 1, 1, '#fde047');
+      px(ctx, cx + 6, by - 9, 1, 1, '#ffffff');
+    }
   }
 
   function drawPine(ctx, x, by, pal, sway = 0, scale = 1) {
@@ -817,11 +944,12 @@
       this.onSelectSeat = opts.onSelectSeat || (() => {});
 
       this.abadi = { x: 118, y: 122, targetIdx: 0, pauseFrames: 0, facing: 1, line: '', crack: false };
-      this.hosseinkhani = {
-        x: 196, y: 122, angle: 0, facing: -1, line: '', lineTick: 0,
-        phase: 'present', // 'present' (~18s) -> 'leaving' -> 'away' (~40s calm rest) -> 'entering'
-        phaseFrames: 128,
-        visible: true,
+      this.farhangian = {
+        x: 196, y: 92, facing: -1, visible: false,
+        dialogIdx: 0, tick: 0,
+        fLine: '', kLine: '', ch: '',
+        kargarX: 196, kargarY: 95,
+        isPatting: false,
       };
 
       this.frame = 0;
@@ -907,8 +1035,11 @@
       const placedMap = new Map();
 
       // Pass 1: Honored explicit chosen seats FIRST so nobody kicks someone off their chosen desk!
+      // In Public Park ('public'), always honor the real Studyfa /park seat (never overwrite with Abadi Park's mySeat!).
       for (const u of capped) {
-        const pref = u.isMe ? this.mySeat : (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1);
+        const pref = this.parkId === 'public'
+          ? (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1)
+          : (u.isMe ? this.mySeat : (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1));
         if (pref >= 0 && pref < seats.length && !used.has(pref)) {
           used.add(pref);
           u.assignedSeat = pref;
@@ -962,88 +1093,45 @@
       }
     }
 
-    _stepHosseinkhani(placed) {
-      const h = this.hosseinkhani;
-      if (this.parkId !== 'abadi') { h.line = ''; h.visible = false; return; }
+    _stepFarhangian(placed) {
+      const o = this.farhangian;
+      if (this.parkId !== 'abadi') { o.visible = false; o.fLine = ''; o.kLine = ''; o.isPatting = false; return; }
+      // Strictly follow Hadi Kargar wherever he sits in Mr. Abadi's Park!
       const kargar = placed.find((p) => /کارگر|kargar/i.test(String(p.user?.name || '')))
         || placed.find((p) => /هادی|hadi/i.test(String(p.user?.name || '')));
-      const anchorX = kargar ? kargar.seat.x : 160;
-      const anchorY = kargar ? kargar.seat.y : 120;
-      const rx = kargar ? 36 : 46;
-      const ry = kargar ? 14 : 18;
-      h.lineTick++;
-
-      // Calm resting phase (~40s away so park stays focused & peaceful!)
-      if (h.phase === 'away') {
-        h.visible = false;
-        h.line = '';
-        h.phaseFrames--;
-        if (h.phaseFrames <= 0) {
-          h.phase = 'entering';
-          h.x = VW + 22;
-          h.y = Math.max(88, Math.min(VH - 22, anchorY));
-          h.facing = -1;
-          h.visible = true;
-          h.line = kargar ? 'اومدم سراغت کارگر...' : 'کارگر کجاست...؟ 👀';
-        }
+      if (!kargar) {
+        o.visible = false; o.fLine = ''; o.kLine = ''; o.isPatting = false;
         return;
       }
+      o.visible = true;
+      o.kargarX = kargar.seat.x;
+      o.kargarY = kargar.seat.y;
+      // Hover/stand right above-beside Kargar's head (flip side smartly so he stays inside canvas & clear of neighbors!)
+      const onLeftSide = kargar.seat.x >= 245;
+      o.facing = onLeftSide ? 1 : -1;
+      o.x = Math.max(20, Math.min(VW - 20, kargar.seat.x + (onLeftSide ? -18 : 18)));
+      o.y = Math.max(58, kargar.seat.y - 8);
 
-      if (h.phase === 'entering') {
-        h.visible = true;
-        const tx = Math.max(24, Math.min(VW - 24, anchorX + rx));
-        const ty = Math.max(82, Math.min(VH - 18, anchorY));
-        const dx = tx - h.x, dy = ty - h.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= 5) {
-          h.angle = 0;
-          h.phase = 'present';
-          h.phaseFrames = 144; // ~18 seconds haunting Kargar, then rests again!
-          h.line = kargar ? HOSSEINKHANI_LINES[Math.floor(h.lineTick / 30) % HOSSEINKHANI_LINES.length] : 'کارگر کجاست...؟ 👀';
-        } else {
-          h.x += (dx / dist) * 2.2;
-          h.y += (dy / dist) * 2.2;
-          h.facing = dx >= 0 ? 1 : -1;
-        }
-        return;
-      }
-
-      if (h.phase === 'leaving') {
-        h.visible = true;
-        const exitX = VW + 28;
-        const dx = exitX - h.x;
-        h.x += Math.max(2.0, Math.min(2.6, dx * 0.14));
-        h.facing = 1;
-        if (h.x > VW + 18) {
-          h.visible = false;
-          h.line = '';
-          h.phase = 'away';
-          h.phaseFrames = 320; // ~40 seconds resting quietly off-screen!
-        }
-        return;
-      }
-
-      // Active haunting phase ('present') — slowly & calmly orbits Hadi Kargar!
-      h.visible = true;
-      h.angle = (h.angle + 0.065) % (Math.PI * 2);
-      h.x = Math.max(20, Math.min(VW - 20, anchorX + Math.cos(h.angle) * rx));
-      h.y = Math.max(82, Math.min(VH - 18, anchorY + Math.sin(h.angle) * ry));
-      h.facing = anchorX >= h.x ? 1 : -1;
-      if (kargar) {
-        if (!h.line || h.line.includes('کجاست') || h.line.includes('اومدم')) {
-          h.line = HOSSEINKHANI_LINES[Math.floor(h.lineTick / 32) % HOSSEINKHANI_LINES.length];
-        } else {
-          const cycle = h.lineTick % 46;
-          if (cycle === 1) h.line = HOSSEINKHANI_LINES[Math.floor(h.lineTick / 46) % HOSSEINKHANI_LINES.length];
-          else if (cycle > 36) h.line = '';
-        }
+      // Natural comic-strip dialogue cycle (~11.5s per pair at 8fps = 92 frames)
+      const pair = FARHANGIAN_DIALOGUES[o.dialogIdx % FARHANGIAN_DIALOGUES.length];
+      const phase = o.tick % 92;
+      o.ch = pair.ch;
+      if (phase < 40) {
+        o.fLine = pair.f;
+        o.kLine = '';
+        o.isPatting = Boolean(pair.pat && phase >= 18);
+      } else if (phase < 78) {
+        o.fLine = '';
+        o.kLine = pair.k;
+        o.isPatting = Boolean(pair.pat || phase % 24 < 12);
       } else {
-        h.line = h.lineTick % 60 < 26 ? 'کارگر کجاست...؟ 👀' : '';
+        o.fLine = '';
+        o.kLine = '';
+        o.isPatting = Boolean(pair.pat);
       }
-      h.phaseFrames--;
-      if (h.phaseFrames <= 0) {
-        h.phase = 'leaving';
-        h.line = kargar ? 'برمی‌گردم کارگر... حواسم هست!' : '';
+      o.tick++;
+      if (o.tick % 92 === 0) {
+        o.dialogIdx = (o.dialogIdx + 1) % FARHANGIAN_DIALOGUES.length;
       }
     }
 
@@ -1210,6 +1298,8 @@
           const sl = (f + sm.life) % 20;
           px(ctx, fx + Math.round(Math.sin(sl * 0.5) * 3), fy - 11 - sl, 3, 2, `rgba(203,213,225,${Math.max(0.05, 0.24 - sl * 0.011)})`);
         }
+        // Mr. Abadi's 7-Day Contest Prize Pet Cushion right next to the campfire!
+        drawPrizePedestal(ctx, 134, 121, f);
       } else {
         // Lakeside Public Study Park (Organic pond + koi fish + reeds + wooden pier + streetlamps!)
         const pCx = 56, pCy = 144;
@@ -1264,7 +1354,7 @@
       // 6. Seats, Outlined Characters & Desks (back-to-front y-order!)
       const { placed } = this._assignSeats(seats);
       this._stepAbadi(placed);
-      this._stepHosseinkhani(placed);
+      this._stepFarhangian(placed);
       const seatToUser = new Map(placed.map((p) => [p.seat.id, p.user]));
       const orderedSeats = seats.slice().sort((a, b) => a.y - b.y);
       this.hitBoxes = [];
@@ -1282,11 +1372,18 @@
           this.hitBoxes.push({ kind: 'seat', seatId: seat.id, x: seat.x - 19, y: seat.y - 16, w: 38, h: 26 });
           continue;
         }
-        drawCharacter(ctx, seat.x, seat.y + 4, user.avatar || defaultAvatarFor(user.name), {
+        const userAllowPet = Number(user.allowedPetId) || 0;
+        const resolvedAvatar = user.avatar || defaultAvatarFor(user.name);
+        drawCharacter(ctx, seat.x, seat.y + 4, resolvedAvatar, {
           frame: f, seed: seat.id, seated: true, isStudying: Boolean(user.isStudying), dim: !user.isStudying,
           isKing: user.rank === 1 && (user.todayMinutes || 0) > 0, isRival: Boolean(user.isRival), outline: pal.outline,
+          allowPetId: userAllowPet, hidePet: true,
         });
         drawDesk(ctx, seat.x, seat.y, { pal, empty: false, rank: user.rank || 0, isStudying: Boolean(user.isStudying), isMe: Boolean(user.isMe), goalPct: this.goalPct, frame: f });
+        const safeUserAvatar = clampAvatar(resolvedAvatar, userAllowPet);
+        if (safeUserAvatar.pet > 0) {
+          drawPet(ctx, seat.x - 20, seat.y + 2, safeUserAvatar.pet, f);
+        }
 
         if (this.selectedName === user.name || this.hoveredUser === user.name) {
           const bc = this.selectedName === user.name ? '#34d399' : '#f8fafc';
@@ -1297,7 +1394,7 @@
         this.hitBoxes.push({ kind: 'user', user, seatId: seat.id, x: seat.x - 16, y: seat.y - 28, w: 32, h: 36 });
       }
 
-      // Boss NPC Mr. Abadi & menacing Mr. Hosseinkhani (Abadi Park ONLY!)
+      // Boss NPC Mr. Abadi & lovable Dini teacher Ostade Farhangian (Abadi Park ONLY!)
       if (this.parkId === 'abadi') {
         drawMrAbadi(ctx, this.abadi.x, this.abadi.y, f, this.abadi.crack, this.abadi.facing);
         this.hitBoxes.push({
@@ -1305,12 +1402,12 @@
           user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'ناظر پارک با شلاق!', todayMinutes: 0, lessonsText: 'حواسش به همه دانش‌آموزای کلاس هست 😄', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
           x: this.abadi.x - 10, y: this.abadi.y - 24, w: 20, h: 26,
         });
-        if (this.hosseinkhani.visible) {
-          drawMrHosseinkhani(ctx, this.hosseinkhani.x, this.hosseinkhani.y, f, this.hosseinkhani.facing);
+        if (this.farhangian.visible) {
+          drawOstadeFarhangian(ctx, this.farhangian.x, this.farhangian.y, f, this.farhangian.facing, this.farhangian.isPatting, this.farhangian.kargarX, this.farhangian.kargarY - 17);
           this.hitBoxes.push({
             kind: 'user',
-            user: { name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'ناظر آرامِ هادی کارگر', todayMinutes: 0, lessonsText: 'با سرعت آروم یه مدت دور هادی کارگر می‌چرخه و بعد می‌ره استراحت 👀', streakDays: 0, avatar: { skin: 2, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
-            x: this.hosseinkhani.x - 11, y: this.hosseinkhani.y - 27, w: 22, h: 29,
+            user: { name: 'استاد فرهنگیان', isNpc: true, isStudying: true, activeLesson: 'دبیر دینی دوازدهم (درس ۱ تا ۵)', todayMinutes: 0, lessonsText: 'همیشه بالای سر کارگره، سرشو ناز می‌کنه و با دیالوگ‌های فان دینی ۳ درس می‌ده!', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 5, outfit: 0, outfitStyle: 2, eyes: 2, accessory: 2, pet: 0 } },
+            x: this.farhangian.x - 10, y: this.farhangian.y - 25, w: 20, h: 27,
           });
         }
         // Stationary corner motivational NPC: Mobin Piri next to the growing seed!
@@ -1428,7 +1525,8 @@
           : faTime;
         if (topLabel) {
           const bTxt = String(topLabel).trim();
-          const by = Math.round((seat.y - 31) * sy);
+          const isKargarWithTeacher = Boolean(this.farhangian.visible && Math.abs(seat.x - this.farhangian.kargarX) < 1 && Math.abs(seat.y - this.farhangian.kargarY) < 1);
+          const by = Math.round((seat.y - (isKargarWithTeacher ? 42 : 31)) * sy);
           out.font = `900 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
           const bw = Math.max(Math.round(46 * ui), out.measureText(bTxt).width + Math.round(20 * ui));
           const bh = Math.round(22 * ui);
@@ -1493,50 +1591,80 @@
           out.direction = 'ltr';
         }
 
-        // Calm Mr. Hosseinkhani slate badge + dark-slate comic bubble (NO red glow!)
-        if (this.hosseinkhani.visible) {
-        const hx = Math.round(this.hosseinkhani.x * sx);
-        const hy = Math.round(this.hosseinkhani.y * sy);
-        out.font = `800 ${Math.round(11 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-        const hnw = out.measureText('آقای حسینخانی').width + Math.round(16 * ui);
-        const hnh = Math.round(19 * ui);
-        const hDrawX = Math.max(hnw / 2 + 6, Math.min(this.canvas.width - hnw / 2 - 6, hx));
-        const hDrawY = hy + Math.round(13 * ui);
-        out.save();
-        out.shadowColor = 'rgba(0,0,0,0.55)';
-        out.shadowBlur = Math.round(4 * ui);
-        out.fillStyle = 'rgba(15,23,42,0.95)';
-        out.beginPath(); out.roundRect(hDrawX - hnw / 2, hDrawY - hnh / 2, hnw, hnh, Math.round(6 * ui)); out.fill();
-        out.restore();
-        out.strokeStyle = '#64748b'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
-        out.fillStyle = '#e2e8f0';
-        out.fillText('آقای حسینخانی', hDrawX, hDrawY + Math.round(0.5 * ui));
-
-        if (this.hosseinkhani.line) {
-          out.font = `800 ${Math.round(12.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-          const hbtxt = this.hosseinkhani.line;
-          const hbw = Math.min(this.canvas.width - 28, out.measureText(hbtxt).width + Math.round(26 * ui));
-          const hbh = Math.round(30 * ui);
-          const hbx = Math.max(hbw / 2 + 10, Math.min(this.canvas.width - hbw / 2 - 10, hx));
-          const hby = Math.max(Math.round(30 * ui), hy - Math.round(92 * ui));
+        // Ostade Farhangian badge + two-way comic dialogue bubbles (Dini 12th ch. 1-5) with Hadi Kargar!
+        if (this.farhangian.visible) {
+          const ox = Math.round(this.farhangian.x * sx);
+          const oy = Math.round(this.farhangian.y * sy);
+          const kx = Math.round(this.farhangian.kargarX * sx);
+          const ky = Math.round(this.farhangian.kargarY * sy);
+          out.font = `800 ${Math.round(10 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          const fnw = out.measureText('استاد فرهنگیان').width + Math.round(14 * ui);
+          const fnh = Math.round(17 * ui);
+          const fDrawX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, ox));
+          const fDrawY = Math.max(Math.round(16 * ui), oy + Math.round(12 * ui));
+          // Keep badge neatly offset toward Kargar's side so it never covers neighboring students!
+          const badgeOff = this.farhangian.facing > 0 ? Math.round(14 * ui) : -Math.round(14 * ui);
+          const bX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, fDrawX + badgeOff));
           out.save();
-          out.shadowColor = 'rgba(0,0,0,0.55)';
-          out.shadowBlur = Math.round(6 * ui);
-          out.fillStyle = 'rgba(15,23,42,0.96)';
-          out.beginPath(); out.roundRect(hbx - hbw / 2, hby - hbh / 2, hbw, hbh, Math.round(11 * ui)); out.fill();
+          out.shadowColor = 'rgba(0,0,0,0.58)';
+          out.shadowBlur = Math.round(4 * ui);
+          out.fillStyle = 'rgba(6,78,59,0.96)';
+          out.beginPath(); out.roundRect(bX - fnw / 2, fDrawY - fnh / 2, fnw, fnh, Math.round(6 * ui)); out.fill();
           out.restore();
-          out.strokeStyle = '#64748b';
-          out.lineWidth = Math.max(1.6, 1.8 * ui);
-          out.stroke();
-          out.beginPath();
-          const hTailX = Math.max(hbx - hbw / 2 + 16, Math.min(hbx + hbw / 2 - 16, hx));
-          out.moveTo(hTailX - 7 * ui, hby + hbh / 2 - 1); out.lineTo(hTailX, hby + hbh / 2 + 8 * ui); out.lineTo(hTailX + 7 * ui, hby + hbh / 2 - 1);
-          out.closePath(); out.fill();
-          out.fillStyle = '#f1f5f9';
-          out.direction = 'rtl';
-          out.fillText(hbtxt, hbx, hby + Math.round(0.6 * ui));
-          out.direction = 'ltr';
-        }
+          out.strokeStyle = '#fbbf24'; out.lineWidth = Math.max(1.3, 1.5 * ui); out.stroke();
+          out.fillStyle = '#fef08a';
+          out.fillText('استاد فرهنگیان', bX, fDrawY + Math.round(0.5 * ui));
+
+          if (this.farhangian.fLine) {
+            const fbtxt = `${this.farhangian.fLine} (${this.farhangian.ch})`;
+            out.font = `800 ${Math.round(11.4 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+            const fbw = Math.min(this.canvas.width - 28, out.measureText(fbtxt).width + Math.round(24 * ui));
+            const fbh = Math.round(27 * ui);
+            const fbx = Math.max(fbw / 2 + 12, Math.min(this.canvas.width - fbw / 2 - 12, ox));
+            // Place cleanly in upper sky zone so it never overlaps Mr. Abadi's bubble or Kargar's lesson badge!
+            const fby = oy < Math.round(230 * ui) ? Math.round(26 * ui) : Math.max(Math.round(26 * ui), oy - Math.round(128 * ui));
+            out.save();
+            out.shadowColor = 'rgba(0,0,0,0.56)';
+            out.shadowBlur = Math.round(6 * ui);
+            out.fillStyle = 'rgba(236,253,245,0.98)';
+            out.beginPath(); out.roundRect(fbx - fbw / 2, fby - fbh / 2, fbw, fbh, Math.round(11 * ui)); out.fill();
+            out.restore();
+            out.strokeStyle = '#0f766e';
+            out.lineWidth = Math.max(1.8, 2 * ui);
+            out.stroke();
+            out.beginPath();
+            const fTailX = Math.max(fbx - fbw / 2 + 16, Math.min(fbx + fbw / 2 - 16, ox));
+            out.moveTo(fTailX - 6 * ui, fby + fbh / 2 - 1); out.lineTo(fTailX, fby + fbh / 2 + 7 * ui); out.lineTo(fTailX + 6 * ui, fby + fbh / 2 - 1);
+            out.closePath(); out.fill();
+            out.fillStyle = '#064e3b';
+            out.direction = 'rtl';
+            out.fillText(fbtxt, fbx, fby + Math.round(0.6 * ui));
+            out.direction = 'ltr';
+          } else if (this.farhangian.kLine) {
+            const kbtxt = `کارگر: ${this.farhangian.kLine}`;
+            out.font = `800 ${Math.round(11.4 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+            const kbw = Math.min(this.canvas.width - 28, out.measureText(kbtxt).width + Math.round(24 * ui));
+            const kbh = Math.round(27 * ui);
+            const kbx = Math.max(kbw / 2 + 12, Math.min(this.canvas.width - kbw / 2 - 12, kx));
+            const kby = ky < Math.round(250 * ui) ? Math.round(28 * ui) : Math.max(Math.round(28 * ui), ky - Math.round(126 * ui));
+            out.save();
+            out.shadowColor = 'rgba(0,0,0,0.56)';
+            out.shadowBlur = Math.round(6 * ui);
+            out.fillStyle = 'rgba(224,242,254,0.98)';
+            out.beginPath(); out.roundRect(kbx - kbw / 2, kby - kbh / 2, kbw, kbh, Math.round(11 * ui)); out.fill();
+            out.restore();
+            out.strokeStyle = '#0284c7';
+            out.lineWidth = Math.max(1.8, 2 * ui);
+            out.stroke();
+            out.beginPath();
+            const kTailX = Math.max(kbx - kbw / 2 + 16, Math.min(kbx + kbw / 2 - 16, kx));
+            out.moveTo(kTailX - 6 * ui, kby + kbh / 2 - 1); out.lineTo(kTailX, kby + kbh / 2 + 7 * ui); out.lineTo(kTailX + 6 * ui, kby + kbh / 2 - 1);
+            out.closePath(); out.fill();
+            out.fillStyle = '#0c4a6e';
+            out.direction = 'rtl';
+            out.fillText(kbtxt, kbx, kby + Math.round(0.6 * ui));
+            out.direction = 'ltr';
+          }
         }
 
         // Mobin Piri corner NPC badge + motivational comic bubble cycling his 4 quotes!
@@ -1605,7 +1733,7 @@
   };
 
   window.PixelPark = {
-    PixelPark, renderAvatarPreview, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
+    PixelPark, renderAvatarPreview, renderPetPreview, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
     SKINS, SKIN_LABELS, HAIR_STYLES, HAIR_COLORS, HAIR_COLOR_LABELS,
     OUTFITS, OUTFIT_LABELS, OUTFIT_STYLES, EYE_STYLES, ACCESSORIES, PETS, PETS_LOCKED,
   };

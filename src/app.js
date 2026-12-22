@@ -1,7 +1,7 @@
 (() => {
   const soundscapes = new window.FocusSoundscapes();
 
-  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', autoTheme: false, themeRotateMinutes: 0, dayTheme: 'arctic', nightTheme: 'obsidian', zenMode: false, examTitle: 'کنکور', examDate: '', glassOpacity: 0.92, ambientVisuals: true, cardTemplate: 'emerald', rivalName: '', competitiveAlerts: true, position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
+  let config = { onboardingDone: true, lessons: [], settings: { theme: 'obsidian', autoTheme: false, themeRotateMinutes: 0, dayTheme: 'arctic', nightTheme: 'obsidian', zenMode: false, parkFriendAliases: {}, examTitle: 'کنکور', examDate: '', glassOpacity: 0.92, ambientVisuals: true, cardTemplate: 'emerald', podiumTemplate: 'gold', podiumRatio: '4x5', rivalName: '', competitiveAlerts: true, position: 'top-center', autoHide: false, connectionMode: 'embedded', focusGuardMode: 'strict', whitelistApps: [], dailyGoalMinutes: 240, breakReminderMinutes: 50, autoListenFollowUp: true, soundChimes: true, voicePrompts: true, verificationAlert: true, launchAtLogin: false, ambientSound: 'none', ambientVolume: 0.35 }, community: { enabled: true, classPolicyVersion: 1, displayName: '', deviceId: '', endpointUrl: '', lastSentAt: 0 } };
   let communityConfigured = false;
   let liveState = { connected: false, pageType: 'unknown', lessons: [], timerRunning: false, timerPaused: false, timerText: '00:00:00', activeLesson: '', needsVerification: false };
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.3.0';
+  let appVersion = '8.4.0';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -48,6 +48,7 @@
   const toFa = (v) => String(v).replace(/\d/g, (d) => FA[Number(d)]);
   const toEn = (v) => String(v || '').replace(/[۰-۹]/g, (d) => FA.indexOf(d)).replace(/[٠-٩]/g, (d) => AR.indexOf(d));
   const normalizeFa = (s) => toEn(s).replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const tightFa = (s) => normalizeFa(s).replace(/\s+/g, '');
 
   function fmtHM(sec) {
     const s = Math.max(0, Math.round(sec || 0));
@@ -443,6 +444,10 @@
       playVoiceLine('ask_abadi');
     }
     else if (next === 'summary') { drawSummaryCard(); playVoiceLine('summary'); }
+    else if (next === 'podium') { renderPodiumPreview(); }
+    else if (next === 'petprize') { renderPetPrizeModal(); startContestAnimations(); }
+    if (next === 'hub') startContestAnimations();
+    else if (next !== 'petprize') stopContestAnimations();
   }
 
   function collapse() {
@@ -696,6 +701,25 @@
 
   let dailyBoard = [];
   let allBoard = [];
+  let last7DaysBoard = [];
+  let last7DaysSnap = null;
+  let selectedPrizePetId = 1;
+  let contestAnimTimer = null;
+  let contestAnimFrame = 0;
+  let autoPromptedContestId = '';
+  const CONTEST_SEASON = {
+    id: 'abadi-pet-s1',
+    seasonLabel: 'فصل ۱',
+    title: 'جام ۷ روزه پت آقای ابدی',
+    startAtMs: Date.parse('2026-12-22T00:00:00+03:30'),
+    endAtMs: Date.parse('2026-12-29T23:59:59+03:30'),
+  };
+  const PET_PRIZE_META = {
+    1: { id: 1, name: 'گربه نارنجی', sub: 'با دمِ تکون‌دهنده و چشمک!' },
+    2: { id: 2, name: 'سگ وفادار', sub: 'همراه همیشگی میز مطالعه' },
+    3: { id: 3, name: 'جغد شب‌خون', sub: 'رفیق تمرکزهای شبانه' },
+    4: { id: 4, name: 'جوجه فنری', sub: 'پر انرژی با پرش بامزه' },
+  };
   let activeParkId = 'abadi'; // 'abadi' | 'public'
   let parkTimeOverride = null; // null | 'morning' | 'day' | 'sunset' | 'night'
   let parkOnlyOnline = false;
@@ -845,6 +869,398 @@
     if (!box.hidden) $('broadcastText').textContent = txt;
   }
 
+  function getContestPhase() {
+    const now = Date.now();
+    if (now < CONTEST_SEASON.startAtMs) return 'upcoming';
+    if (now >= CONTEST_SEASON.endAtMs) return 'ended';
+    return 'active';
+  }
+
+  function formatContestCountdown(targetMs) {
+    const diff = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+    if (diff <= 0) return 'پایان یافته';
+    const d = Math.floor(diff / 86400);
+    const h = Math.floor((diff % 86400) / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    const p2 = (x) => String(x).padStart(2, '0');
+    if (d > 0) return `${toFa(d)} روز و ${toFa(p2(h))}:${toFa(p2(m))}:${toFa(p2(s))}`;
+    return `${toFa(p2(h))}:${toFa(p2(m))}:${toFa(p2(s))}`;
+  }
+
+  function formatContestClockCompact() {
+    const phase = getContestPhase();
+    if (phase === 'ended') return 'پایان یافته';
+    const target = phase === 'upcoming' ? CONTEST_SEASON.startAtMs : CONTEST_SEASON.endAtMs;
+    const diff = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    const d = Math.floor(diff / 86400);
+    const h = Math.floor((diff % 86400) / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    const p2 = (x) => String(x).padStart(2, '0');
+    if (d > 0) return `${toFa(d)} روز ${toFa(p2(h))}:${toFa(p2(m))}`;
+    return `${toFa(p2(h))}:${toFa(p2(m))}:${toFa(p2(s))}`;
+  }
+
+  function getVerifiedPetWinnerTight() {
+    if (getContestPhase() !== 'ended') return '';
+    if (!last7DaysBoard.length) return '';
+    const top = last7DaysBoard[0];
+    if (!top || (Number(top.todayMinutes) || 0) <= 0) return '';
+    return tightFa(top.displayName || '');
+  }
+
+  function isMyVerifiedWin() {
+    if (!config.community?.isAbadiStudent) return false;
+    const w = getVerifiedPetWinnerTight();
+    if (!w) return false;
+    return tightFa(config.community?.displayName || '') === w;
+  }
+
+  function getMyAllowedPetId() {
+    const id = Math.max(0, Math.min(4, Number(config.settings?.wonPetId) || 0));
+    if (!id || config.settings?.wonPetSeason !== CONTEST_SEASON.id) return 0;
+    if (getContestPhase() === 'ended' && last7DaysBoard.length > 0 && !isMyVerifiedWin()) return 0;
+    return id;
+  }
+
+  function updateContestClocks() {
+    const phase = getContestPhase();
+    const full = phase === 'ended' ? 'پایان یافته' : formatContestCountdown(phase === 'upcoming' ? CONTEST_SEASON.startAtMs : CONTEST_SEASON.endAtMs);
+    const compact = formatContestClockCompact();
+    if ($('cbCountdown')) $('cbCountdown').textContent = compact;
+    if ($('contestClock')) $('contestClock').textContent = full;
+    if ($('contestClockLbl')) $('contestClockLbl').textContent = phase === 'ended' ? 'وضعیت مسابقه' : (phase === 'upcoming' ? 'تا شروع' : 'زمان باقی‌مانده');
+    if ($('contestClockBox')) $('contestClockBox').classList.toggle('ended', phase === 'ended');
+    if ($('parkContestTime')) $('parkContestTime').textContent = compact;
+    if ($('adminContestClock')) $('adminContestClock').textContent = full;
+  }
+
+  function drawContestPetCanvases() {
+    const PP = window.PixelPark;
+    if (!PP || typeof PP.renderPetPreview !== 'function') return;
+    contestAnimFrame++;
+    const cbCv = $('cbPetCv');
+    if (cbCv && mode === 'hub' && activeTab === 'study' && !$('contestBanner')?.hidden) {
+      const cyclePet = (Math.floor(contestAnimFrame / 14) % 4) + 1;
+      PP.renderPetPreview(cbCv, cyclePet, contestAnimFrame);
+    }
+    if (mode === 'hub' && activeTab === 'league') {
+      document.querySelectorAll('#contestPetsRow canvas[data-pet-id]').forEach((cv) => {
+        PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
+      });
+    }
+    if (mode === 'petprize') {
+      document.querySelectorAll('#petPrizeGrid canvas[data-pet-id]').forEach((cv) => {
+        PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
+      });
+    }
+  }
+
+  function startContestAnimations() {
+    if (contestAnimTimer) return;
+    drawContestPetCanvases();
+    contestAnimTimer = setInterval(() => {
+      if (mode !== 'hub' && mode !== 'petprize') { stopContestAnimations(); return; }
+      drawContestPetCanvases();
+    }, 180);
+  }
+
+  function stopContestAnimations() {
+    if (contestAnimTimer) { clearInterval(contestAnimTimer); contestAnimTimer = null; }
+  }
+
+  function openContestArena() {
+    activeTab = 'league';
+    renderHub();
+    loadDailyBoard(true);
+    setTimeout(() => {
+      const el = $('contestCard');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
+  function checkContestAlerts(prev7, next7) {
+    if (!config.community?.isAbadiStudent || config.settings.zenMode || updateBlocking) return;
+    const phase = getContestPhase();
+    // 1. One-time hype announcement when the season starts!
+    if (phase === 'active' && config.settings.lastSeenContestId !== CONTEST_SEASON.id && mode === 'hub') {
+      config.settings.lastSeenContestId = CONTEST_SEASON.id;
+      window.studyfaAPI.saveConfig(config).catch(() => {});
+      showStatus(
+        'جام ۷ روزه پت آقای ابدی شروع شد! 🏆',
+        'هر کی تا ۷ روز بعدی بیشترین درس رو بخونه، یکی از ۴ پت رو به انتخاب خودش جایزه می‌گیره!',
+        'ok',
+        6500,
+        'مشاهده مسابقه',
+        () => openContestArena()
+      );
+      fireConfetti(22);
+      return;
+    }
+    // 2. 7-day #1 overtake / climb alerts
+    if (!prev7 || !prev7.length || !next7 || !next7.length || config.settings.competitiveAlerts === false) return;
+    const myTight = tightFa(config.community?.displayName || '');
+    if (!myTight) return;
+    const prevIdx = prev7.findIndex((r) => tightFa(r.displayName) === myTight);
+    const nextIdx = next7.findIndex((r) => tightFa(r.displayName) === myTight);
+    if (prevIdx > 0 && nextIdx === 0 && (Number(next7[0].todayMinutes) || 0) > 0) {
+      alertThrottled('contest-lead-1', () => {
+        showStatus('الان صاحب فعلی پت جایزه هستی! 👑', 'نفر اول جام ۷ روزه آقای ابدی شدی — رتبه‌ت رو حفظ کن!', 'ok', 4800);
+        playVoiceLine('rank_1');
+        fireConfetti(24);
+      }, 20 * 60 * 1000);
+    } else if (prevIdx === 0 && nextIdx > 0) {
+      const overtaker = next7[0];
+      const gap = Math.max(1, (Number(overtaker?.todayMinutes) || 0) - (Number(next7[nextIdx]?.todayMinutes) || 0));
+      alertThrottled('contest-lost-1', () => {
+        showStatus(`پت جایزه رفت دست ${overtaker?.displayName || 'رقیبت'}!`, `فقط ${shortDurFa(gap)} عقبی — بزن و پسش بگیر!`, 'warn', 4800);
+        playVoiceLine('rival_overtake');
+      }, 20 * 60 * 1000);
+    }
+  }
+
+  function renderContestPetsShowcase() {
+    const row = $('contestPetsRow');
+    if (!row || row.childElementCount === 4) return;
+    row.innerHTML = '';
+    for (let id = 1; id <= 4; id++) {
+      const meta = PET_PRIZE_META[id];
+      const tile = document.createElement('div');
+      tile.className = 'contest-pet-tile';
+      tile.innerHTML = `<canvas width="44" height="44" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      tile.querySelector('strong').textContent = meta.name;
+      tile.querySelector('span').textContent = meta.sub;
+      row.appendChild(tile);
+      if (window.PixelPark?.renderPetPreview) {
+        window.PixelPark.renderPetPreview(tile.querySelector('canvas'), id, contestAnimFrame);
+      }
+    }
+  }
+
+  function renderAdminContest() {
+    const sumEl = $('adminContestSummary');
+    if (!sumEl) return;
+    updateContestClocks();
+    if (!last7DaysBoard.length) {
+      sumEl.textContent = 'هنوز داده ۷ روزه کلاس آقای ابدی ثبت نشده است.';
+      return;
+    }
+    const top = last7DaysBoard[0];
+    sumEl.textContent = `شرکت‌کنندگان: ${toFa(last7DaysBoard.length)} نفر • پیشتاز فعلی: ${top.displayName} (${shortDurFa(top.todayMinutes || 0)})`;
+  }
+
+  function buildContestAnnouncementText() {
+    const phase = getContestPhase();
+    const lines = [
+      `🏆 ${CONTEST_SEASON.title} (${CONTEST_SEASON.seasonLabel})!`,
+      '🎁 جایزه ویژه آقای ابدی: نفر اول با بیشترین مطالعه در ۷ روز، یکی از ۴ پت پیکسلی (گربه نارنجی، سگ وفادار، جغد شب‌خون یا جوجه فنری) را به انتخاب خودش برای همیشه جایزه می‌گیرد!',
+      phase === 'ended'
+        ? '⏰ وضعیت: مسابقه پایان یافته و نتیجه نهایی مشخص شده!'
+        : `⏰ زمان باقی‌مانده: ${formatContestCountdown(CONTEST_SEASON.endAtMs)}`,
+    ];
+    if (last7DaysBoard.length) {
+      lines.push('', '📊 رده‌بندی زنده ۳ نفر برتر:');
+      const medals = ['🥇', '🥈', '🥉'];
+      last7DaysBoard.slice(0, 3).forEach((r, i) => {
+        lines.push(`${medals[i]} ${r.displayName} — ${fmtWords((Number(r.todayMinutes) || 0) * 60)}`);
+      });
+    }
+    lines.push('', '🔥 الان وقت جنگیدنه! تو هم از Studyfa Island درس بخون و پت جایزه‌تو بگیر!');
+    return lines.join('\n');
+  }
+
+  function renderContestUI() {
+    const isAbadi = Boolean(config.community?.isAbadiStudent);
+    const phase = getContestPhase();
+    const myTight = isAbadi ? tightFa(config.community?.displayName || '') : '';
+    const myIdx = myTight ? last7DaysBoard.findIndex((r) => tightFa(r.displayName) === myTight) : -1;
+    const leader = last7DaysBoard[0] || null;
+    const leaderMins = Number(leader?.todayMinutes) || 0;
+    const myMins = myIdx >= 0 ? (Number(last7DaysBoard[myIdx]?.todayMinutes) || 0) : 0;
+    const secondMins = Number(last7DaysBoard[1]?.todayMinutes) || 0;
+    const myWin = isMyVerifiedWin();
+    const claimedPet = getMyAllowedPetId();
+    const liveSet = buildOnlineSet();
+
+    // 1. Tab 1 Banner
+    const banner = $('contestBanner');
+    if (banner) {
+      banner.hidden = !isAbadi;
+      if (isAbadi) {
+        if ($('cbTitle')) $('cbTitle').textContent = phase === 'ended' ? 'نتیجه جام ۷ روزه پت آقای ابدی!' : 'جام ۷ روزه پت آقای ابدی!';
+        let metaTxt = 'نفر اول یکی از ۴ پت رو به انتخاب خودش جایزه می‌گیره!';
+        if (phase === 'ended') {
+          if (myWin && !claimedPet) metaTxt = '🎉 تو برنده شدی! همین الان پت جایزه‌تو انتخاب کن!';
+          else if (myWin && claimedPet) metaTxt = `🏆 پت قهرمانیت (${PET_PRIZE_META[claimedPet]?.name || 'پت'}) روی میزته!`;
+          else if (leader) metaTxt = `برنده فصل ۱: ${leader.displayName} (${shortDurFa(leaderMins)})`;
+        } else if (myIdx === 0 && leaderMins > 0) {
+          const lead = Math.max(0, leaderMins - secondMins);
+          metaTxt = lead > 0 ? `👑 تو اولی! ${shortDurFa(lead)} جلوتر از نفر دوم — پت مال توئه!` : '👑 تو اولی! شل نکن، رقبا پشت سرتن!';
+        } else if (myIdx > 0 && leader) {
+          metaTxt = `رتبه ${toFa(myIdx + 1)} • ${shortDurFa(Math.max(1, leaderMins - myMins))} فاصله تا پت (${leader.displayName})`;
+        } else if (leader && leaderMins > 0) {
+          metaTxt = `پیشتاز: ${leader.displayName} (${shortDurFa(leaderMins)}) — بزن جلو!`;
+        }
+        if ($('cbMeta')) $('cbMeta').textContent = metaTxt;
+        if ($('cbCta')) $('cbCta').textContent = myWin && !claimedPet ? 'دریافت ←' : 'رقابت ←';
+      }
+    }
+
+    // 2. Tab 2 Arena Card
+    const card = $('contestCard');
+    if (card) {
+      renderContestPetsShowcase();
+      if ($('contestSeasonTag')) $('contestSeasonTag').textContent = CONTEST_SEASON.seasonLabel;
+      if ($('contestTitle')) $('contestTitle').textContent = CONTEST_SEASON.title;
+      if ($('contestSub')) {
+        $('contestSub').textContent = phase === 'ended'
+          ? 'مسابقه ۷ روزه پایان یافت — برنده یکی از ۴ پت را انتخاب می‌کند!'
+          : 'هر کی تا پایان ۷ روز بیشترین مطالعه رو داشته باشه، یکی از ۴ پت رو دائمی می‌گیره!';
+      }
+
+      const raceBox = $('contestRaceBox');
+      if (raceBox) {
+        raceBox.hidden = !isAbadi || !last7DaysBoard.length;
+        if (!raceBox.hidden) {
+          const remainingDays = Math.max(1, Math.ceil(Math.max(0, CONTEST_SEASON.endAtMs - Date.now()) / 86400000));
+          const gapToFirst = Math.max(0, leaderMins - myMins);
+          const pct = leaderMins > 0 ? Math.max(6, Math.min(100, Math.round((myMins / leaderMins) * 100))) : 6;
+          if ($('contestRaceFill')) $('contestRaceFill').style.width = `${myIdx === 0 && leaderMins > 0 ? 100 : pct}%`;
+          if (myIdx === 0 && leaderMins > 0) {
+            const lead = Math.max(0, leaderMins - secondMins);
+            if ($('contestMyRank')) $('contestMyRank').textContent = phase === 'ended' ? '🏆 قهرمان فصل ۱!' : '👑 الان نفر اول هستی!';
+            if ($('contestPace')) $('contestPace').textContent = fmtWords(myMins * 60);
+            if ($('contestRaceSub')) {
+              $('contestRaceSub').textContent = claimedPet
+                ? `پت قهرمانیت (${PET_PRIZE_META[claimedPet]?.name || 'پت'}) باز شد و روی میزت توی پارک می‌شینه!`
+                : (phase === 'ended'
+                  ? 'تبریک! دکمه طلایی پایین رو بزن و پت جایزه‌تو انتخاب کن!'
+                  : (lead > 0 ? `${shortDurFa(lead)} جلوتر از نفر دوم — همین ریتم رو حفظ کن!` : 'رقبای پشت سرت نزدیکن، شل نکن!'));
+            }
+          } else if (myIdx > 0) {
+            const dailyNeed = Math.ceil(gapToFirst / remainingDays);
+            if ($('contestMyRank')) $('contestMyRank').textContent = `رتبه ${toFa(myIdx + 1)} از ${toFa(last7DaysBoard.length)} (${fmtWords(myMins * 60)})`;
+            if ($('contestPace')) $('contestPace').textContent = `${shortDurFa(gapToFirst)} تا نفر اول`;
+            if ($('contestRaceSub')) {
+              $('contestRaceSub').textContent = phase === 'ended'
+                ? 'فصل بعدی فرصت جدیدی برای گرفتن پت جایزه داری!'
+                : `برای گرفتن پت باید روزانه حداقل ${shortDurFa(dailyNeed)} بیشتر از پیشتاز (${leader.displayName}) بخونی!`;
+            }
+          } else {
+            if ($('contestMyRank')) $('contestMyRank').textContent = 'هنوز توی جدول ۷ روزه ثبت نشدی';
+            if ($('contestPace')) $('contestPace').textContent = leaderMins > 0 ? `پیشتاز: ${shortDurFa(leaderMins)}` : 'شروع کن!';
+            if ($('contestRaceSub')) $('contestRaceSub').textContent = 'تایمر استادیفا رو روشن کن تا اولین مطالعه ۷ روزه‌ت ثبت بشه!';
+          }
+        }
+      }
+
+      const boardEl = $('contestBoard');
+      if (boardEl) {
+        boardEl.innerHTML = '';
+        if (!last7DaysBoard.length) {
+          boardEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز رتبه‌بندی ۷ روزه کلاس آقای ابدی لود نشده — کمی صبر کن یا روی تازه‌سازی بزن.</div>`;
+        } else {
+          last7DaysBoard.slice(0, 10).forEach((r, idx) => {
+            const nm = String(r.displayName || 'دانش‌آموز');
+            const mins = Number(r.todayMinutes) || 0;
+            const isMe = myIdx === idx;
+            const isLeader = idx === 0 && mins > 0;
+            const isChaser = !isLeader && phase === 'active' && leaderMins > 0 && (leaderMins - mins) <= 60;
+            const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning);
+            const row = document.createElement('div');
+            row.className = `contest-row${isLeader ? ' is-leader' : ''}${isMe ? ' is-me' : ''}`;
+            const badgeText = isLeader
+              ? (phase === 'ended' ? 'برنده پت 🏆' : 'صاحب فعلی پت')
+              : isChaser ? 'تعقیب‌کننده'
+              : isLive ? 'در حال جنگ 🔥'
+              : mins > 0 ? 'فعال' : 'شروع نشده';
+            const badgeCls = isLeader ? 'owner' : isChaser ? 'chaser' : isLive ? 'hot' : '';
+            const gapTxt = isLeader
+              ? (r.updatedAt ? String(r.updatedAt) : 'پیشتاز کلاس')
+              : `فاصله: ${shortDurFa(Math.max(0, leaderMins - mins))}`;
+            row.innerHTML = `
+              <div class="contest-row-left">
+                <span class="contest-rank-num">${toFa(idx + 1)}</span>
+                <div class="contest-row-copy">
+                  <strong></strong>
+                  <span></span>
+                </div>
+              </div>
+              <div class="contest-row-right">
+                <span class="contest-row-time">${fmtWords(mins * 60)}</span>
+                <span class="contest-badge ${badgeCls}">${badgeText}</span>
+              </div>
+            `;
+            row.querySelector('strong').textContent = isMe ? `${nm} (شما)` : nm;
+            row.querySelector('.contest-row-copy span').textContent = gapTxt;
+            boardEl.appendChild(row);
+          });
+        }
+      }
+
+      const claimBtn = $('contestClaimBtn');
+      if (claimBtn) {
+        claimBtn.hidden = !(myWin && !claimedPet);
+      }
+    }
+
+    // 3. Tab 4 Park Strip
+    const strip = $('parkContestStrip');
+    if (strip) {
+      strip.hidden = activeParkId !== 'abadi';
+      if (!strip.hidden) {
+        let txt = '🏆 جایزه نفر اول ۷ روزه آقای ابدی: انتخاب ۱ پت!';
+        if (phase === 'ended' && leader) txt = `🏆 برنده پت ۷ روزه آقای ابدی: ${leader.displayName} (${shortDurFa(leaderMins)})`;
+        else if (leader && leaderMins > 0) txt = `🏆 جایزه پت ۷ روزه • پیشتاز: ${leader.displayName} (${shortDurFa(leaderMins)})`;
+        if ($('parkContestText')) $('parkContestText').textContent = txt;
+      }
+    }
+
+    // 4. Admin box & Live Clocks
+    renderAdminContest();
+    updateContestClocks();
+    drawContestPetCanvases();
+  }
+
+  function renderPetPrizeModal() {
+    const grid = $('petPrizeGrid');
+    if (!grid) return;
+    const myRow = last7DaysBoard[0];
+    if ($('petPrizeSummary')) {
+      $('petPrizeSummary').textContent = myRow
+        ? `نفر اول ${CONTEST_SEASON.seasonLabel} با ${fmtWords((Number(myRow.todayMinutes) || 0) * 60)} مطالعه در ۷ روز!`
+        : `نفر اول ${CONTEST_SEASON.seasonLabel} با بیشترین مطالعه ۷ روزه!`;
+    }
+    grid.innerHTML = '';
+    for (let id = 1; id <= 4; id++) {
+      const meta = PET_PRIZE_META[id];
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `pet-prize-card${selectedPrizePetId === id ? ' active' : ''}`;
+      card.innerHTML = `<canvas width="64" height="64" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      card.querySelector('strong').textContent = meta.name;
+      card.querySelector('span').textContent = meta.sub;
+      card.addEventListener('click', () => {
+        selectedPrizePetId = id;
+        renderPetPrizeModal();
+        playChime('open');
+      });
+      grid.appendChild(card);
+      if (window.PixelPark?.renderPetPreview) {
+        window.PixelPark.renderPetPreview(card.querySelector('canvas'), id, contestAnimFrame);
+      }
+    }
+  }
+
+  function openPetPrizeModal() {
+    if (!isMyVerifiedWin() || getMyAllowedPetId()) return;
+    selectedPrizePetId = Math.max(1, Math.min(4, selectedPrizePetId || 1));
+    setMode('petprize', { focus: true });
+    playVoiceLine('rank_1');
+    fireConfetti(28);
+  }
+
   async function loadDailyBoard(silent = true) {
     if (dailyBoardLoading) return;
     dailyBoardLoading = true;
@@ -880,12 +1296,26 @@
         checkCompetitiveAlerts(lastBoardSnap, nextBoard);
         lastBoardSnap = nextBoard;
         dailyBoard = nextBoard;
+        if (Array.isArray(r.last7Days)) {
+          const next7 = r.last7Days
+            .filter((x) => x && Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')) && String(x.displayName || '').trim())
+            .slice()
+            .sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+          checkContestAlerts(last7DaysSnap, next7);
+          last7DaysSnap = next7;
+          last7DaysBoard = next7;
+        }
       }
     } catch { /* ignore */ }
     dailyBoardLoading = false;
     renderDailyBoard();
     renderRivalBar();
+    renderContestUI();
     if (mode === 'hub' && activeTab === 'park') renderParkTab();
+    if (isMyVerifiedWin() && !getMyAllowedPetId() && autoPromptedContestId !== CONTEST_SEASON.id && !updateBlocking && mode !== 'onboarding' && mode !== 'counselor') {
+      autoPromptedContestId = CONTEST_SEASON.id;
+      openPetPrizeModal();
+    }
   }
 
   function formatLessonsTextFa(raw) {
@@ -1052,8 +1482,13 @@
       sub.textContent = o.todayText || 'آفلاین';
       mid.appendChild(nm); mid.appendChild(sub);
       const stTag = document.createElement('span');
-      stTag.className = 'status-tag offline';
-      stTag.textContent = 'آفلاین';
+      stTag.className = `status-tag${o.isPaused ? '' : ' offline'}`;
+      if (o.isPaused) {
+        stTag.style.cssText = 'color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);';
+        stTag.textContent = 'مکث';
+      } else {
+        stTag.textContent = 'آفلاین';
+      }
       r.appendChild(mid);
       r.appendChild(stTag);
       offEl.appendChild(r);
@@ -1144,11 +1579,15 @@
 
     // Tab 3: Live Group Room & Tab 4: Pixel-Art Study Park
     renderDailyBoard();
+    renderContestUI();
     renderGroupTab();
     if (activeTab === 'park') {
       renderParkTab();
     } else if (parkInstance) {
       parkInstance.stop();
+    }
+    if (getContestPhase() === 'active' && config.community?.isAbadiStudent && config.settings.lastSeenContestId !== CONTEST_SEASON.id && !config.settings.zenMode && !updateBlocking) {
+      checkContestAlerts(last7DaysSnap, last7DaysBoard);
     }
     const lg = social.league;
     if (lg && lg.myRank) {
@@ -2014,8 +2453,7 @@
         playVoiceLine(social.league?.myRank === 1 ? 'rank_1' : 'league_tab');
         if (social.league?.myRank === 1) fireConfetti(16);
       } else if (activeTab === 'park') {
-        loadDailyBoard(true);
-        window.studyfaAPI.syncPark().then((p) => { if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Date.now(); } if (activeTab === 'park') renderParkTab(); }).catch(() => {});
+        refreshParkLiveSources(true);
         if (activeParkId === 'public') playVoiceLine(social.park?.inPark ? 'park_public' : 'park_empty');
         else playVoiceLine('park_abadi');
         // First time visiting Park -> open Character Builder immediately!
@@ -2027,10 +2465,10 @@
         const freshGroup = social.group?.updatedAt && (Date.now() - social.group.updatedAt < 120000);
         if (freshGroup) {
           playGroupVoice(social.group);
-          window.studyfaAPI.syncGroup().then((g) => { if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Date.now(); } renderGroupTab(); }).catch(() => {});
+          window.studyfaAPI.syncGroup().then((g) => { if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Number(g.updatedAt || social.groupSyncedAt || 0); } renderGroupTab(); }).catch(() => {});
         } else {
           window.studyfaAPI.syncGroup().then((g) => {
-            if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Date.now(); }
+            if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Number(g.updatedAt || social.groupSyncedAt || 0); }
             renderGroupTab();
             if (activeTab === 'group') playGroupVoice(social.group);
           }).catch(() => {
@@ -2054,54 +2492,283 @@
   // -------------------------------------------------------------------------
   // Pixel-Art Study Park (Mr. Abadi's Park + Public/Studyfa Park + Builder)
   // -------------------------------------------------------------------------
-  function getMyAvatar() {
-    if (!window.PixelPark) return { skin: 0, hairStyle: 0, hairColor: 0, outfit: 0, accessory: 0 };
+  function getMyAvatar(overrideAllowPetId = null) {
+    if (!window.PixelPark) return { skin: 0, hairStyle: 0, hairColor: 0, outfit: 0, accessory: 0, pet: 0 };
     const name = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
+    const allowPet = overrideAllowPetId != null ? (Number(overrideAllowPetId) || 0) : getMyAllowedPetId();
     return config.settings.parkAvatarCode
-      ? window.PixelPark.parseAvatar(config.settings.parkAvatarCode, name)
+      ? window.PixelPark.parseAvatar(config.settings.parkAvatarCode, name, allowPet)
       : window.PixelPark.defaultAvatarFor(name);
+  }
+
+  const LIVE_SOURCE_FRESH_MS = 6 * 60 * 1000;
+  let parkSocialRefreshBusy = false;
+  let lastParkFriendsRefreshAt = 0;
+
+  function parseRowTimestampMs(raw) {
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    const s = String(raw || '').trim();
+    if (!s) return 0;
+    const isoLike = /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}/.test(s) ? `${s.replace(' ', 'T')}:00+03:30` : s;
+    const ms = Date.parse(isoLike);
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+
+  function parsePersianMinsLocal(raw) {
+    const s = toEn(String(raw || ''));
+    let total = 0;
+    const h = s.match(/(\d+)\s*ساعت/);
+    const m = s.match(/(\d+)\s*دقیقه/);
+    if (h) total += parseInt(h[1], 10) * 60;
+    if (m) total += parseInt(m[1], 10);
+    return total;
+  }
+
+  function formatAgoFa(raw) {
+    const ts = parseRowTimestampMs(raw);
+    if (!ts) return '';
+    const diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (diffSec < 45) return 'لحظاتی پیش';
+    const agoMin = Math.round(diffSec / 60);
+    if (agoMin < 60) return `${toFa(agoMin)} دقیقه پیش`;
+    return `${toFa(Math.round(agoMin / 60))} ساعت پیش`;
+  }
+
+  function getParkAliasesMap() {
+    const m = config.settings?.parkFriendAliases;
+    return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
+  }
+
+  function getParkAliasFor(displayName) {
+    const map = getParkAliasesMap();
+    const k1 = normalizeFa(displayName || '');
+    const k2 = tightFa(displayName || '');
+    return String(map[k1] || map[k2] || '').trim();
+  }
+
+  function buildLiveStudyfaIndex() {
+    const index = new Map();
+    const putCand = (rawName, cand) => {
+      const displayHandle = String(rawName || '').trim();
+      const key = tightFa(displayHandle);
+      if (!key) return;
+      const prev = index.get(key);
+      if (!prev) {
+        index.set(key, {
+          key,
+          handle: displayHandle,
+          isLive: Boolean(cand.isLive),
+          isPaused: Boolean(cand.isPaused && !cand.isLive),
+          elapsed: String(cand.elapsed || ''),
+          elapsedAt: cand.elapsed ? cand.syncedAt : 0,
+          lesson: String(cand.lesson || ''),
+          lessonAt: cand.lesson ? cand.syncedAt : 0,
+          todayMinutes: Math.max(0, Number(cand.todayMinutes) || 0),
+          statusAt: cand.syncedAt || 0,
+          sourceLabel: cand.sourceLabel || 'استادیفا',
+          cheers: Array.isArray(cand.cheers) ? cand.cheers : [],
+          cheersAt: Array.isArray(cand.cheers) && cand.cheers.length > 0 ? (cand.syncedAt || 0) : 0,
+          cheerName: Array.isArray(cand.cheers) && cand.cheers.length > 0 ? displayHandle : '',
+          parkSeat: typeof cand.parkSeat === 'number' && cand.parkSeat >= 0 ? cand.parkSeat : -1,
+          sources: new Set([cand.sourceLabel]),
+        });
+        return;
+      }
+      prev.sources.add(cand.sourceLabel);
+      if (cand.syncedAt > prev.statusAt || (cand.syncedAt === prev.statusAt && (cand.isLive || cand.isPaused) && !prev.isLive && !prev.isPaused)) {
+        prev.isLive = Boolean(cand.isLive);
+        prev.isPaused = Boolean(cand.isPaused && !cand.isLive);
+        prev.statusAt = cand.syncedAt;
+        prev.sourceLabel = cand.sourceLabel;
+        if (cand.elapsed) { prev.elapsed = String(cand.elapsed); prev.elapsedAt = cand.syncedAt; }
+        else if (!cand.isLive && !cand.isPaused) { prev.elapsed = ''; prev.elapsedAt = 0; }
+        if (cand.lesson) { prev.lesson = String(cand.lesson); prev.lessonAt = cand.syncedAt; }
+      } else {
+        if (!prev.elapsed && cand.elapsed && (prev.isLive || prev.isPaused) && Math.abs(prev.statusAt - cand.syncedAt) <= LIVE_SOURCE_FRESH_MS) {
+          prev.elapsed = String(cand.elapsed); prev.elapsedAt = cand.syncedAt;
+        }
+        if (!prev.lesson && cand.lesson && (prev.isLive || prev.isPaused) && cand.syncedAt >= prev.lessonAt) {
+          prev.lesson = String(cand.lesson); prev.lessonAt = cand.syncedAt;
+        }
+      }
+      prev.todayMinutes = Math.max(prev.todayMinutes || 0, Number(cand.todayMinutes) || 0);
+      if (Array.isArray(cand.cheers) && cand.cheers.length > 0 && (!prev.cheers.length || cand.syncedAt >= prev.cheersAt)) {
+        prev.cheers = cand.cheers;
+        prev.cheersAt = cand.syncedAt;
+        prev.cheerName = displayHandle;
+      }
+      if (prev.parkSeat < 0 && typeof cand.parkSeat === 'number' && cand.parkSeat >= 0) prev.parkSeat = cand.parkSeat;
+    };
+
+    const friendsAt = Number(social.friendsSyncedAt || social.lastSocialSyncAt || 0);
+    for (const f of (social.friends || [])) {
+      if (!f?.name) continue;
+      const isPaused = Boolean(f.isPaused || (!f.isLive && /مکث|متوقف/.test(String(f.status || ''))));
+      const tMins = Number(f.todayMinutes) || parsePersianMinsLocal(f.todayText);
+      putCand(f.name, {
+        isLive: Boolean(f.isLive && !isPaused),
+        isPaused,
+        elapsed: f.elapsed || '',
+        lesson: f.lesson || '',
+        todayMinutes: tMins,
+        cheers: f.cheers || [],
+        syncedAt: friendsAt,
+        sourceLabel: 'دوستان',
+      });
+    }
+
+    const groupAt = Number(social.groupSyncedAt || social.group?.updatedAt || social.lastSocialSyncAt || 0);
+    for (const m of (social.group?.liveMembers || [])) {
+      if (!m?.name) continue;
+      putCand(m.name, {
+        isLive: m.isLive !== false,
+        isPaused: Boolean(m.isPaused),
+        elapsed: m.elapsed || '',
+        lesson: m.lesson || '',
+        todayMinutes: 0,
+        cheers: m.cheers || [],
+        syncedAt: groupAt,
+        sourceLabel: 'گروه',
+      });
+    }
+    for (const o of (social.group?.offlineMembers || [])) {
+      if (!o?.name) continue;
+      const isPaused = Boolean(o.isPaused || /مکث|متوقف/.test(String(o.status || o.todayText || '')));
+      const tMins = Number(o.todayMinutes) || parsePersianMinsLocal(o.todayText);
+      putCand(o.name, {
+        isLive: false,
+        isPaused,
+        elapsed: o.elapsed || '',
+        lesson: o.lesson || '',
+        todayMinutes: tMins,
+        cheers: [],
+        syncedAt: groupAt,
+        sourceLabel: 'گروه',
+      });
+    }
+
+    const parkAt = Number(social.parkSyncedAt || social.park?.updatedAt || social.lastSocialSyncAt || 0);
+    if (social.park?.inPark) {
+      for (const m of (social.park?.members || [])) {
+        if (!m?.name) continue;
+        putCand(m.name, {
+          isLive: Boolean(m.isLive && !m.isPaused),
+          isPaused: Boolean(m.isPaused && !m.isLive),
+          elapsed: m.elapsed || '',
+          lesson: m.lesson || '',
+          todayMinutes: Number(m.todayMinutes) || 0,
+          cheers: m.cheers || [],
+          parkSeat: typeof m.parkSeat === 'number' ? m.parkSeat : -1,
+          syncedAt: parkAt,
+          sourceLabel: 'پارک',
+        });
+      }
+    }
+    return index;
+  }
+
+  function matchLiveStudyfaEntry(displayName, liveIndex, explicitHandle = '') {
+    if (!liveIndex || !liveIndex.size) return null;
+    const alias = explicitHandle || getParkAliasFor(displayName);
+    if (alias) {
+      const hit = liveIndex.get(tightFa(alias));
+      if (hit) return { entry: hit, byAlias: true };
+    }
+    const autoHit = liveIndex.get(tightFa(displayName));
+    return autoHit ? { entry: autoHit, byAlias: false } : null;
+  }
+
+  function getLiveStudyfaCandidates() {
+    const idx = buildLiveStudyfaIndex();
+    return Array.from(idx.values()).sort((a, b) => (Number(b.isLive) - Number(a.isLive)) || (Number(b.isPaused) - Number(a.isPaused)) || a.handle.localeCompare(b.handle));
+  }
+
+  async function refreshParkLiveSources(onOpen = false) {
+    loadDailyBoard(true);
+    if (parkSocialRefreshBusy) return;
+    const now = Date.now();
+    const friendsAge = now - Number(social.friendsSyncedAt || 0);
+    const groupAge = now - Number(social.groupSyncedAt || 0);
+    const parkAge = now - Number(social.parkSyncedAt || 0);
+    const shouldRefreshAll = onOpen || now - lastParkFriendsRefreshAt >= 45000;
+    parkSocialRefreshBusy = true;
+    try {
+      if (activeParkId === 'public' || parkAge > 45000) {
+        const p = await window.studyfaAPI.syncPark();
+        if (p && typeof p === 'object' && typeof p.inPark === 'boolean') {
+          social.park = p;
+          social.parkSyncedAt = Number(p.updatedAt || social.parkSyncedAt || 0);
+        }
+      }
+      if (shouldRefreshAll) {
+        lastParkFriendsRefreshAt = Date.now();
+        if (friendsAge > 35000) await window.studyfaAPI.syncSocial(['friends']);
+        if (groupAge > 35000) {
+          const g = await window.studyfaAPI.syncGroup();
+          if (g && typeof g === 'object' && g.name) {
+            social.group = g;
+            social.groupSyncedAt = Number(g.updatedAt || social.groupSyncedAt || 0);
+          }
+        }
+      }
+    } catch { /* ignore */ }
+    finally {
+      parkSocialRefreshBusy = false;
+      if (mode === 'hub' && activeTab === 'park') {
+        renderParkTab();
+        if (parkSelectedUser && !parkSelectedUser.isNpc) {
+          const next = buildParkUsers(activeParkId).find((x) => tightFa(x.name) === tightFa(parkSelectedUser.name));
+          if (next) {
+            if (typeof parkSelectedUser.assignedSeat === 'number') next.assignedSeat = parkSelectedUser.assignedSeat;
+            renderParkInspector(next);
+          }
+        }
+      }
+    }
   }
 
   function buildParkUsers(parkId) {
     const PP = window.PixelPark;
     if (!PP) return [];
+    const nowMs = Date.now();
+    const liveIndex = buildLiveStudyfaIndex();
     const myDisplay = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
     const myNorm = normalizeFa(myDisplay);
-    const myStudyfaNorm = normalizeFa(social.userName || '');
-    const rivalKey = normalizeFa(config.settings.rivalName || '');
+    const myTight = tightFa(myDisplay);
+    const myStudyfaTight = tightFa(social.userName || '');
+    const rivalKey = tightFa(config.settings.rivalName || '');
     const localConnected = Boolean(liveState.connected && liveState.pageType !== 'login');
     const localRunning = Boolean(liveState.timerRunning && !liveState.timerPaused);
     const localPaused = Boolean(liveState.timerPaused && !liveState.timerRunning);
-    const liveSelfMatch = (arr, maxAgeMs) => {
-      if (!Array.isArray(arr)) return null;
-      return arr.find((m) => m?.isLive && (normalizeFa(m.name) === myNorm || (myStudyfaNorm && normalizeFa(m.name) === myStudyfaNorm))) || null;
-    };
-    const grpFresh = Boolean(social.groupSyncedAt && (Date.now() - Number(social.groupSyncedAt) < 3 * 60 * 1000));
-    const parkFresh = Boolean(social.parkSyncedAt && (Date.now() - Number(social.parkSyncedAt) < 3 * 60 * 1000));
-    // NEVER let stale group/park caches mark you ONLINE when your own local Studyfa timer is explicitly paused/stopped!
-    const remoteSelf = (!localRunning && !localPaused && !localConnected)
-      ? ((grpFresh && liveSelfMatch(social.group?.liveMembers)) || (parkFresh && liveSelfMatch(social.park?.members)) || null)
+    // NEVER let stale group/park/friends caches mark you ONLINE when your own local Studyfa timer is explicitly paused/stopped!
+    const myLiveEntry = (!localRunning && !localPaused && !localConnected)
+      ? ((myStudyfaTight && liveIndex.get(myStudyfaTight)) || liveIndex.get(myTight) || null)
       : null;
+    const remoteSelf = (myLiveEntry && myLiveEntry.isLive && (nowMs - myLiveEntry.statusAt <= LIVE_SOURCE_FRESH_MS)) ? myLiveEntry : null;
     const myStudying = Boolean(localRunning || remoteSelf);
     const myPaused = Boolean(!myStudying && localPaused);
     const myLocalElapsed = (localRunning || localPaused) ? getDisplayTimerText() : '';
-    const myRemoteAt = remoteSelf ? Number(grpFresh ? social.groupSyncedAt : social.parkSyncedAt || 0) : 0;
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
     const mySeatNum = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
+    const myAllowedPet = getMyAllowedPetId();
+    const myAvatar = getMyAvatar(myAllowedPet);
     const me = {
       name: myDisplay,
       isMe: true,
       isStudying: myStudying,
       isPaused: myPaused,
       activeLesson: (myStudying || myPaused) ? (liveState.activeLesson || remoteSelf?.lesson || 'مطالعه') : '',
-      elapsed: myLocalElapsed || (remoteSelf?.elapsed ? tickElapsedText(remoteSelf.elapsed, myRemoteAt) : ''),
+      elapsed: myLocalElapsed || (remoteSelf?.elapsed ? tickElapsedText(remoteSelf.elapsed, remoteSelf.elapsedAt) : ''),
       todayMinutes: myMinutes,
       lessonsText: Object.entries(stats.byLesson || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, s]) => `${k}: ${Math.round(s / 60)}د`).join(' | '),
       streakDays: stats.streak || 0,
       parkSeat: mySeatNum,
       parkSeatChosen: mySeatNum >= 0,
       updatedAt: new Date().toISOString(),
-      avatar: getMyAvatar(),
+      statusSource: remoteSelf ? `استادیفا (${remoteSelf.sourceLabel})` : 'دستگاه خودت',
+      statusUpdatedAt: remoteSelf ? remoteSelf.statusAt : nowMs,
+      avatar: myAvatar,
+      allowedPetId: myAllowedPet,
       source: 'local',
       canCheer: false,
       rank: 0,
@@ -2110,11 +2777,10 @@
 
     const byName = new Map();
     const put = (u) => {
-      const k = normalizeFa(u.name);
+      const k = tightFa(u.name);
       if (!k) return;
       const prev = byName.get(k);
       if (!prev) { byName.set(k, u); return; }
-      // Merge keeping strongest live status & richest info
       const mergedStudying = Boolean(prev.isStudying || u.isStudying);
       const mergedPaused = Boolean(!mergedStudying && (prev.isPaused || u.isPaused));
       byName.set(k, {
@@ -2133,7 +2799,10 @@
         lessonsText: u.lessonsText || prev.lessonsText || '',
         streakDays: Math.max(prev.streakDays || 0, u.streakDays || 0),
         updatedAt: u.updatedAt || prev.updatedAt || '',
+        statusSource: u.statusSource || prev.statusSource || '',
+        statusUpdatedAt: u.statusUpdatedAt || prev.statusUpdatedAt || 0,
         avatar: prev.isMe ? prev.avatar : (u.customAvatar ? u.avatar : prev.avatar),
+        allowedPetId: prev.isMe ? (prev.allowedPetId || 0) : Math.max(prev.allowedPetId || 0, u.allowedPetId || 0),
         canCheer: Boolean(prev.canCheer || u.canCheer),
         cheerName: u.cheerName || prev.cheerName || '',
       });
@@ -2153,50 +2822,99 @@
         const rMins = rowIsToday ? (Number(r.todayMinutes) || 0) : 0;
         const rLessons = rowIsToday ? (r.lessonsText || '') : '';
         const rStudying = Boolean(rowIsToday && r.isStudying);
-        if (config.community?.isAbadiStudent && myNorm && normalizeFa(nm) === myNorm) {
+        const sheetTs = parseRowTimestampMs(r.updatedAt);
+        const sheetFresh = Boolean(rowIsToday && sheetTs > 0 && (nowMs - sheetTs <= 8 * 60 * 1000));
+        if (config.community?.isAbadiStudent && myTight && tightFa(nm) === myTight) {
           put({ ...me, todayMinutes: Math.max(me.todayMinutes, rMins), lessonsText: me.lessonsText || rLessons });
           continue;
         }
+        const sfMatch = matchLiveStudyfaEntry(nm, liveIndex);
+        const sf = sfMatch?.entry || null;
+        const sfFresh = Boolean(sf && sf.statusAt > 0 && (nowMs - sf.statusAt <= LIVE_SOURCE_FRESH_MS));
+        // Real fresh Studyfa state (/friends, /groups, /park) beats stale Sheet (>8m) or older Sheet snapshots!
+        const useSfStatus = Boolean(sfFresh && (!sheetFresh || sf.statusAt >= sheetTs - 45000));
+        const finalStudying = useSfStatus ? Boolean(sf.isLive) : rStudying;
+        const finalPaused = useSfStatus ? Boolean(!sf.isLive && sf.isPaused) : false;
+        const finalLesson = finalStudying || finalPaused
+          ? (useSfStatus ? (sf.lesson || (rStudying ? String(r.activeLesson || '') : '')) : (String(r.activeLesson || '') || sf?.lesson || ''))
+          : '';
+        const finalElapsed = (finalStudying || finalPaused) && sf?.elapsed && (useSfStatus || Math.abs(nowMs - sf.elapsedAt) <= LIVE_SOURCE_FRESH_MS)
+          ? (finalStudying ? tickElapsedText(sf.elapsed, sf.elapsedAt) : String(sf.elapsed))
+          : '';
+        const finalMins = Math.max(rMins, sf?.todayMinutes || 0);
         const hasCustom = Boolean(r.avatar && /^s\d+-h\d+-c\d+-o\d+(-u\d+-e\d+)?-a\d+(-p\d+)?$/.test(r.avatar));
+        const verifiedWinnerTight = getVerifiedPetWinnerTight();
+        const petCodeMatch = String(r.avatar || '').match(/-p([1-4])$/);
+        const rowAllowedPet = (verifiedWinnerTight && tightFa(nm) === verifiedWinnerTight && petCodeMatch) ? Number(petCodeMatch[1]) : 0;
         const rSeat = typeof r.parkSeat === 'number' && r.parkSeat >= 0 ? r.parkSeat : -1;
         put({
-          name: nm, isMe: false, isStudying: rStudying, isPaused: false,
-          activeLesson: rStudying ? String(r.activeLesson || '') : '',
-          todayMinutes: rMins, lessonsText: rLessons,
+          name: nm, isMe: false, isStudying: finalStudying, isPaused: finalPaused,
+          activeLesson: finalLesson,
+          elapsed: finalElapsed,
+          todayMinutes: finalMins, lessonsText: rLessons,
           streakDays: Number(r.streakDays) || 0,
           updatedAt: r.updatedAt || '',
+          statusSource: useSfStatus ? `استادیفا (${sf.sourceLabel})` : 'شیت کلاس',
+          statusUpdatedAt: useSfStatus ? sf.statusAt : sheetTs,
+          aliasHandle: getParkAliasFor(nm),
+          matchedHandle: sf?.handle || '',
+          isAliasMatched: Boolean(sfMatch?.byAlias),
           parkSeat: rSeat,
           parkSeatChosen: rSeat >= 0,
-          avatar: hasCustom ? PP.parseAvatar(r.avatar, nm) : PP.defaultAvatarFor(nm),
-          customAvatar: hasCustom, source: 'sheet', canCheer: false,
-          isRival: Boolean(config.community?.isAbadiStudent && rivalKey && normalizeFa(nm) === rivalKey),
+          avatar: hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet) : PP.defaultAvatarFor(nm),
+          allowedPetId: rowAllowedPet,
+          customAvatar: hasCustom, source: useSfStatus ? 'studyfa_live' : 'sheet',
+          canCheer: Boolean(finalStudying && sf && Array.isArray(sf.cheers) && sf.cheers.length > 0),
+          cheerName: sf?.cheerName || '',
+          isRival: Boolean(config.community?.isAbadiStudent && rivalKey && tightFa(nm) === rivalKey),
         });
       }
     } else {
-      // STRICTLY members inside YOUR real Studyfa Focus Park (/park)! Never leak Google Sheet/other users!
+      // STRICTLY members inside YOUR real Studyfa Focus Park (/park)! Cross-ref with /friends & /groups by handle for fresher clock/lesson/cheers!
       if (!social.park?.inPark) return [];
       const pSyncAt = Number(social.parkSyncedAt || social.park?.updatedAt || social.lastSocialSyncAt || 0);
       for (const m of (social.park.members || [])) {
         if (!m?.name) continue;
-        const isLive = Boolean(m.isLive);
-        const isPaused = Boolean(m.isPaused && !isLive);
-        const isSelfMember = Boolean(m.isSelf || (myNorm && normalizeFa(m.name) === myNorm) || (myStudyfaNorm && normalizeFa(m.name) === myStudyfaNorm));
+        const isSelfMember = Boolean(m.isSelf || (myTight && tightFa(m.name) === myTight) || (myStudyfaTight && tightFa(m.name) === myStudyfaTight));
+        const sf = liveIndex.get(tightFa(m.name)) || null;
+        const sfFresh = Boolean(sf && sf.statusAt > 0 && (nowMs - sf.statusAt <= LIVE_SOURCE_FRESH_MS));
+        const useSf = Boolean(!isSelfMember && sfFresh && sf.statusAt >= pSyncAt - 15000);
+        const isLive = isSelfMember && localConnected
+          ? localRunning
+          : (useSf ? Boolean(sf.isLive) : Boolean(m.isLive && !m.isPaused));
+        const isPaused = isSelfMember && localConnected
+          ? localPaused
+          : (useSf ? Boolean(!sf.isLive && sf.isPaused) : Boolean(m.isPaused && !m.isLive));
+        const elapsedBase = isSelfMember && localConnected
+          ? ((localRunning || localPaused) ? getDisplayTimerText() : '')
+          : (useSf && sf.elapsed ? sf.elapsed : (m.elapsed || sf?.elapsed || ''));
+        const elapsedAt = isSelfMember && localConnected
+          ? 0
+          : (useSf && sf.elapsed ? sf.elapsedAt : (m.elapsed ? pSyncAt : (sf?.elapsedAt || 0)));
+        const cheersArr = Array.isArray(m.cheers) && m.cheers.length > 0 ? m.cheers : (sf?.cheers || []);
         put({
           name: m.name,
           isMe: isSelfMember,
           isStudying: isLive,
           isPaused,
-          activeLesson: (isLive || isPaused) ? String(m.lesson || '') : '',
-          elapsed: isLive && m.elapsed ? tickElapsedText(m.elapsed, pSyncAt) : (isPaused ? String(m.elapsed || '') : ''),
-          todayMinutes: Number(m.todayMinutes || 0),
+          activeLesson: isSelfMember && (localRunning || localPaused)
+            ? (liveState.activeLesson || String(m.lesson || ''))
+            : ((isLive || isPaused) ? String((useSf && sf.lesson) || m.lesson || sf?.lesson || '') : ''),
+          elapsed: (isLive || isPaused) && elapsedBase
+            ? (elapsedAt > 0 && isLive ? tickElapsedText(elapsedBase, elapsedAt) : String(elapsedBase))
+            : '',
+          todayMinutes: isSelfMember ? Math.max(myMinutes, Number(m.todayMinutes || 0)) : Math.max(Number(m.todayMinutes || 0), sf?.todayMinutes || 0),
           streakDays: 0,
           parkSeat: typeof m.parkSeat === 'number' && m.parkSeat >= 0 ? m.parkSeat : -1,
           parkSeatChosen: typeof m.parkSeat === 'number' && m.parkSeat >= 0,
-          updatedAt: social.parkSyncedAt || social.park?.updatedAt || 0,
-          avatar: isSelfMember ? getMyAvatar() : PP.defaultAvatarFor(m.name),
+          updatedAt: useSf ? sf.statusAt : pSyncAt,
+          statusSource: isSelfMember && localConnected ? 'دستگاه خودت' : (useSf ? `استادیفا (${sf.sourceLabel})` : 'استادیفا (پارک)'),
+          statusUpdatedAt: isSelfMember && localConnected ? nowMs : (useSf ? sf.statusAt : pSyncAt),
+          avatar: isSelfMember ? myAvatar : PP.defaultAvatarFor(m.name),
+          allowedPetId: isSelfMember ? myAllowedPet : 0,
           source: 'studyfa_park',
-          canCheer: Boolean(isLive && Array.isArray(m.cheers) && m.cheers.length > 0),
-          cheerName: m.name,
+          canCheer: Boolean(!isSelfMember && isLive && cheersArr.length > 0),
+          cheerName: sf?.cheerName || m.name,
           isRival: false,
         });
       }
@@ -2214,7 +2932,7 @@
     parkSelectedUser = u || null;
     if (!u) { box.hidden = true; return; }
     box.hidden = false;
-    if (window.PixelPark) window.PixelPark.renderAvatarPreview($('parkInspAvatar'), u.avatar || getMyAvatar());
+    if (window.PixelPark) window.PixelPark.renderAvatarPreview($('parkInspAvatar'), u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0);
     $('parkInspName').textContent = u.isMe ? `${u.name} (شما)` : u.name;
     $('parkInspStatus').textContent = u.isStudying
       ? `آنلاین • ${[u.activeLesson || 'در حال مطالعه', u.elapsed].filter(Boolean).join(' • ')}`
@@ -2226,22 +2944,52 @@
     if (u.todayMinutes > 0) meta.push(`امروز: ${fmtWords(u.todayMinutes * 60)}`);
     if (u.lessonsText) meta.push(formatLessonsTextFa(u.lessonsText));
     if (u.streakDays > 0) meta.push(`استریک ${toFa(u.streakDays)} روز`);
-    if (u.updatedAt && !u.isMe && !u.isNpc) {
-      const ts = typeof u.updatedAt === 'number' ? u.updatedAt : Date.parse(String(u.updatedAt));
-      if (!Number.isNaN(ts) && ts > 0) {
-        const agoMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
-        meta.push(agoMin <= 1 ? 'آپدیت: لحظاتی پیش' : agoMin < 60 ? `آپدیت: ${toFa(agoMin)} دقیقه پیش` : `آپدیت: ${toFa(Math.round(agoMin / 60))} ساعت پیش`);
-      }
+    if (u.statusSource && !u.isNpc) meta.push(`منبع: ${u.statusSource}`);
+    if ((u.statusUpdatedAt || u.updatedAt) && !u.isMe && !u.isNpc) {
+      const ago = formatAgoFa(u.statusUpdatedAt || u.updatedAt);
+      if (ago) meta.push(`آپدیت: ${ago}`);
     }
     $('parkInspMeta').textContent = meta.join(' | ') || 'بدون داده اضافه امروز';
     const rBtn = $('parkInspRivalBtn');
     const cBtn = $('parkInspCheerBtn');
     if (rBtn) {
-      rBtn.hidden = Boolean(u.isMe || activeParkId !== 'abadi');
+      rBtn.hidden = Boolean(u.isMe || u.isNpc || activeParkId !== 'abadi');
       rBtn.textContent = u.isRival ? 'لغو دوئل' : 'دوئل';
     }
     if (cBtn) {
-      cBtn.hidden = Boolean(u.isMe || !u.canCheer);
+      cBtn.hidden = Boolean(u.isMe || u.isNpc || !u.canCheer);
+    }
+    const aliasRow = $('parkInspAliasRow');
+    const aliasSel = $('parkInspAliasSelect');
+    if (aliasRow && aliasSel) {
+      const canLink = Boolean(activeParkId === 'abadi' && !u.isMe && !u.isNpc);
+      aliasRow.hidden = !canLink;
+      if (canLink) {
+        const curAlias = getParkAliasFor(u.name);
+        const cands = getLiveStudyfaCandidates();
+        aliasSel.innerHTML = '';
+        const autoOpt = document.createElement('option');
+        autoOpt.value = '';
+        autoOpt.textContent = cands.length ? 'اتصال خودکار (بدون لینک دستی)' : 'هنوز دوستی/گروهی لود نشده';
+        aliasSel.appendChild(autoOpt);
+        const myStudyfaTight = tightFa(social.userName || '');
+        for (const c of cands) {
+          if (myStudyfaTight && tightFa(c.handle) === myStudyfaTight) continue;
+          const opt = document.createElement('option');
+          opt.value = c.handle;
+          const dot = c.isLive ? '●' : (c.isPaused ? '⏸' : '○');
+          const srcs = Array.from(c.sources).join('/');
+          opt.textContent = `${dot} ${c.handle} (${srcs})`;
+          aliasSel.appendChild(opt);
+        }
+        if (curAlias && !Array.from(aliasSel.options).some((o) => tightFa(o.value) === tightFa(curAlias))) {
+          const oldOpt = document.createElement('option');
+          oldOpt.value = curAlias;
+          oldOpt.textContent = `${curAlias} (ذخیره‌شده)`;
+          aliasSel.appendChild(oldOpt);
+        }
+        aliasSel.value = curAlias ? (Array.from(aliasSel.options).find((o) => tightFa(o.value) === tightFa(curAlias))?.value || curAlias) : '';
+      }
     }
   }
 
@@ -2251,6 +2999,7 @@
     if (!PP || !host || !parkDraftAvatar) return;
     host.innerHTML = '';
 
+    const myAllowedPet = getMyAllowedPetId();
     const addSwatchRow = (label, key, colors, labels) => {
       const row = document.createElement('div');
       row.className = 'pk-row';
@@ -2265,7 +3014,7 @@
         b.title = labels[idx] || '';
         b.addEventListener('click', () => {
           parkDraftAvatar[key] = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
           renderParkEditorOptions();
         });
         chips.appendChild(b);
@@ -2286,7 +3035,7 @@
         b.textContent = lbl;
         b.addEventListener('click', () => {
           parkDraftAvatar[key] = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
           renderParkEditorOptions();
         });
         chips.appendChild(b);
@@ -2301,23 +3050,25 @@
     addSwatchRow('رنگ لباس', 'outfit', PP.OUTFITS, PP.OUTFIT_LABELS);
     addPillRow('صورت', 'eyes', PP.EYE_STYLES);
     addPillRow('اکسسوری', 'accessory', PP.ACCESSORIES);
-    // Pets row (locked for future rewards / premium!)
+    // Pets row (locked globally; ONLY verified 7-day contest winner unlocks their 1 chosen pet!)
     const petRow = document.createElement('div');
     petRow.className = 'pk-row';
     petRow.innerHTML = `<span class="pk-lbl">حیوان میز</span><div class="pk-chips"></div>`;
     const petChips = petRow.querySelector('.pk-chips');
     PP.PETS.forEach((lbl, idx) => {
-      const locked = Boolean(PP.PETS_LOCKED && idx > 0);
+      const locked = Boolean(PP.PETS_LOCKED && idx > 0 && idx !== myAllowedPet);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `pk-pill${locked ? ' locked' : (parkDraftAvatar.pet === idx ? ' active' : '')}`;
       b.textContent = locked ? `🔒 ${lbl}` : lbl;
       b.disabled = locked;
-      b.title = locked ? 'به‌زودی برای برترین‌ها یا کاربران ویژه!' : '';
+      b.title = locked
+        ? (myAllowedPet > 0 ? 'فقط پتی که در مسابقه برنده شدی باز است' : 'نفر اول مسابقه ۷ روزه آقای ابدی یکی از این ۴ پت را جایزه می‌گیرد!')
+        : '';
       if (!locked) {
         b.addEventListener('click', () => {
           parkDraftAvatar.pet = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
           renderParkEditorOptions();
         });
       }
@@ -2327,7 +3078,9 @@
       const note = document.createElement('span');
       note.className = 'card-sub';
       note.style.fontSize = '9.4px';
-      note.textContent = 'پت‌ها فعلاً قفل‌اند (به‌زودی برای برترین‌ها!)';
+      note.textContent = myAllowedPet > 0
+        ? `🏆 پت جایزه قهرمانیت (${PET_PRIZE_META[myAllowedPet]?.name || ''}) باز است!`
+        : 'پت‌ها قفل‌اند — نفر اول مسابقه ۷ روزه آقای ابدی یکی را جایزه می‌گیرد!';
       petChips.appendChild(note);
     }
     host.appendChild(petRow);
@@ -2342,13 +3095,14 @@
         ? 'خوش اومدی! اول کاراکتر پیکسلی‌ت رو بساز'
         : 'ساخت کاراکتر پیکسلی تو';
     }
-    parkDraftAvatar = { ...getMyAvatar() };
-    window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+    const myAllowedPet = getMyAllowedPetId();
+    parkDraftAvatar = { ...getMyAvatar(myAllowedPet) };
+    window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
     renderParkEditorOptions();
     clearInterval(parkPreviewTimer);
     parkPreviewTimer = setInterval(() => {
       if ($('parkEditor')?.hidden) { clearInterval(parkPreviewTimer); return; }
-      if (parkDraftAvatar) window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+      if (parkDraftAvatar) window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, getMyAllowedPetId());
     }, 220);
   }
 
@@ -2374,6 +3128,10 @@
     parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
       onSelectUser: (u) => renderParkInspector(u),
       onSelectSeat: async (seatId) => {
+        if (activeParkId === 'public') {
+          flashParkHint('صندلی پارک استادیفا مستقیماً از سایت استادیفا خوانده می‌شود (برای تغییر میز به استادیفا برو)');
+          return;
+        }
         if (activeParkId === 'abadi' && !config.community?.isAbadiStudent) {
           flashParkHint('حالت تماشاگر: نشستن روی میزها مخصوص دانش‌آموزان آقای ابدی هست');
           return;
@@ -2470,7 +3228,7 @@
           const avCv = document.createElement('canvas');
           avCv.width = 28; avCv.height = 30;
           avCv.className = 'park-px-mini';
-          window.PixelPark.renderAvatarPreview(avCv, u.avatar || getMyAvatar());
+          window.PixelPark.renderAvatarPreview(avCv, u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0);
           row.appendChild(avCv);
           const mid = document.createElement('div');
           mid.className = 'row-mid';
@@ -2478,6 +3236,7 @@
           nm.textContent = u.isMe ? `${u.name} (شما)` : u.name;
           const sub = document.createElement('span');
           sub.className = 'lesson-sub';
+          if (u.statusSource) sub.title = `منبع: ${u.statusSource}`;
           sub.textContent = u.isStudying
             ? ([u.activeLesson || 'در حال مطالعه', u.elapsed, u.todayMinutes > 0 ? shortDurFa(u.todayMinutes) : ''].filter(Boolean).join(' • '))
             : u.isPaused
@@ -2539,7 +3298,7 @@
   if ($('parkOpenStudyfaBtn')) $('parkOpenStudyfaBtn').addEventListener('click', () => window.studyfaAPI.showStudyfa('https://studyfa.ir/park'));
   if ($('parkSyncStudyfaBtn')) $('parkSyncStudyfaBtn').addEventListener('click', async () => {
     const p = await window.studyfaAPI.syncPark();
-    if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Date.now(); }
+    if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Number(p.updatedAt || social.parkSyncedAt || 0); }
     renderParkTab();
     flashParkHint(p?.inPark ? `پارک استادیفا همگام شد (${p.parkName || 'زنده'})!` : 'هنوز داخل پارکی نیستی — اول توی استادیفا وارد یک پارک شو');
   });
@@ -2550,6 +3309,7 @@
   if ($('parkRandBtn')) $('parkRandBtn').addEventListener('click', () => {
     const PP = window.PixelPark;
     if (!PP) return;
+    const myAllowedPet = getMyAllowedPetId();
     parkDraftAvatar = {
       skin: Math.floor(Math.random() * PP.SKINS.length),
       hairStyle: Math.floor(Math.random() * PP.HAIR_STYLES.length),
@@ -2558,25 +3318,55 @@
       outfit: Math.floor(Math.random() * PP.OUTFITS.length),
       eyes: Math.floor(Math.random() * PP.EYE_STYLES.length),
       accessory: Math.floor(Math.random() * PP.ACCESSORIES.length),
-      pet: PP.PETS_LOCKED ? 0 : Math.floor(Math.random() * PP.PETS.length),
+      pet: myAllowedPet > 0 ? (parkDraftAvatar?.pet === myAllowedPet ? myAllowedPet : 0) : (PP.PETS_LOCKED ? 0 : Math.floor(Math.random() * PP.PETS.length)),
     };
-    PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar);
+    PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
     renderParkEditorOptions();
   });
   if ($('parkSaveAvatarBtn')) $('parkSaveAvatarBtn').addEventListener('click', async () => {
     const PP = window.PixelPark;
     if (!PP || !parkDraftAvatar) return;
-    config.settings.parkAvatarCode = PP.serializeAvatar(parkDraftAvatar);
+    const myAllowedPet = getMyAllowedPetId();
+    config.settings.parkAvatarCode = PP.serializeAvatar(parkDraftAvatar, myAllowedPet);
     config.settings.parkAvatarDone = true;
     await window.studyfaAPI.saveConfig(config);
     $('parkEditor').hidden = true;
     clearInterval(parkPreviewTimer);
     renderParkTab();
-    if (parkSelectedUser?.isMe) renderParkInspector({ ...parkSelectedUser, avatar: parkDraftAvatar });
+    if (parkSelectedUser?.isMe) renderParkInspector({ ...parkSelectedUser, avatar: parkDraftAvatar, allowedPetId: myAllowedPet });
     flashParkHint(isBetaBuild ? 'کاراکترت ذخیره شد! (محلی در بتا)' : 'کاراکترت ذخیره و توی پارک به‌روز شد!');
     playVoiceLine('park_avatar');
     fireConfetti(14);
     if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
+  });
+  if ($('contestBanner')) $('contestBanner').addEventListener('click', () => openContestArena());
+  if ($('parkContestStrip')) $('parkContestStrip').addEventListener('click', () => openContestArena());
+  if ($('contestClaimBtn')) $('contestClaimBtn').addEventListener('click', () => openPetPrizeModal());
+  if ($('petPrizeLaterBtn')) $('petPrizeLaterBtn').addEventListener('click', () => setMode('hub'));
+  if ($('petPrizeCloseBtn')) $('petPrizeCloseBtn').addEventListener('click', () => setMode('hub'));
+  if ($('petPrizeClaimBtn')) $('petPrizeClaimBtn').addEventListener('click', async () => {
+    const PP = window.PixelPark;
+    if (!PP) return;
+    if (!isMyVerifiedWin() || getMyAllowedPetId()) { setMode('hub'); return; }
+    const chosenPet = Math.max(1, Math.min(4, Number(selectedPrizePetId) || 1));
+    config.settings.wonPetId = chosenPet;
+    config.settings.wonPetSeason = CONTEST_SEASON.id;
+    const curAvatar = getMyAvatar(chosenPet);
+    curAvatar.pet = chosenPet;
+    config.settings.parkAvatarCode = PP.serializeAvatar(curAvatar, chosenPet);
+    config.settings.parkAvatarDone = true;
+    await window.studyfaAPI.saveConfig(config);
+    if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
+    const meta = PET_PRIZE_META[chosenPet];
+    showStatus(
+      `تبریک! «${meta.name}» مال تو شد! 🎉`,
+      isBetaBuild ? 'ذخیره محلی در بتا انجام شد و توی پارک کنار میزت نشست!' : 'پت قهرمانیت روی میز پارک نشست و برای همه نمایش داده میشه!',
+      'ok',
+      4500
+    );
+    playVoiceLine('rank_1');
+    fireConfetti(32);
+    renderContestUI();
   });
   if ($('parkInspCloseBtn')) $('parkInspCloseBtn').addEventListener('click', () => {
     if (parkInstance) parkInstance.setState({ selectedName: '' });
@@ -2585,6 +3375,25 @@
   if ($('parkInspRivalBtn')) $('parkInspRivalBtn').addEventListener('click', () => {
     if (parkSelectedUser?.name) toggleRival(parkSelectedUser.name);
     renderParkTab();
+  });
+  if ($('parkInspAliasSelect')) $('parkInspAliasSelect').addEventListener('change', async (e) => {
+    if (!parkSelectedUser || parkSelectedUser.isMe || parkSelectedUser.isNpc || activeParkId !== 'abadi') return;
+    const handle = String(e.target.value || '').trim();
+    const key = normalizeFa(parkSelectedUser.name);
+    if (!key) return;
+    const nextMap = { ...getParkAliasesMap() };
+    delete nextMap[tightFa(parkSelectedUser.name)];
+    if (handle) nextMap[key] = handle;
+    else delete nextMap[key];
+    config.settings.parkFriendAliases = nextMap;
+    await window.studyfaAPI.saveConfig(config);
+    renderParkTab();
+    const refreshed = buildParkUsers(activeParkId).find((x) => tightFa(x.name) === tightFa(parkSelectedUser.name));
+    if (refreshed) {
+      if (typeof parkSelectedUser.assignedSeat === 'number') refreshed.assignedSeat = parkSelectedUser.assignedSeat;
+      renderParkInspector(refreshed);
+    }
+    flashParkHint(handle ? `وضعیت ${parkSelectedUser.name} به «${handle}» متصل شد (فقط محلی!)` : 'اتصال دستی پاک شد — تطابق خودکار فعال است');
   });
   if ($('parkInspCheerBtn')) $('parkInspCheerBtn').addEventListener('click', async () => {
     if (!parkSelectedUser?.cheerName) return;
@@ -2603,7 +3412,7 @@
   $('grpRefreshBtn').addEventListener('click', async () => {
     $('grpSub').textContent = 'در حال به‌روزرسانی اتاق مطالعه…';
     const g = await window.studyfaAPI.syncGroup();
-    if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Date.now(); }
+    if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Number(g.updatedAt || social.groupSyncedAt || 0); }
     renderGroupTab();
   });
   $('grpCopyCodeBtn').addEventListener('click', async () => {
@@ -2624,6 +3433,78 @@
     playVoiceLine('task_add');
     renderTasks();
   });
+  let podiumRenderSeq = 0;
+  function syncPodiumButtons() {
+    const tpl = config.settings.podiumTemplate || 'gold';
+    const ratio = config.settings.podiumRatio || '4x5';
+    document.querySelectorAll('[data-pod-tpl]').forEach((b) => b.classList.toggle('active', b.dataset.podTpl === tpl));
+    document.querySelectorAll('[data-pod-ratio]').forEach((b) => b.classList.toggle('active', b.dataset.podRatio === ratio));
+  }
+  async function renderPodiumPreview() {
+    syncPodiumButtons();
+    const imgEl = $('podPreviewImg');
+    const loadEl = $('podLoading');
+    if (!imgEl || !loadEl) return;
+    const seq = ++podiumRenderSeq;
+    loadEl.hidden = false;
+    loadEl.innerHTML = '<span class="spinner"></span><span>در حال ساخت پیش‌نمایش…</span>';
+    imgEl.hidden = true;
+    const r = await window.studyfaAPI.renderLeaguePodium({
+      template: config.settings.podiumTemplate || 'gold',
+      ratio: config.settings.podiumRatio || '4x5',
+      action: 'preview',
+      rows: dailyBoard,
+    });
+    if (seq !== podiumRenderSeq) return;
+    if (r?.ok && r.dataUrl) {
+      imgEl.src = r.dataUrl;
+      imgEl.hidden = false;
+      loadEl.hidden = true;
+    } else {
+      loadEl.textContent = r?.message || 'خطا در ساخت پیش‌نمایش';
+    }
+  }
+  if ($('openPodiumBtn')) $('openPodiumBtn').addEventListener('click', () => setMode('podium'));
+  if ($('podBackBtn')) $('podBackBtn').addEventListener('click', () => setMode('hub'));
+  document.querySelectorAll('[data-pod-tpl]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      config.settings.podiumTemplate = b.dataset.podTpl;
+      await window.studyfaAPI.saveConfig(config);
+      renderPodiumPreview();
+    });
+  });
+  document.querySelectorAll('[data-pod-ratio]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      config.settings.podiumRatio = b.dataset.podRatio;
+      await window.studyfaAPI.saveConfig(config);
+      renderPodiumPreview();
+    });
+  });
+  if ($('podSaveBtn')) $('podSaveBtn').addEventListener('click', async () => {
+    $('podSaveBtn').disabled = true;
+    const r = await window.studyfaAPI.renderLeaguePodium({
+      template: config.settings.podiumTemplate || 'gold',
+      ratio: config.settings.podiumRatio || '4x5',
+      action: 'save',
+      rows: dailyBoard,
+    });
+    $('podSaveBtn').disabled = false;
+    if (r?.ok) { playVoiceLine('pdf_ready'); showStatus('تصویر ۳ نفر برتر ذخیره شد!', `${toFa(r.width)}×${toFa(r.height)}`, 'ok', 2400); }
+    else showStatus('ذخیره ناموفق بود', r?.message || '', 'warn', 3200);
+  });
+  if ($('podCopyBtn')) $('podCopyBtn').addEventListener('click', async () => {
+    $('podCopyBtn').disabled = true;
+    const r = await window.studyfaAPI.renderLeaguePodium({
+      template: config.settings.podiumTemplate || 'gold',
+      ratio: config.settings.podiumRatio || '4x5',
+      action: 'copy',
+      rows: dailyBoard,
+    });
+    $('podCopyBtn').disabled = false;
+    if (r?.ok) showStatus('تصویر ۳ نفر برتر کپی شد!', 'آماده ارسال یا استوری', 'ok', 2200);
+    else showStatus('کپی ناموفق بود', r?.message || '', 'warn', 3200);
+  });
+
   $('shareCardBtn').addEventListener('click', () => setMode('summary'));
   $('sumBackBtn').addEventListener('click', () => setMode('hub'));
   $('sumSaveBtn').addEventListener('click', async () => {
@@ -2930,7 +3811,7 @@
     $('adminLoginForm').hidden = adminUnlocked;
     $('adminTools').hidden = !adminUnlocked;
     $('adminMsg').textContent = adminUnlocked ? 'مدیریت باز است (مخصوص Arshnous)' : 'خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.';
-    if (adminUnlocked) { renderAdminUsers(); loadDailyBoard(true).then(renderAdminUsers); }
+    if (adminUnlocked) { renderAdminUsers(); renderAdminContest(); loadDailyBoard(true).then(() => { renderAdminUsers(); renderAdminContest(); }); }
     setMode('admin', { focus: !adminUnlocked });
   });
   $('adminBackBtn').addEventListener('click', () => setMode('settings'));
@@ -2944,7 +3825,8 @@
       $('adminTools').hidden = false;
       $('adminMsg').textContent = 'خوش اومدی Arshnous! ابزارهای مدیریت فعال شدند.';
       renderAdminUsers();
-      loadDailyBoard(true).then(renderAdminUsers);
+      renderAdminContest();
+      loadDailyBoard(true).then(() => { renderAdminUsers(); renderAdminContest(); });
       playChime('ok');
     } else {
       $('adminMsg').textContent = r?.message || 'رمز اشتباه است';
@@ -2995,6 +3877,11 @@
       showStatus('پیام روزانه پاک شد', '', 'ok', 1800);
     }
     else showStatus('پاک کردن انجام نشد', r?.message || '', 'warn', 3200);
+  });
+  if ($('adminCopyContestBtn')) $('adminCopyContestBtn').addEventListener('click', async () => {
+    const txt = buildContestAnnouncementText();
+    await window.studyfaAPI.copyText(txt);
+    showStatus('متن اعلان مسابقه کپی شد!', 'می‌تونی مستقیم توی گروه تلگرام یا واتساپ بفرستی', 'ok', 2800);
   });
   $('adminCleanBtn').addEventListener('click', async () => {
     $('adminCleanBtn').disabled = true;
@@ -3100,7 +3987,7 @@
       if (updateBlocking) return;
       if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) { closeLessonCtx(); return; }
       if (isListening) stopRecording(false);
-      else if (['settings', 'ask', 'summary', 'admin'].includes(mode)) setMode('hub');
+      else if (['settings', 'ask', 'summary', 'podium', 'admin', 'petprize'].includes(mode)) setMode('hub');
       else if (mode !== 'onboarding') collapse();
     }
   });
@@ -3169,7 +4056,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.3.0';
+    extDir = boot.extDir; appVersion = boot.version || '8.4.0';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
@@ -3181,18 +4068,14 @@
     }
     setTimeout(() => {
       loadDailyBoard(true);
-      window.studyfaAPI.syncGroup().then((g) => { if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Date.now(); } }).catch(() => {});
-      window.studyfaAPI.syncPark().then((p) => { if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Date.now(); if (activeTab === 'park') renderParkTab(); } }).catch(() => {});
+      window.studyfaAPI.syncGroup().then((g) => { if (g && typeof g === 'object' && g.name) { social.group = g; social.groupSyncedAt = Number(g.updatedAt || social.groupSyncedAt || 0); } }).catch(() => {});
+      window.studyfaAPI.syncPark().then((p) => { if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Number(p.updatedAt || social.parkSyncedAt || 0); if (activeTab === 'park') renderParkTab(); } }).catch(() => {});
     }, 2500);
     setInterval(() => loadDailyBoard(true), 150000);
-    // Fast 25-second live refresh while actively viewing EITHER Park so seats, pause/resume & lessons stay exact!
+    // Fast 25-second live refresh while actively viewing EITHER Park (Board + Studyfa /friends, /groups, /park!)
     setInterval(() => {
       if (mode !== 'hub' || activeTab !== 'park') return;
-      if (activeParkId === 'abadi') {
-        loadDailyBoard(true);
-      } else {
-        window.studyfaAPI.syncPark().then((p) => { if (p && typeof p === 'object' && typeof p.inPark === 'boolean') { social.park = p; social.parkSyncedAt = Date.now(); } if (activeTab === 'park') renderParkTab(); }).catch(() => {});
-      }
+      refreshParkLiveSources(false);
     }, 25000);
     // Live monotonic 1-second study timer ticker (250ms precision check — only writes DOM when the second actually flips!)
     let lastDrawnTimerTxt = '';
@@ -3204,8 +4087,10 @@
       if ($('timerDigits')) $('timerDigits').textContent = txt;
       if ($('hubBigDigits') && mode === 'hub' && activeTab === 'study') $('hubBigDigits').textContent = txt;
     }, 250);
-    // Live 1-second ticker for friends, group room, and park elapsed clocks (zero DOM thrashing!)
+    // Live 1-second ticker for friends, group room, contest countdown, and park elapsed clocks (zero DOM thrashing!)
     setInterval(() => {
+      if (mode !== 'hub' && mode !== 'admin') return;
+      updateContestClocks();
       if (mode !== 'hub') return;
       if (activeTab === 'league' || activeTab === 'group') {
         document.querySelectorAll('[data-live-base]').forEach((el) => {
@@ -3214,11 +4099,16 @@
           if (base) el.textContent = tickElapsedText(base, ts);
         });
       } else if (activeTab === 'park' && parkInstance) {
+        const prevSeats = new Map((parkInstance.users || []).map((x) => [tightFa(x.name), x.assignedSeat]));
         const users = buildParkUsers(activeParkId);
         if (users.length > 0) {
+          for (const u of users) {
+            const ps = prevSeats.get(tightFa(u.name));
+            if (typeof ps === 'number' && ps >= 0) u.assignedSeat = ps;
+          }
           parkInstance.users = users;
-          if (parkSelectedUser) {
-            const refreshed = users.find((u) => normalizeFa(u.name) === normalizeFa(parkSelectedUser.name));
+          if (parkSelectedUser && !parkSelectedUser.isNpc) {
+            const refreshed = users.find((u) => tightFa(u.name) === tightFa(parkSelectedUser.name));
             if (refreshed) {
               parkSelectedUser = refreshed;
               $('parkInspStatus').textContent = refreshed.isStudying

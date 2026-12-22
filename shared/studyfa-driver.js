@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.2.0') return;
-  window.__studyfaIslandDriverVersion = '8.2.0';
+  if (window.__studyfaIslandDriverVersion === '8.4.0') return;
+  window.__studyfaIslandDriverVersion = '8.4.0';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -464,31 +464,48 @@
     for (const row of rows) {
       if (!isVisible(row)) continue;
       const cheerBtns = Array.from(row.querySelectorAll('button[aria-label*="برای"]'));
-      if (cheerBtns.length === 0) continue;
-      const firstLabel = cheerBtns[0].getAttribute('aria-label') || '';
+      const firstLabel = cheerBtns[0]?.getAttribute('aria-label') || '';
       const nameMatch = firstLabel.match(/برای\s+(.+)$/);
-      const name = nameMatch ? clean(nameMatch[1]) : '';
+      const fallbackName = clean(row.querySelector('strong bdi, strong')?.textContent || '');
+      const name = (nameMatch ? clean(nameMatch[1]) : '') || fallbackName;
       if (!name || friends.some((f) => f.name === name)) continue;
 
-      const txt = clean(row.innerText || '');
+      const rawTxt = row.innerText || '';
+      const txt = clean(rawTxt);
       const normTxt = normalizeFa(txt);
-      const isPausedOrOff = normTxt.includes('در مکث') || normTxt.includes('مکث شده') || normTxt.includes('متوقف') || normTxt.includes('آفلاین');
-      const isLive = !isPausedOrOff && (row.classList.contains('is-live') || (normTxt.includes('در حال مطالعه') && !normTxt.includes('نیست')));
-      const timeMatch = isLive ? toEn(txt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/) : null;
-      const parts = txt.split('·').map(clean);
-      const lesson = isLive && parts.length >= 3 && isLikelyLesson(parts[2].replace(/[👏🔥💪⭐💚]/g, '').trim())
-        ? clean(parts[2].replace(/[👏🔥💪⭐💚]/g, ''))
-        : '';
+      const isPaused = normTxt.includes('در مکث') || normTxt.includes('مکث شده') || normTxt.includes('متوقف');
+      const isOffline = normTxt.includes('آفلاین') || normTxt.includes('در حال مطالعه نیست');
+      const isLive = !isPaused && !isOffline && (row.classList.contains('is-live') || (normTxt.includes('در حال مطالعه') && !normTxt.includes('نیست')));
+      const ltrClock = (isLive || isPaused) ? clean(row.querySelector('span[dir="ltr"]')?.textContent || '') : '';
+      const timeMatch = (isLive || isPaused) ? toEn(ltrClock || txt).match(/(\d{1,2}:\d{2}(?::\d{2})?)/) : null;
+      const stripEmojis = (s) => clean(String(s || '').replace(/[👏🔥💪⭐💚]/g, ''));
+      const nameNorm = normalizeFa(name);
+      let lesson = '';
+      if (isLive || isPaused) {
+        const tokens = rawTxt.split(/[·•\n]+/).map(stripEmojis).filter(Boolean);
+        for (const tok of tokens) {
+          const tn = normalizeFa(tok);
+          if (!tn || tn === nameNorm || /^\d{1,2}:\d{2}(?::\d{2})?$/.test(toEn(tok))) continue;
+          if (tn.includes('در حال مطالعه') || tn.includes('در مکث') || tn === 'مکث' || tn === 'متوقف' || tn === 'آنلاین' || tn === 'آفلاین' || tn.includes('امروز') || tn.includes('آفرین')) continue;
+          if (isLikelyLesson(tok)) { lesson = tok; break; }
+        }
+      }
       const mutedEl = row.querySelector('.muted');
-      const todayText = !isLive && mutedEl ? clean(mutedEl.innerText || mutedEl.textContent || '') : '';
+      const lineToday = rawTxt.split('\n').map(clean).find((ln) => ln.includes('امروز') && (ln.includes('ساعت') || ln.includes('دقیقه') || ln.includes('هنوز'))) || '';
+      const todayText = !isLive ? (mutedEl ? clean(mutedEl.innerText || mutedEl.textContent || '') : lineToday) : '';
+      const todayMinutes = todayText && (todayText.includes('ساعت') || todayText.includes('دقیقه'))
+        ? Math.round(parsePersianDurationSeconds(todayText) / 60)
+        : 0;
 
       friends.push({
         name,
         isLive,
-        status: isLive ? 'آنلاین' : 'آفلاین',
+        isPaused,
+        status: isLive ? 'آنلاین' : (isPaused ? 'مکث' : 'آفلاین'),
         elapsed: timeMatch ? timeMatch[1] : '',
         lesson,
         todayText,
+        todayMinutes,
         cheers: cheerBtns.map((b) => ({
           emoji: clean(b.textContent),
           title: b.getAttribute('title') || '',
@@ -496,7 +513,7 @@
         })),
       });
     }
-    friends.sort((a, b) => Number(b.isLive) - Number(a.isLive));
+    friends.sort((a, b) => (Number(b.isLive) - Number(a.isLive)) || (Number(b.isPaused) - Number(a.isPaused)) || ((b.todayMinutes || 0) - (a.todayMinutes || 0)));
     return friends.slice(0, 16);
   }
 
@@ -1003,9 +1020,15 @@
       const cardRaw = clean(card?.innerText || '');
       const cardNorm = normalizeFa(cardRaw);
       const isPausedCard = cardNorm.includes('در مکث') || cardNorm.includes('مکث شده') || cardNorm.includes('متوقف');
-      const cardLines = (card?.innerText || '').split('\n').map(clean).filter((s) => s && !['👏', '🔥', '💪', '⭐', '💚'].includes(s));
-      const memberName = cardLines.find((s) => s !== elapsed && !/^\d{1,2}:\d{2}/.test(toEn(s))) || '';
-      const lesson = cardLines.find((s) => s !== memberName && s !== elapsed && !/^\d{1,2}:\d{2}/.test(toEn(s))) || '';
+      const cardLines = (card?.innerText || '').split(/[\n·•]+/).map((s) => clean(s.replace(/[👏🔥💪⭐💚]/g, ''))).filter(Boolean);
+      const memberName = cardLines.find((s) => s !== elapsed && !/^\d{1,2}:\d{2}/.test(toEn(s)) && !/^(در حال مطالعه|در مکث|مکث|متوقف|آنلاین|آفلاین|شما)$/.test(normalizeFa(s))) || '';
+      const mNorm = normalizeFa(memberName);
+      const lesson = cardLines.find((s) => {
+        const sn = normalizeFa(s);
+        if (!sn || sn === mNorm || s === elapsed || /^\d{1,2}:\d{2}/.test(toEn(s))) return false;
+        if (sn.includes('در حال مطالعه') || sn.includes('در مکث') || sn === 'مکث' || sn === 'متوقف' || sn === 'آنلاین' || sn === 'آفلاین' || sn === 'شما') return false;
+        return isLikelyLesson(s);
+      }) || '';
       const cheerBtns = Array.from(card?.querySelectorAll('button[aria-label*="برای"]') || []).map((b) => ({
         emoji: clean(b.textContent),
         title: b.getAttribute('title') || '',
@@ -1014,10 +1037,10 @@
       if (memberName) {
         if (isPausedCard) {
           if (!pausedRoomMembers.some((m) => m.name === memberName)) {
-            pausedRoomMembers.push({ name: memberName, todayText: 'آفلاین (در مکث)', isLive: false, status: 'آفلاین' });
+            pausedRoomMembers.push({ name: memberName, todayText: lesson ? `در مکث • ${lesson}` : 'در مکث', isLive: false, isPaused: true, status: 'مکث', elapsed, lesson, todayMinutes: 0 });
           }
         } else if (!liveMembers.some((m) => m.name === memberName)) {
-          liveMembers.push({ name: memberName, elapsed, lesson, isLive: true, status: 'آنلاین', cheers: cheerBtns });
+          liveMembers.push({ name: memberName, elapsed, lesson, isLive: true, isPaused: false, status: 'آنلاین', cheers: cheerBtns });
         }
       }
     }
@@ -1032,7 +1055,8 @@
         if (!mName || mName.includes('گروه‌های دیگر') || mName.includes('ترک گروه') || mName.includes('همهٔ گروه‌ها')) break;
         if (mTime && (mTime.includes('امروز') || mTime.includes('ساعت') || mTime.includes('دقیقه') || mTime.includes('هنوز'))) {
           if (!offlineMembers.some((m) => m.name === mName) && !liveMembers.some((m) => m.name === mName)) {
-            offlineMembers.push({ name: mName, todayText: mTime, isLive: false, status: 'آفلاین' });
+            const tm = (mTime.includes('ساعت') || mTime.includes('دقیقه')) ? Math.round(parsePersianDurationSeconds(mTime) / 60) : 0;
+            offlineMembers.push({ name: mName, todayText: mTime, todayMinutes: tm, isLive: false, isPaused: false, status: 'آفلاین' });
           }
         } else {
           i--;
@@ -1277,5 +1301,5 @@
     return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
   }
 
-  window.__studyfaIslandDriver = { version: '8.0.0', snapshot, runAction, showToast };
+  window.__studyfaIslandDriver = { version: '8.4.0', snapshot, runAction, showToast };
 })();

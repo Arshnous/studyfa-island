@@ -22,6 +22,7 @@ const { VoiceManager } = require('./voice-manager');
 const { FocusGuard } = require('./focus-guard');
 const { UpdateManager } = require('./updater');
 const { CommunitySync, generateDeviceId, DEFAULT_COMMUNITY_ENDPOINT } = require('./community-sync');
+const { buildPodiumHtml, isSafePhotoUrl } = require('./podium-renderer');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -182,12 +183,18 @@ function defaultConfig() {
       parkAvatarDone: false,
       parkSeat: -1,
       parkSeatChosen: false,
+      parkFriendAliases: {}, // Local-only map: normalized Sheet display name -> local Studyfa handle (NEVER synced to Sheet!)
+      wonPetId: 0, // Unlocked strictly for verified 7-day Abadi Pet Contest winner!
+      wonPetSeason: '',
+      lastSeenContestId: '',
       shareFocusReport: false, // Strictly OPT-IN (OFF by default)!
       examTitle: 'کنکور',
       examDate: '',
       glassOpacity: 0.92,
       ambientVisuals: true,
       cardTemplate: 'emerald', // 'obsidian' | 'emerald' | 'gold'
+      podiumTemplate: 'gold', // 'gold' | 'enderman' | 'editorial' | 'esport'
+      podiumRatio: '4x5', // '4x5' | '9x16'
       rivalName: '',
       competitiveAlerts: true,
       position: 'top-center', // top-center | top-right | top-left | bottom-right
@@ -308,6 +315,12 @@ function loadConfig() {
     settings: {
       ...def.settings,
       ...(parsed.settings || {}),
+      parkFriendAliases: (parsed.settings?.parkFriendAliases && typeof parsed.settings.parkFriendAliases === 'object' && !Array.isArray(parsed.settings.parkFriendAliases))
+        ? parsed.settings.parkFriendAliases
+        : {},
+      wonPetId: Math.max(0, Math.min(4, Number(parsed.settings?.wonPetId) || 0)),
+      wonPetSeason: String(parsed.settings?.wonPetSeason || ''),
+      lastSeenContestId: String(parsed.settings?.lastSeenContestId || ''),
       whitelistApps: Array.isArray(parsed.settings?.whitelistApps) ? parsed.settings.whitelistApps : def.settings.whitelistApps,
     },
     community: {
@@ -895,6 +908,19 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
         }
         continue;
       }
+      if (r === 'friends') {
+        for (let i = 0; i < 12; i++) {
+          await wait(400);
+          const ready = await win.webContents.executeJavaScript(`Boolean(document.querySelector('.person-row, [class*="person-row"]')) || /هنوز دوستی|هیچ دوستی|دوستی ندار|ورود به حساب|خوش برگشتی/.test(document.body.innerText || "")`).catch(() => false);
+          if (ready) { await wait(350); break; }
+        }
+        await injectDriver(win.webContents);
+        const frSnap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
+        if (frSnap && frSnap.pageType !== 'login') {
+          handleIncomingState({ ...frSnap, connected: true }, 'embedded', { isBackgroundSync: true });
+        }
+        continue;
+      }
       await wait(r === 'leaderboard' ? 5200 : 3800);
       await injectDriver(win.webContents);
       const snap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
@@ -1230,6 +1256,15 @@ async function runCommunitySync(force = false, opts = {}) {
   return res;
 }
 
+async function runFullSocialCycle() {
+  if (isQuitting) return;
+  await runBackgroundSocialSync(['app', 'statistics', 'leaderboard', 'friends']);
+  if (isQuitting) return;
+  await runGroupSync();
+  if (isQuitting) return;
+  await runParkSync();
+}
+
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
@@ -1248,9 +1283,9 @@ function startPolling() {
   }, 1000);
 
   if (socialTimer) clearInterval(socialTimer);
-  // First background sync shortly after launch, then every 4 minutes
-  setTimeout(() => runBackgroundSocialSync(['app', 'statistics', 'leaderboard', 'friends']), 6500);
-  socialTimer = setInterval(() => runBackgroundSocialSync(['app', 'statistics', 'leaderboard', 'friends']), 4 * 60 * 1000);
+  // First full sync (incl. group & park) shortly after launch, then every 3 minutes so caches never go stale!
+  setTimeout(() => runFullSocialCycle().catch(() => {}), 6500);
+  socialTimer = setInterval(() => runFullSocialCycle().catch(() => {}), 3 * 60 * 1000);
 
   if (communityTimer) clearInterval(communityTimer);
   setTimeout(() => runCommunitySync(false), 12000);
@@ -1352,7 +1387,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.3.0 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1480,6 +1515,113 @@ ipcMain.handle('save-summary-image', async (_e, dataUrl) => {
   await shell.showItemInFolder(fp);
   return { ok: true, path: fp };
 });
+async function renderLeaguePodiumImage({ template = 'gold', ratio = '4x5', action = 'preview', rows = null } = {}) {
+  const cfg = loadConfig();
+  let sourceRows = Array.isArray(rows) ? rows : null;
+  if (!sourceRows) {
+    const boardRes = await communitySync.fetchBoard(cfg.community);
+    if (!boardRes?.ok) return { ok: false, message: 'اتصال به Google Sheet برقرار نشد' };
+    sourceRows = boardRes.board || [];
+  }
+  const tightStr = (s) => String(s || '').replace(/[يی]/g, 'ی').replace(/[كک]/g, 'ک').replace(/ة/g, 'ه').replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670\s]+/g, '').toLowerCase();
+  const myTight = cfg.community?.isAbadiStudent ? tightStr(cfg.community?.displayName || '') : '';
+  const localPhoto = myTight ? loadProfilePhotoDataUrl() : '';
+
+  const abadiRows = sourceRows
+    .filter((r) => r && Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی')))
+    .map((r) => {
+      const rowIsToday = r.isToday !== false;
+      const mins = rowIsToday ? Math.max(0, Math.round(Number(r.todayMinutes) || 0)) : 0;
+      const lessonsText = rowIsToday ? String(r.lessonsText || '') : '';
+      const isMe = Boolean(myTight && tightStr(r.displayName) === myTight);
+      const safeRemote = isSafePhotoUrl(r.photoUrl, false) ? String(r.photoUrl).trim() : '';
+      const topItem = parseLessonsMinutes(lessonsText, mins).items[0];
+      return {
+        displayName: String(r.displayName || 'دانش‌آموز').trim(),
+        todayMinutes: mins,
+        streakDays: Math.max(0, Math.round(Number(r.streakDays) || 0)),
+        lessonsText,
+        topLesson: topItem ? topItem.name : '',
+        photoUrl: (isMe && localPhoto) ? localPhoto : safeRemote,
+        isLocalPhoto: Boolean(isMe && localPhoto),
+      };
+    })
+    .sort((a, b) => (b.todayMinutes - a.todayMinutes) || (b.streakDays - a.streakDays));
+
+  const totalClassMinutes = abadiRows.reduce((s, r) => s + r.todayMinutes, 0);
+  const topKing = computeSubjectKings(abadiRows)[0]?.lesson || '';
+  const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const logoPath = path.join(__dirname, 'src', 'assets', 'icons', 'app.png');
+  let logoDataUrl = '';
+  try { logoDataUrl = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`; } catch { /* ignore */ }
+  const built = buildPodiumHtml({
+    template,
+    ratio,
+    top3: abadiRows.slice(0, 3),
+    totalClassMinutes,
+    topKingLesson: topKing,
+    dateFa,
+    fontsDir: path.join(__dirname, 'src', 'assets', 'fonts'),
+    logoPath,
+    logoDataUrl,
+  });
+
+  // Render exact 1080×1350 or 1080×1920 regardless of host monitor height (prevents Windows 1392px clamp!)
+  const win = new BrowserWindow({
+    width: built.width,
+    height: built.height,
+    frame: false,
+    useContentSize: true,
+    enableLargerThanScreen: true,
+    show: false,
+    webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, javascript: false },
+  });
+  let lastImg = null;
+  const onPaint = (_e, _d, img) => { lastImg = img; };
+  try {
+    win.webContents.on('paint', onPaint);
+    win.setContentSize(built.width, built.height);
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(built.html));
+    await wait(520);
+    let img = null;
+    try {
+      win.webContents.debugger.attach('1.3');
+      const shot = await win.webContents.debugger.sendCommand('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: true,
+        clip: { x: 0, y: 0, width: built.width, height: built.height, scale: 1 },
+      });
+      if (shot?.data) img = nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64'));
+    } catch { /* fallback to paint/capturePage */ }
+    finally { try { if (win.webContents.debugger.isAttached()) win.webContents.debugger.detach(); } catch { /* ignore */ } }
+    if (!img || img.isEmpty()) {
+      if (typeof win.webContents.invalidate === 'function') win.webContents.invalidate();
+      await wait(260);
+      img = (lastImg && !lastImg.isEmpty()) ? lastImg : await win.webContents.capturePage();
+    }
+    if (!img || img.isEmpty()) return { ok: false, message: 'ساخت تصویر ناموفق بود' };
+    if (action === 'copy') {
+      clipboard.writeImage(img);
+      return { ok: true, width: built.width, height: built.height, message: 'تصویر ۳ نفر برتر کپی شد!' };
+    }
+    if (action === 'save') {
+      const outDir = path.join(app.getPath('pictures'), 'Studyfa Island');
+      fs.mkdirSync(outDir, { recursive: true });
+      const fp = path.join(outDir, `abadi-top3-${todayKey()}-${built.template}-${built.ratio}.png`);
+      fs.writeFileSync(fp, img.toPNG());
+      await shell.showItemInFolder(fp);
+      return { ok: true, path: fp, width: built.width, height: built.height, message: 'تصویر با کیفیت اصلی ذخیره شد!' };
+    }
+    const prevImg = img.resize({ width: built.ratio === '9x16' ? 320 : 420 });
+    return { ok: true, dataUrl: prevImg.toDataURL(), width: built.width, height: built.height, count: Math.min(3, abadiRows.length) };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در ساخت تصویر لیگ' };
+  } finally {
+    win.webContents.removeListener('paint', onPaint);
+    if (!win.isDestroyed()) win.destroy();
+  }
+}
+ipcMain.handle('render-league-podium', (_e, opts) => renderLeaguePodiumImage(opts || {}));
 ipcMain.handle('open-ext-folder', async () => { await shell.openPath(EXT_DIR); return { ok: true, path: EXT_DIR }; });
 ipcMain.handle('open-external', (_e, url) => { if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url); return { ok: true }; });
 
