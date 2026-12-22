@@ -72,13 +72,26 @@ function removeMatchingRows(sh, predicate) {
 function readBroadcast(ss) {
   var sh = ss.getSheetByName(SETTINGS_SHEET);
   if (!sh) return { text: '', updatedAt: '' };
+  var tz = Session.getScriptTimeZone() || 'Asia/Tehran';
   var vals = sh.getDataRange().getValues();
   var text = '', updatedAt = '';
   for (var i = 1; i < vals.length; i++) {
-    if (String(vals[i][0] || '') === 'broadcastText') text = String(vals[i][1] || '');
-    if (String(vals[i][0] || '') === 'broadcastUpdatedAt') updatedAt = String(vals[i][1] || '');
+    if (String(vals[i][0] || '') === 'broadcastText') text = String(vals[i][1] || '').trim();
+    if (String(vals[i][0] || '') === 'broadcastUpdatedAt') {
+      var rawTs = vals[i][1];
+      updatedAt = (rawTs && typeof rawTs.getTime === 'function')
+        ? Utilities.formatDate(rawTs, tz, 'yyyy-MM-dd HH:mm')
+        : String(rawTs || '').trim();
+    }
   }
   return { text: text, updatedAt: updatedAt };
+}
+
+function sanitizePhotoUrl(val) {
+  var s = String(val || '').trim();
+  if (!s || s.length > 6200) return '';
+  if (/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+\/=]+$/.test(s)) return s;
+  return '';
 }
 
 function writeSetting(ss, key, value) {
@@ -124,7 +137,7 @@ function doPost(e) {
   }
   try {
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
-    if (raw.length > 8192) return jsonOut({ ok: false, error: 'payload_too_large' });
+    if (raw.length > 16384) return jsonOut({ ok: false, error: 'payload_too_large' });
     var data = JSON.parse(raw);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var now = new Date();
@@ -181,6 +194,8 @@ function doPost(e) {
     var isStudyingFlag = data.isStudying === true ? 1 : 0;
     var activeLessonStr = isStudyingFlag ? safeCell(data.activeLesson || '').slice(0, 28) : '';
     var parkSeatNum = (typeof data.parkSeat === 'number' && data.parkSeat >= 0 && data.parkSeat < 10) ? Math.floor(data.parkSeat) : -1;
+    var hasPhotoField = Object.prototype.hasOwnProperty.call(data, 'photoDataUrl') || data.clearPhoto === true;
+    var incomingPhoto = data.clearPhoto === true ? '' : sanitizePhotoUrl(data.photoDataUrl);
 
     var lessonPairs = [];
     if (data.byLessonMinutes && typeof data.byLessonMinutes === 'object') {
@@ -196,19 +211,21 @@ function doPost(e) {
     var usersSh = ensureSheet(ss, USERS_SHEET, [
       'آخرین آپدیت', 'نام نمایشی', 'مطالعه امروز (دقیقه)', 'استریک (روز)',
       'لیگ', 'رتبه لیگ', 'درس‌های امروز', 'نسخه برنامه', 'شناسه یکتا', 'مشاور',
-      'آواتار', 'در حال مطالعه', 'درس فعلی', 'صندلی پارک',
+      'آواتار', 'در حال مطالعه', 'درس فعلی', 'صندلی پارک', 'عکس پروفایل',
     ]);
     var dailySh = ensureSheet(ss, DAILY_SHEET, [
       'تاریخ', 'نام نمایشی', 'مطالعه (دقیقه)', 'استریک (روز)',
       'لیگ', 'رتبه لیگ', 'درس‌ها', 'شناسه یکتا', 'مشاور',
     ]);
 
-    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel, avatarCode, isStudyingFlag, activeLessonStr, parkSeatNum];
     var uVals = usersSh.getDataRange().getValues();
     var foundUserRow = -1;
     for (var r = 1; r < uVals.length; r++) {
       if (String(uVals[r][8] || '') === deviceId) { foundUserRow = r + 1; break; }
     }
+    var existingPhoto = foundUserRow > 0 ? String(uVals[foundUserRow - 1][14] || '') : '';
+    var finalPhoto = hasPhotoField ? incomingPhoto : existingPhoto;
+    var userRow = [stampStr, displayName, todayMinutes, streakDays, leagueName, leagueRank, lessonsText, appVersion, deviceId, counselorLabel, avatarCode, isStudyingFlag, activeLessonStr, parkSeatNum, finalPhoto];
     if (foundUserRow > 0) usersSh.getRange(foundUserRow, 1, 1, userRow.length).setValues([userRow]);
     else if (uVals.length < MAX_ROWS_USERS) usersSh.appendRow(userRow);
 
@@ -263,6 +280,7 @@ function doGet() {
         isStudying: Boolean(studyFlag && freshLive),
         activeLesson: studyFlag && freshLive ? String(vals[i][12] || '') : '',
         parkSeat: vals[i][13] !== '' && vals[i][13] != null ? Number(vals[i][13]) : -1,
+        photoUrl: sanitizePhotoUrl(vals[i][14] || ''),
       });
     }
     board.sort(function (a, b) { return b.todayMinutes - a.todayMinutes; });
@@ -348,7 +366,7 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.1',
+    apiVersion: '8.2',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),

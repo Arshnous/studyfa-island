@@ -10,12 +10,15 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.0.1';
+  let appVersion = '8.1.0';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
   let updateStartPlayed = false;
   let updateReadyPlayed = false;
+  let myProfilePhoto = '';
+  const remotePhotos = new Map();
+  let liveTimerAnchor = { sec: 0, atMs: 0, running: false };
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -83,6 +86,36 @@
     const delta = ts > 0 ? Math.max(0, Math.min(3600, Math.floor((Date.now() - ts) / 1000))) : 0;
     return formatClockLive(base + delta);
   }
+  function formatHMS(sec) {
+    const t = Math.max(0, Math.floor(Number(sec) || 0));
+    const p2 = (x) => String(x).padStart(2, '0');
+    return `${p2(Math.floor(t / 3600))}:${p2(Math.floor((t % 3600) / 60))}:${p2(t % 60)}`;
+  }
+  function syncLiveTimerAnchor(st) {
+    const rawSec = parseClockSec(st?.timerText || '');
+    const now = Date.now();
+    if (st?.timerRunning && !st?.timerPaused) {
+      if (!liveTimerAnchor.running) {
+        liveTimerAnchor = { sec: rawSec, atMs: now, running: true };
+        return;
+      }
+      const est = liveTimerAnchor.sec + Math.floor((now - liveTimerAnchor.atMs) / 1000);
+      // Only re-anchor forward or on real >= 2s drift so polling jitter NEVER jumps back or skips 2s!
+      if (Math.abs(rawSec - est) >= 2 || rawSec > est) {
+        liveTimerAnchor = { sec: rawSec, atMs: now, running: true };
+      }
+    } else {
+      liveTimerAnchor = { sec: rawSec, atMs: now, running: false };
+    }
+  }
+  function getDisplayTimerText() {
+    if (!liveState.timerRunning && !liveState.timerPaused) return '00:00:00';
+    if (liveTimerAnchor.running && liveTimerAnchor.atMs > 0) {
+      const elapsed = Math.floor((Date.now() - liveTimerAnchor.atMs) / 1000);
+      return formatHMS(liveTimerAnchor.sec + Math.max(0, elapsed));
+    }
+    return liveState.timerText || '00:00:00';
+  }
 
   const VOICE_GROUPS = {
     welcome: ['welcome', 'welcome_2'],
@@ -110,7 +143,7 @@
     group_tab: ['group_tab', 'group_tab_2'],
     group_lazy: ['group_lazy'],
     group_none: ['group_none'],
-    park_abadi: ['park_abadi', 'park_abadi_2'],
+    park_abadi: ['park_abadi', 'park_abadi_2', 'park_abadi_3'],
     park_public: ['park_public'],
     park_empty: ['park_empty'],
     park_avatar: ['park_avatar'],
@@ -216,11 +249,52 @@
     const clean = String(name || '؟').trim();
     return clean ? clean.charAt(0).toUpperCase() : '؟';
   }
-  function buildAvatar(name, isLive = false, small = false) {
+  function isMyProfileName(name) {
+    const n = normalizeFa(name || '');
+    if (!n) return false;
+    const cName = normalizeFa(config.community?.displayName || '');
+    const sName = normalizeFa(social.userName || '');
+    return Boolean((cName && n === cName) || (sName && n === sName));
+  }
+  function renderProfilePhotoUI() {
+    const brandImg = $('hubBrandImg');
+    if (brandImg) {
+      brandImg.src = myProfilePhoto || 'assets/icons/app.png';
+      brandImg.classList.toggle('is-photo', Boolean(myProfilePhoto));
+    }
+    const prev = $('profilePhotoPreview');
+    if (prev) {
+      prev.innerHTML = '';
+      if (myProfilePhoto) {
+        const im = document.createElement('img');
+        im.src = myProfilePhoto;
+        im.alt = '';
+        prev.appendChild(im);
+      } else {
+        prev.textContent = firstGlyph((config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما');
+      }
+    }
+    if ($('clearProfilePhotoBtn')) $('clearProfilePhotoBtn').hidden = !myProfilePhoto;
+  }
+  function isSafePhotoDataUrl(url) {
+    const s = String(url || '').trim();
+    return s.length > 32 && s.length <= 8000 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(s);
+  }
+  function buildAvatar(name, isLive = false, small = false, isMeOverride = false) {
     const av = document.createElement('div');
     av.className = `avatar-circle${small ? ' sm' : ''}`;
-    av.style.background = hashColor(name);
-    av.textContent = firstGlyph(name);
+    const isMe = isMeOverride || isMyProfileName(name);
+    const photo = isMe ? myProfilePhoto : (remotePhotos.get(normalizeFa(name || '')) || '');
+    if (photo && (isMe || isSafePhotoDataUrl(photo))) {
+      const im = document.createElement('img');
+      im.src = photo;
+      im.alt = '';
+      im.className = 'avatar-img';
+      av.appendChild(im);
+    } else {
+      av.style.background = hashColor(name);
+      av.textContent = firstGlyph(name);
+    }
     if (isLive) {
       const ring = document.createElement('span');
       ring.className = 'live-ring';
@@ -291,7 +365,7 @@
     flashPillPulse();
   }
 
-  const THEME_LIST = ['obsidian', 'violet', 'ocean', 'amber', 'sage', 'cozy', 'rose', 'arctic'];
+  const THEME_LIST = ['obsidian', 'noir', 'tmnt', 'violet', 'ocean', 'amber', 'sage', 'cozy', 'rose', 'arctic'];
   let lastRotateSlot = -1;
 
   function getEffectiveTheme() {
@@ -508,7 +582,7 @@
 
     $('timerDot').className = liveState.timerPaused && !liveState.timerRunning ? 'dot paused' : 'dot';
     $('timerLesson').textContent = liveState.activeLesson || 'مطالعه';
-    $('timerDigits').textContent = liveState.timerText || '00:00:00';
+    $('timerDigits').textContent = getDisplayTimerText();
     const pIcon = $('pillPauseIcon');
     if (pIcon) pIcon.innerHTML = liveState.timerRunning ? PAUSE_SVG : PLAY_SVG;
   }
@@ -537,7 +611,7 @@
         badge.textContent = toFa(rank);
         card.appendChild(badge);
       }
-      card.appendChild(buildAvatar(item.name, Boolean(item.isLive)));
+      card.appendChild(buildAvatar(item.name, Boolean(item.isLive), false, Boolean(item.isMe)));
       if (opts.onPinRival && !item.isMe) {
         const pb = document.createElement('button');
         pb.type = 'button';
@@ -567,7 +641,7 @@
       rNum.className = 'row-rank';
       rNum.textContent = toFa(item.rank);
       row.appendChild(rNum);
-      row.appendChild(buildAvatar(item.name, Boolean(item.isLive), true));
+      row.appendChild(buildAvatar(item.name, Boolean(item.isLive), true, Boolean(item.isMe)));
       const mid = document.createElement('div');
       mid.className = 'row-mid';
       const nm = document.createElement('strong');
@@ -780,12 +854,25 @@
       if (r?.ok && Array.isArray(r.board)) {
         if (r.broadcast && typeof r.broadcast === 'object') {
           broadcastData = r.broadcast;
-          const bKey = `${broadcastData.text}|${broadcastData.updatedAt}`;
-          if (broadcastData.text && config.community?.isAbadiStudent && lastSeenBroadcastKey && bKey !== lastSeenBroadcastKey && !config.settings.zenMode) {
+          const bNorm = normalizeFa(broadcastData.text || '');
+          const savedNorm = config.settings.lastSeenBroadcastText || '';
+          if (bNorm && config.community?.isAbadiStudent && bNorm !== savedNorm && bNorm !== lastSeenBroadcastKey && !config.settings.zenMode) {
             playVoiceLine('broadcast');
           }
-          if (broadcastData.text) lastSeenBroadcastKey = bKey;
+          if (bNorm !== lastSeenBroadcastKey || bNorm !== savedNorm) {
+            lastSeenBroadcastKey = bNorm;
+            if (bNorm !== savedNorm) {
+              config.settings.lastSeenBroadcastText = bNorm;
+              window.studyfaAPI.saveConfig(config).catch(() => {});
+            }
+          }
           renderBroadcast();
+        }
+        remotePhotos.clear();
+        for (const row of r.board) {
+          if (row?.displayName && isSafePhotoDataUrl(row.photoUrl)) {
+            remotePhotos.set(normalizeFa(row.displayName), String(row.photoUrl).trim());
+          }
         }
         allBoard = r.board.slice().sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
         const nextBoard = allBoard
@@ -1005,7 +1092,8 @@
       : liveState.timerPaused
       ? `${liveState.activeLesson || 'مطالعه'} • متوقف شده`
       : 'آماده شروع مطالعه';
-    $('hubBigDigits').textContent = active ? (liveState.timerText || '00:00:00') : '00:00:00';
+    $('hubBigDigits').textContent = active ? getDisplayTimerText() : '00:00:00';
+    renderProfilePhotoUI();
     if ($('hubPauseLabel')) $('hubPauseLabel').textContent = liveState.timerRunning ? 'مکث' : 'ادامه';
     if ($('hubPauseIcon')) $('hubPauseIcon').innerHTML = liveState.timerRunning ? PAUSE_SVG : PLAY_SVG;
 
@@ -1350,6 +1438,7 @@
 
   async function renderSettings() {
     applyThemeAndPlacement();
+    renderProfilePhotoUI();
     if ($('optAutoTheme')) $('optAutoTheme').checked = Boolean(config.settings.autoTheme);
     if ($('autoThemePickers')) $('autoThemePickers').hidden = !config.settings.autoTheme;
     if ($('optThemeRotate')) $('optThemeRotate').value = String(Number(config.settings.themeRotateMinutes || 0));
@@ -1982,7 +2071,7 @@
     const liveSelfMatch = (arr) => (Array.isArray(arr) ? arr.find((m) => m?.isLive && (normalizeFa(m.name) === myNorm || (myStudyfaNorm && normalizeFa(m.name) === myStudyfaNorm))) : null);
     const remoteSelf = liveSelfMatch(social.group?.liveMembers) || liveSelfMatch(social.park?.members);
     const myStudying = Boolean((liveState.timerRunning && !liveState.timerPaused) || remoteSelf);
-    const myLocalElapsed = liveState.timerRunning && !liveState.timerPaused ? (liveState.timerText || '') : '';
+    const myLocalElapsed = liveState.timerRunning && !liveState.timerPaused ? getDisplayTimerText() : '';
     const myRemoteAt = remoteSelf ? Number(social.groupSyncedAt || social.parkSyncedAt || social.lastSocialSyncAt || 0) : 0;
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
     const me = {
@@ -2558,6 +2647,23 @@
 
   // Settings
   $('setBackBtn').addEventListener('click', () => setMode('hub'));
+  if ($('pickProfilePhotoBtn')) $('pickProfilePhotoBtn').addEventListener('click', async () => {
+    const r = await window.studyfaAPI.pickProfilePhoto();
+    if (r?.canceled) return;
+    if (r?.ok && r.dataUrl) {
+      myProfilePhoto = r.dataUrl;
+      renderProfilePhotoUI();
+      showStatus('عکس پروفایل ذخیره شد!', '', 'ok', 2000);
+    } else {
+      showStatus('بارگذاری عکس ناموفق بود', r?.message || '', 'warn', 2600);
+    }
+  });
+  if ($('clearProfilePhotoBtn')) $('clearProfilePhotoBtn').addEventListener('click', async () => {
+    await window.studyfaAPI.clearProfilePhoto();
+    myProfilePhoto = '';
+    renderProfilePhotoUI();
+    showStatus('عکس پروفایل حذف شد', '', 'ok', 1800);
+  });
   if ($('optOpacity')) {
     $('optOpacity').addEventListener('input', (e) => {
       const pct = Math.max(65, Math.min(100, Number(e.target.value) || 92));
@@ -2728,6 +2834,10 @@
     const r = await window.studyfaAPI.adminSetBroadcast(txt);
     if (r?.ok) {
       broadcastData = r.broadcast || { text: txt, updatedAt: '' };
+      const bNorm = normalizeFa(broadcastData.text || txt);
+      lastSeenBroadcastKey = bNorm;
+      config.settings.lastSeenBroadcastText = bNorm;
+      await window.studyfaAPI.saveConfig(config);
       renderBroadcast();
       showStatus(txt ? 'پیام برای همه دانش‌آموزان ارسال شد!' : 'پیام پاک شد', '', 'ok', 2400);
     } else showStatus('ارسال پیام انجام نشد', r?.message || '', 'warn', 3600);
@@ -2735,7 +2845,14 @@
   if ($('adminBroadcastClearBtn')) $('adminBroadcastClearBtn').addEventListener('click', async () => {
     $('adminBroadcastInput').value = '';
     const r = await window.studyfaAPI.adminSetBroadcast('');
-    if (r?.ok) { broadcastData = { text: '', updatedAt: '' }; renderBroadcast(); showStatus('پیام روزانه پاک شد', '', 'ok', 1800); }
+    if (r?.ok) {
+      broadcastData = { text: '', updatedAt: '' };
+      lastSeenBroadcastKey = '';
+      config.settings.lastSeenBroadcastText = '';
+      await window.studyfaAPI.saveConfig(config);
+      renderBroadcast();
+      showStatus('پیام روزانه پاک شد', '', 'ok', 1800);
+    }
     else showStatus('پاک کردن انجام نشد', r?.message || '', 'warn', 3200);
   });
   $('adminCleanBtn').addEventListener('click', async () => {
@@ -2849,7 +2966,10 @@
 
   // IPC Subscriptions
   window.studyfaAPI.onStudyfaState(({ state, social: soc, stats: st }) => {
-    if (state) liveState = state;
+    if (state) {
+      liveState = state;
+      syncLiveTimerAnchor(liveState);
+    }
     if (soc) social = soc;
     if (st) stats = st;
     renderPills();
@@ -2906,7 +3026,9 @@
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
-    extDir = boot.extDir; appVersion = boot.version || '8.0.1';
+    myProfilePhoto = boot.profilePhoto || '';
+    syncLiveTimerAnchor(liveState);
+    extDir = boot.extDir; appVersion = boot.version || '8.1.0';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
@@ -2918,6 +3040,16 @@
     }
     setTimeout(() => { loadDailyBoard(true); window.studyfaAPI.syncGroup(); window.studyfaAPI.syncPark(); }, 2500);
     setInterval(() => loadDailyBoard(true), 150000);
+    // Live monotonic 1-second study timer ticker (250ms precision check — only writes DOM when the second actually flips!)
+    let lastDrawnTimerTxt = '';
+    setInterval(() => {
+      if (!liveTimerAnchor.running) { lastDrawnTimerTxt = ''; return; }
+      const txt = getDisplayTimerText();
+      if (txt === lastDrawnTimerTxt) return;
+      lastDrawnTimerTxt = txt;
+      if ($('timerDigits')) $('timerDigits').textContent = txt;
+      if ($('hubBigDigits') && mode === 'hub' && activeTab === 'study') $('hubBigDigits').textContent = txt;
+    }, 250);
     // Live 1-second ticker for friends, group room, and park elapsed clocks (zero DOM thrashing!)
     setInterval(() => {
       if (mode !== 'hub') return;
@@ -2959,6 +3091,7 @@
     }, 30 * 1000);
     communityConfigured = Boolean(boot.communityConfigured);
     applyThemeAndPlacement();
+    renderProfilePhotoUI();
     renderPills();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);

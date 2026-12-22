@@ -110,7 +110,7 @@ class CommunitySync {
     return isValidEndpoint(DEFAULT_COMMUNITY_ENDPOINT) ? DEFAULT_COMMUNITY_ENDPOINT : '';
   }
 
-  buildPayload({ communityCfg, settings, stats, social, liveState, appVersion }) {
+  buildPayload({ communityCfg, settings, stats, social, liveState, appVersion, photoDataUrl, clearPhoto }) {
     const JUNK = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
     const byLessonMinutes = {};
     const rawBy = stats?.byLesson || {};
@@ -143,10 +143,11 @@ class CommunitySync {
       activeLesson: isStudying ? String(liveState?.activeLesson || '').slice(0, 28) : '',
       parkSeat: typeof settings?.parkSeat === 'number' ? settings.parkSeat : -1,
       appVersion: String(appVersion || ''),
+      ...(clearPhoto ? { clearPhoto: true, photoDataUrl: '' } : (photoDataUrl ? { photoDataUrl } : {})),
     };
   }
 
-  async syncNow({ communityCfg, settings, stats, social, liveState, appVersion, force = false }) {
+  async syncNow({ communityCfg, settings, stats, social, liveState, appVersion, photoDataUrl, clearPhoto, force = false }) {
     if (!communityCfg?.enabled) {
       return { ok: false, status: 'disabled', message: 'اشتراک‌گذاری آمار خاموش است' };
     }
@@ -157,7 +158,7 @@ class CommunitySync {
     if (!force && Date.now() - this.lastSentAt < SYNC_COOLDOWN_MS) {
       return { ok: true, status: 'throttled', message: 'آمار به‌تازگی ارسال شده' };
     }
-    const payload = this.buildPayload({ communityCfg, settings, stats, social, liveState, appVersion });
+    const payload = this.buildPayload({ communityCfg, settings, stats, social, liveState, appVersion, photoDataUrl, clearPhoto });
     if (!payload.deviceId || payload.deviceId.length < 8) {
       return { ok: false, status: 'missing_device_id', message: 'شناسه دستگاه ساخته نشده' };
     }

@@ -1,4 +1,4 @@
-# Studyfa Island v8.0.1 — ساخته‌شده توسط Arshnous
+# Studyfa Island v8.1.0 — ساخته‌شده توسط Arshnous
 
 داینامیک آیلند اختصاصی، مینیمال و هوشمند برای **استادیفا (Studyfa)** روی ویندوز.
 

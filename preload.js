@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('studyfaAPI', {
   backupNow: () => ipcRenderer.invoke('backup-now'),
   backupRestore: () => ipcRenderer.invoke('backup-restore'),
   backupOpenFolder: () => ipcRenderer.invoke('backup-open-folder'),
+  pickProfilePhoto: () => ipcRenderer.invoke('pick-profile-photo'),
+  clearProfilePhoto: () => ipcRenderer.invoke('clear-profile-photo'),
   setIgnoreMouse: (ignore) => ipcRenderer.invoke('set-ignore-mouse', ignore),
   setExpanded: (expanded, focus = false) => ipcRenderer.invoke('set-expanded', expanded, focus),
   quitApp: () => ipcRenderer.invoke('quit-app'),

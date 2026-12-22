@@ -136,6 +136,27 @@ const cfgPath = () => path.join(app.getPath('userData'), 'config.json');
 const statsPath = () => path.join(app.getPath('userData'), 'stats.json');
 const tasksPath = () => path.join(app.getPath('userData'), 'tasks.json');
 const cachePath = () => path.join(app.getPath('userData'), 'social-cache.json');
+const profilePhotoPath = () => path.join(app.getPath('userData'), 'profile-avatar.jpg');
+const profilePhotoSmPath = () => path.join(app.getPath('userData'), 'profile-avatar-sm.jpg');
+
+function loadProfilePhotoDataUrl() {
+  try {
+    const fp = profilePhotoPath();
+    if (!fs.existsSync(fp)) return '';
+    const buf = fs.readFileSync(fp);
+    if (!buf || buf.length < 16 || buf.length > 512 * 1024) return '';
+    return `data:image/jpeg;base64,${buf.toString('base64')}`;
+  } catch { return ''; }
+}
+function loadSharedPhotoDataUrl() {
+  try {
+    const fp = profilePhotoSmPath();
+    if (!fs.existsSync(fp)) return '';
+    const buf = fs.readFileSync(fp);
+    const url = `data:image/jpeg;base64,${buf.toString('base64')}`;
+    return url.length <= 6000 ? url : '';
+  } catch { return ''; }
+}
 
 const DEFAULT_WHITELIST = [
   'acrobat', 'acrord32', 'sumatrapdf', 'foxitpdfreader', 'spotplayer',
@@ -1159,11 +1180,12 @@ async function executeStudyfaAction(action, payload = {}) {
   }
 }
 
-async function runCommunitySync(force = false) {
+async function runCommunitySync(force = false, opts = {}) {
   if (IS_BETA) return { ok: false, status: 'beta_blocked', message: 'نسخه BETA اجازه ارسال به شیت واقعی ندارد' };
   if (!communitySync) return { ok: false, status: 'not_ready', message: 'آماده نیست' };
   const cfg = loadConfig();
   if (!cfg.community?.enabled) return { ok: false, status: 'disabled', message: 'اشتراک‌گذاری آمار خاموش است' };
+  const sharedPhoto = opts.clearPhoto ? '' : loadSharedPhotoDataUrl();
   const res = await communitySync.syncNow({
     communityCfg: cfg.community,
     settings: cfg.settings,
@@ -1171,6 +1193,8 @@ async function runCommunitySync(force = false) {
     social: socialCache,
     liveState,
     appVersion: app.getVersion(),
+    photoDataUrl: sharedPhoto || undefined,
+    clearPhoto: Boolean(opts.clearPhoto),
     force,
   });
   if (res?.ok && res.lastSentAt) {
@@ -1189,12 +1213,13 @@ function startPolling() {
       return;
     }
     if (!studyfaWin || studyfaWin.isDestroyed()) return;
+    if (studyfaWin.webContents.isLoading()) return;
     try {
       await injectDriver(studyfaWin.webContents);
       const snap = await studyfaWin.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true);
       if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
     } catch { /* ignore */ }
-  }, 1500);
+  }, 1000);
 
   if (socialTimer) clearInterval(socialTimer);
   // First background sync shortly after launch, then every 4 minutes
@@ -1301,7 +1326,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.0.1 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.1.0 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1328,7 +1353,56 @@ ipcMain.handle('get-bootstrap', async () => ({
   extDir: EXT_DIR,
   isBeta: IS_BETA,
   version: app.getVersion(),
+  profilePhoto: loadProfilePhotoDataUrl(),
 }));
+
+ipcMain.handle('pick-profile-photo', async () => {
+  try {
+    const pick = await dialog.showOpenDialog(islandWin && !islandWin.isDestroyed() ? islandWin : undefined, {
+      title: 'انتخاب عکس پروفایل',
+      properties: ['openFile'],
+      filters: [{ name: 'تصاویر', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    });
+    if (pick.canceled || !pick.filePaths?.length) return { ok: false, canceled: true };
+    const img = nativeImage.createFromPath(pick.filePaths[0]);
+    if (img.isEmpty()) return { ok: false, message: 'فایل تصویر معتبر نیست' };
+    const sz = img.getSize();
+    const side = Math.min(sz.width, sz.height);
+    const cropped = img.crop({
+      x: Math.max(0, Math.floor((sz.width - side) / 2)),
+      y: Math.max(0, Math.floor((sz.height - side) / 2)),
+      width: side,
+      height: side,
+    });
+    const resized = cropped.resize({ width: 160, height: 160, quality: 'good' });
+    const jpg = resized.toJPEG(84);
+    fs.writeFileSync(profilePhotoPath(), jpg);
+    // Generate compact shared copy (<= 6000 base64 chars) so ALL users see it via Google Sheet!
+    let smUrl = '';
+    for (const [dim, q] of [[64, 68], [56, 62], [48, 56], [42, 48]]) {
+      const smBuf = cropped.resize({ width: dim, height: dim, quality: 'good' }).toJPEG(q);
+      const cand = `data:image/jpeg;base64,${smBuf.toString('base64')}`;
+      if (cand.length <= 5800) { fs.writeFileSync(profilePhotoSmPath(), smBuf); smUrl = cand; break; }
+    }
+    const dataUrl = `data:image/jpeg;base64,${jpg.toString('base64')}`;
+    if (smUrl && !IS_BETA) runCommunitySync(true).catch(() => {});
+    return { ok: true, dataUrl, shared: Boolean(smUrl && !IS_BETA) };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در خواندن تصویر' };
+  }
+});
+
+ipcMain.handle('clear-profile-photo', () => {
+  try {
+    for (const fp of [profilePhotoPath(), profilePhotoSmPath()]) {
+      if (fs.existsSync(fp)) fs.unlinkSync(fp);
+    }
+    if (!IS_BETA) runCommunitySync(true, { clearPhoto: true }).catch(() => {});
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, message: err.message || 'خطا در حذف تصویر' };
+  }
+});
 
 ipcMain.handle('save-config', (_e, nextCfg) => {
   const prev = loadConfig();

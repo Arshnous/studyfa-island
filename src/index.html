@@ -84,7 +84,7 @@
       <section class="view view-pad" data-view="hub" hidden>
         <header class="hub-head">
           <div class="brand">
-            <div class="logo-ring"><img src="assets/icons/app.png" alt="" class="logo" /></div>
+            <div class="logo-ring"><img id="hubBrandImg" src="assets/icons/app.png" alt="" class="logo" /></div>
             <div>
               <strong class="brand-line"><span id="hubGreeting">استادیفا آیلند</span><span class="beta-tag" id="betaBadge" hidden>BETA لوکال</span></strong>
               <span class="sub" id="hubMeta">by Arshnous</span>
@@ -492,7 +492,7 @@
       <section class="view view-pad" data-view="ask" hidden>
         <header class="hub-head">
           <div class="brand">
-            <div class="logo-ring"><img src="assets/icons/app.png" alt="" class="logo" /></div>
+            <div class="logo-ring"><img id="hubBrandImg" src="assets/icons/app.png" alt="" class="logo" /></div>
             <div>
               <strong id="askTitle">کدوم درس رو شروع کنم؟</strong>
               <span class="sub" id="askSub">انتخاب کن، تایپ کن یا بگو</span>
@@ -607,8 +607,10 @@
             <button class="theme-opt" data-pick-theme="sage" type="button"><span class="sw sg"></span>Sage Glass</button>
             <button class="theme-opt" data-pick-theme="cozy" type="button"><span class="sw cz"></span>Cozy Studyfa</button>
             <button class="theme-opt" data-pick-theme="arctic" type="button"><span class="sw ar"></span>Pure Arctic</button>
-            <button class="theme-opt" data-pick-theme="ocean" type="button"><span class="sw oc"></span>Ocean Blue</button>
-            <button class="theme-opt" data-pick-theme="rose" type="button"><span class="sw rs"></span>Sakura Rose</button>
+            <button class="theme-opt" data-pick-theme="ocean" type="button"><span class="sw oc"></span>Ocean</button>
+            <button class="theme-opt" data-pick-theme="rose" type="button"><span class="sw rs"></span>Sakura</button>
+            <button class="theme-opt" data-pick-theme="noir" type="button"><span class="sw nr"></span>Noir</button>
+            <button class="theme-opt" data-pick-theme="tmnt" type="button"><span class="sw tm"></span>TMNT</button>
           </div>
         </div>
 
@@ -661,6 +663,23 @@
 
         <div class="settings-scroll">
           <div class="card">
+            <strong class="card-title">عکس پروفایل</strong>
+            <div class="profile-photo-row">
+              <div class="profile-photo-left">
+                <div class="profile-photo-preview" id="profilePhotoPreview">؟</div>
+                <div class="profile-photo-copy">
+                  <strong>تصویر پروفایل شما</strong>
+                  <span>نمایش در هدر، لیگ، گروه و برای همه کاربران</span>
+                </div>
+              </div>
+              <div class="inline-btns">
+                <button id="pickProfilePhotoBtn" class="btn-solid sm" type="button">انتخاب عکس</button>
+                <button id="clearProfilePhotoBtn" class="btn-soft sm" type="button" hidden>حذف</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
             <strong class="card-title">ظاهر، شیشه و جایگاه داینامیک آیلند</strong>
             <div class="theme-picker sm">
               <button class="theme-opt active" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>Obsidian</button>
@@ -671,11 +690,13 @@
               <button class="theme-opt" data-pick-theme="arctic" type="button"><span class="sw ar"></span>Arctic</button>
               <button class="theme-opt" data-pick-theme="ocean" type="button"><span class="sw oc"></span>Ocean</button>
               <button class="theme-opt" data-pick-theme="rose" type="button"><span class="sw rs"></span>Sakura</button>
+              <button class="theme-opt" data-pick-theme="noir" type="button"><span class="sw nr"></span>Noir</button>
+              <button class="theme-opt" data-pick-theme="tmnt" type="button"><span class="sw tm"></span>TMNT</button>
             </div>
             <label class="sw-row"><span>تغییر خودکار تم روز و شب</span><input id="optAutoTheme" type="checkbox" /></label>
             <div class="auto-theme-row" id="autoThemePickers" hidden>
               <label><span>روز</span><select id="optDayTheme"><option value="arctic">Pure Arctic</option><option value="sage">Sage Glass</option></select></label>
-              <label><span>شب</span><select id="optNightTheme"><option value="obsidian">Obsidian</option><option value="violet">Violet</option><option value="ocean">Ocean Blue</option><option value="rose">Sakura Rose</option><option value="amber">Amber</option><option value="cozy">Cozy</option></select></label>
+              <label><span>شب</span><select id="optNightTheme"><option value="obsidian">Obsidian</option><option value="noir">Noir Dark</option><option value="tmnt">TMNT (Enderman)</option><option value="violet">Violet</option><option value="ocean">Ocean Blue</option><option value="rose">Sakura Rose</option><option value="amber">Amber</option><option value="cozy">Cozy</option></select></label>
             </div>
             <div class="field-row">
               <span>چرخش دوره‌ای تم</span>
