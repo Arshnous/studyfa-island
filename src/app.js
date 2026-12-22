@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.1.1';
+  let appVersion = '8.2.0';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -2115,11 +2115,16 @@
     };
 
     if (parkId === 'abadi') {
-      put(me);
+      // ONLY Mr. Abadi's students sit in Mr. Abadi's Park! Non-Abadi users can watch as spectators (never leak into his class!).
+      if (config.community?.isAbadiStudent) {
+        put(me);
+      }
       for (const r of dailyBoard) {
+        const isAbRow = Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی'));
+        if (!isAbRow) continue;
         const nm = String(r.displayName || '').trim();
         if (!nm) continue;
-        if (myNorm && normalizeFa(nm) === myNorm) {
+        if (config.community?.isAbadiStudent && myNorm && normalizeFa(nm) === myNorm) {
           put({ ...me, todayMinutes: Math.max(me.todayMinutes, Number(r.todayMinutes) || 0), lessonsText: me.lessonsText || r.lessonsText || '' });
           continue;
         }
@@ -2132,7 +2137,7 @@
           parkSeat: typeof r.parkSeat === 'number' ? r.parkSeat : -1,
           avatar: hasCustom ? PP.parseAvatar(r.avatar, nm) : PP.defaultAvatarFor(nm),
           customAvatar: hasCustom, source: 'sheet', canCheer: false,
-          isRival: Boolean(rivalKey && normalizeFa(nm) === rivalKey),
+          isRival: Boolean(config.community?.isAbadiStudent && rivalKey && normalizeFa(nm) === rivalKey),
         });
       }
     } else {
@@ -2316,6 +2321,8 @@
       el.style.color = '';
       el.textContent = activeParkId === 'public' && !social.park?.inPark
         ? 'فقط هم‌گروهی‌های پارک استادیفای خودت نمایش داده می‌شن'
+        : activeParkId === 'abadi' && !config.community?.isAbadiStudent
+        ? 'در حال تماشای پارک آقای ابدی (حالت تماشاگر — فقط دانش‌آموزان آقای ابدی)'
         : 'روی میز خالی بزن تا بشینی • روی هر نفر بزن تا جزئیاتش بیاد';
     }, 2600);
   }
@@ -2325,6 +2332,10 @@
     parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
       onSelectUser: (u) => renderParkInspector(u),
       onSelectSeat: async (seatId) => {
+        if (activeParkId === 'abadi' && !config.community?.isAbadiStudent) {
+          flashParkHint('حالت تماشاگر: نشستن روی میزها مخصوص دانش‌آموزان آقای ابدی هست');
+          return;
+        }
         config.settings.parkSeat = seatId;
         await window.studyfaAPI.saveConfig(config);
         renderParkTab();
@@ -2352,6 +2363,8 @@
     if ($('parkHintText')) {
       $('parkHintText').textContent = showEmpty
         ? 'فقط هم‌گروهی‌های پارک استادیفای خودت نمایش داده می‌شن'
+        : activeParkId === 'abadi' && !config.community?.isAbadiStudent
+        ? 'در حال تماشای پارک آقای ابدی (حالت تماشاگر — فقط دانش‌آموزان آقای ابدی)'
         : 'روی میز خالی بزن تا بشینی • روی هر نفر بزن تا جزئیاتش بیاد';
     }
     const onlineCount = users.filter((u) => u.isStudying).length;
@@ -2788,11 +2801,68 @@
     showStatus(r?.ok ? 'آمار ارسال شد!' : 'ارسال نشد', r?.message || '', r?.ok ? 'ok' : 'warn', 2600);
     if (r?.ok && r.lastSentAt) { config.community.lastSentAt = r.lastSentAt; renderSettings(); }
   });
+  function renderAdminUsers() {
+    const list = $('adminUsersList');
+    const cntEl = $('adminUsersCount');
+    if (!list) return;
+    list.innerHTML = '';
+    const rows = Array.isArray(allBoard) ? allBoard : [];
+    const abCount = rows.filter((r) => Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی'))).length;
+    if (cntEl) cntEl.textContent = `(${toFa(rows.length)} نفر • ${toFa(abCount)} ابدی)`;
+    if (!rows.length) {
+      list.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز کاربری لود نشده — روی «تازه‌سازی» بزن</div>`;
+      return;
+    }
+    for (const r of rows) {
+      const isAb = Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی'));
+      const row = document.createElement('div');
+      row.className = 'admin-user-row';
+      const left = document.createElement('div');
+      left.className = 'admin-user-left';
+      left.appendChild(buildAvatar(r.displayName || 'کاربر', Boolean(r.isStudying), true));
+      const copy = document.createElement('div');
+      copy.className = 'admin-user-copy';
+      const nm = document.createElement('strong');
+      nm.textContent = r.displayName || 'کاربر';
+      const sub = document.createElement('span');
+      const upd = r.updatedAt ? String(r.updatedAt).slice(0, 21) : '—';
+      sub.textContent = [
+        `امروز ${shortDurFa(r.todayMinutes || 0)}`,
+        r.streakDays ? `استریک ${toFa(r.streakDays)}` : '',
+        r.leagueName || '',
+        upd,
+      ].filter(Boolean).join(' • ');
+      copy.appendChild(nm); copy.appendChild(sub);
+      left.appendChild(copy);
+      const badges = document.createElement('div');
+      badges.className = 'admin-user-badges';
+      const role = document.createElement('span');
+      role.className = `admin-role-tag${isAb ? '' : ' other'}`;
+      role.textContent = isAb ? 'آقای ابدی' : 'سایر';
+      badges.appendChild(role);
+      const st = document.createElement('span');
+      st.className = `status-tag${r.isStudying ? '' : ' offline'}`;
+      if (r.isStudying) {
+        st.style.cssText = 'color:var(--accent);background:var(--accent-bg);border:1px solid transparent;';
+        st.textContent = 'آنلاین';
+      } else {
+        st.textContent = 'آفلاین';
+      }
+      badges.appendChild(st);
+      row.appendChild(left); row.appendChild(badges);
+      list.appendChild(row);
+    }
+  }
+  if ($('adminRefreshUsersBtn')) $('adminRefreshUsersBtn').addEventListener('click', async () => {
+    await loadDailyBoard(true);
+    renderAdminUsers();
+  });
   $('openAdminBtn').addEventListener('click', () => {
     $('adminPwInput').value = '';
     $('adminLoginForm').hidden = adminUnlocked;
     $('adminTools').hidden = !adminUnlocked;
     $('adminMsg').textContent = adminUnlocked ? 'مدیریت باز است (مخصوص Arshnous)' : 'خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.';
+    if (adminUnlocked) { renderAdminUsers(); loadDailyBoard(true).then(renderAdminUsers); }
     setMode('admin', { focus: !adminUnlocked });
   });
   $('adminBackBtn').addEventListener('click', () => setMode('settings'));
@@ -2805,6 +2875,8 @@
       $('adminLoginForm').hidden = true;
       $('adminTools').hidden = false;
       $('adminMsg').textContent = 'خوش اومدی Arshnous! ابزارهای مدیریت فعال شدند.';
+      renderAdminUsers();
+      loadDailyBoard(true).then(renderAdminUsers);
       playChime('ok');
     } else {
       $('adminMsg').textContent = r?.message || 'رمز اشتباه است';
@@ -3028,7 +3100,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.1.1';
+    extDir = boot.extDir; appVersion = boot.version || '8.2.0';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');

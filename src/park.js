@@ -42,6 +42,12 @@
     'کتک می‌خوای یا درس می‌خونی؟',
     'این چه وضعشه؟ پاشو سریع!',
     'حواسم هست که نمی‌خونیا!',
+    'یالا که شلاقه! پاشو درستو بخون!',
+    'چشاتو نبند، همه چی تو دوربینه!',
+    'الان رقیبت ده تا تست زد، تو خوابی؟',
+    'به خدا اسمِتو می‌ذارم تابلوی تنبلا!',
+    'میزو گرم کردی یا درس می‌خونی؟!',
+    'یک، دو، سه... تا شلاق نخوردی شروع کن!',
   ];
   const ABADI_LINES_STUDY = [
     'آفرین! شل نکنی چشمم روته!',
@@ -50,6 +56,23 @@
     'اگه وایستی می‌زنما، ادامه بده!',
     'تستای امروز یادت نره!',
     'این شد! همین‌جوری بترکون!',
+    'دمت گرم! ولی اگه پاشی استراحت کنی می‌فهمم!',
+    'همین فرمون برو که قهرمان شی!',
+    'باریکلا! یه لیوان آب بخور و ادامه بده!',
+    'آره دیگه، باید ازت بترسن بقیه!',
+    'این سرعت قشنگه، ولی کم نیاری یه وقت!',
+    'اگه امشب بالای ۵ ساعت بزنی دمت گرم!',
+  ];
+
+  const HOSSEINKHANI_LINES = [
+    'حواسم بهت هست خطا کنی کارگر...',
+    'کارگر! پلک بزنی می‌فهمم!',
+    'یه ثانیه وایستی خودم میام سراغت کارگر!',
+    'نفس بکش... ولی فقط سرِ درس کارگر!',
+    'به فکر گوشی نباش کارگر... می‌بینمت!',
+    'خطا ازت سر بزنه تمومه کارگر...',
+    'سایه‌م همیشه پشتِ سرته کارگر!',
+    'کارگر، فک کردی نمی‌بینم؟ ادامه بده!',
   ];
 
   // Spacious 10 desk coordinates on 320×185 canvas
@@ -529,6 +552,54 @@
     }
   }
 
+  // Menacing Boss NPC Mr. Hosseinkhani — exclusively haunts Hadi Kargar!
+  function drawMrHosseinkhani(ctx, cx, by, frame = 0, facing = 1, activeLine = false) {
+    const hover = Math.floor(frame / 5) % 2;
+    const x = Math.round(cx - 9);
+    const y = Math.round(by - 26 - hover);
+
+    // Ominous crimson aura pulsing behind him
+    const pulse = 0.24 + (Math.sin(frame * 0.38) + 1) * 0.08;
+    drawGlow(ctx, cx, by - 13, 19, `rgba(220,38,38,${pulse.toFixed(2)})`);
+    px(ctx, cx - 8, by - 1, 16, 3, 'rgba(0,0,0,0.68)');
+
+    // Floating dark trenchcoat hem + shadow boots
+    px(ctx, x + 3, y + 19, 12, 6, '#050507');
+    px(ctx, x + 4, y + 20, 4, 5, '#0f0f14');
+    px(ctx, x + 10, y + 20, 4, 5, '#0f0f14');
+    // Broad obsidian long trenchcoat with crimson high collar
+    px(ctx, x + 1, y + 9, 16, 12, '#050507');
+    px(ctx, x + 2, y + 10, 14, 10, '#141418');
+    px(ctx, x + 6, y + 10, 6, 9, '#09090b');
+    px(ctx, x + 2, y + 9, 4, 3, '#7f1d1d');
+    px(ctx, x + 12, y + 9, 4, 3, '#7f1d1d');
+    px(ctx, x + 8, y + 11, 2, 7, '#dc2626'); // Blood-red inner stripe
+
+    // Head in dark shadow + slicked-back jet hair
+    px(ctx, x + 3, y + 1, 12, 9, '#050507');
+    px(ctx, x + 4, y + 2, 10, 7, '#c79a7e'); // Shadowed skin
+    px(ctx, x + 3, y + 0, 12, 4, '#050507');
+    px(ctx, x + 4, y + 0, 10, 2, '#18181b');
+    // Deep shadow across upper face
+    px(ctx, x + 4, y + 2, 10, 4, 'rgba(5,5,7,0.68)');
+    // Piercing glowing crimson eyes!
+    const eyeShift = facing >= 0 ? 1 : -1;
+    px(ctx, x + 5 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#ef4444');
+    px(ctx, x + 10 + (eyeShift > 0 ? 0 : -1), y + 4, 3, 2, '#ef4444');
+    if (frame % 10 < 7) {
+      px(ctx, x + 6, y + 4, 1, 1, '#fef2f2');
+      px(ctx, x + 11, y + 4, 1, 1, '#fef2f2');
+    }
+    // Cold stern frown
+    px(ctx, x + 6, y + 7, 6, 1, '#09090b');
+    // Tiny ominous floating red dust sparks while glaring
+    if (activeLine) {
+      const sOff = frame % 4;
+      px(ctx, x - 2, y + 2 + sOff, 2, 2, '#ef4444');
+      px(ctx, x + 17, y + 5 - sOff, 2, 2, '#991b1b');
+    }
+  }
+
   function renderAvatarPreview(canvas, avatar) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -710,6 +781,7 @@
       this.onSelectSeat = opts.onSelectSeat || (() => {});
 
       this.abadi = { x: 118, y: 122, targetIdx: 0, pauseFrames: 0, facing: 1, line: '', crack: false };
+      this.hosseinkhani = { x: 196, y: 122, angle: 0, facing: -1, line: '', lineTick: 0 };
 
       this.frame = 0;
       this.raf = null;
@@ -823,6 +895,41 @@
         this.abadi.x += (dx / dist) * 4.2;
         this.abadi.y += (dy / dist) * 4.2;
         this.abadi.crack = false;
+      }
+    }
+
+    _stepHosseinkhani(placed) {
+      if (this.parkId !== 'abadi') { this.hosseinkhani.line = ''; return; }
+      // Exclusively orbit Hadi Kargar (`محمد هادی کارگر` / `کارگر`)!
+      const kargar = placed.find((p) => /کارگر|kargar/i.test(String(p.user?.name || '')))
+        || placed.find((p) => /هادی|hadi/i.test(String(p.user?.name || '')));
+      const anchorX = kargar ? kargar.seat.x : 160;
+      const anchorY = kargar ? kargar.seat.y : 120;
+      const rx = kargar ? 36 : 46;
+      const ry = kargar ? 14 : 18;
+      this.hosseinkhani.angle = (this.hosseinkhani.angle + 0.19) % (Math.PI * 2);
+      const tx = Math.max(20, Math.min(VW - 20, anchorX + Math.cos(this.hosseinkhani.angle) * rx));
+      const ty = Math.max(82, Math.min(VH - 18, anchorY + Math.sin(this.hosseinkhani.angle) * ry));
+      this.hosseinkhani.x = tx;
+      this.hosseinkhani.y = ty;
+      this.hosseinkhani.facing = anchorX >= tx ? 1 : -1;
+      this.hosseinkhani.lineTick++;
+      if (kargar) {
+        // Immediately replace stale "کجاست" line as soon as Kargar sits down!
+        if (!this.hosseinkhani.line || this.hosseinkhani.line.includes('کجاست')) {
+          const idx = Math.floor(this.hosseinkhani.lineTick / 32) % HOSSEINKHANI_LINES.length;
+          this.hosseinkhani.line = HOSSEINKHANI_LINES[idx];
+        } else {
+          const cycle = this.hosseinkhani.lineTick % 46;
+          if (cycle === 1) {
+            const idx = Math.floor(this.hosseinkhani.lineTick / 46) % HOSSEINKHANI_LINES.length;
+            this.hosseinkhani.line = HOSSEINKHANI_LINES[idx];
+          } else if (cycle > 36) {
+            this.hosseinkhani.line = '';
+          }
+        }
+      } else {
+        this.hosseinkhani.line = this.hosseinkhani.lineTick % 60 < 26 ? 'کارگر کجاست...؟ 👀' : '';
       }
     }
 
@@ -1043,6 +1150,7 @@
       // 6. Seats, Outlined Characters & Desks (back-to-front y-order!)
       const { placed } = this._assignSeats(seats);
       this._stepAbadi(placed);
+      this._stepHosseinkhani(placed);
       const seatToUser = new Map(placed.map((p) => [p.seat.id, p.user]));
       const orderedSeats = seats.slice().sort((a, b) => a.y - b.y);
       this.hitBoxes = [];
@@ -1069,13 +1177,19 @@
         this.hitBoxes.push({ kind: 'user', user, seatId: seat.id, x: seat.x - 16, y: seat.y - 28, w: 32, h: 36 });
       }
 
-      // Boss NPC Mr. Abadi (Abadi Park ONLY!)
+      // Boss NPC Mr. Abadi & menacing Mr. Hosseinkhani (Abadi Park ONLY!)
       if (this.parkId === 'abadi') {
         drawMrAbadi(ctx, this.abadi.x, this.abadi.y, f, this.abadi.crack, this.abadi.facing);
         this.hitBoxes.push({
           kind: 'user',
           user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'ناظر پارک با شلاق!', todayMinutes: 0, lessonsText: 'حواسش به همه دانش‌آموزای کلاس هست 😄', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
           x: this.abadi.x - 10, y: this.abadi.y - 24, w: 20, h: 26,
+        });
+        drawMrHosseinkhani(ctx, this.hosseinkhani.x, this.hosseinkhani.y, f, this.hosseinkhani.facing, Boolean(this.hosseinkhani.line));
+        this.hitBoxes.push({
+          kind: 'user',
+          user: { name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'ناظر مخوفِ هادی کارگر!', todayMinutes: 0, lessonsText: 'همش دور هادی کارگر می‌چرخه — حواسش به کوچک‌ترین خطاست 👀', streakDays: 0, avatar: { skin: 2, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
+          x: this.hosseinkhani.x - 11, y: this.hosseinkhani.y - 27, w: 22, h: 29,
         });
       }
 
@@ -1218,6 +1332,50 @@
           out.fillStyle = '#451a03';
           out.direction = 'rtl';
           out.fillText(btxt, bx, by + Math.round(0.6 * ui));
+          out.direction = 'ltr';
+        }
+
+        // Menacing Mr. Hosseinkhani crimson name badge + dark scary comic bubble!
+        const hx = Math.round(this.hosseinkhani.x * sx);
+        const hy = Math.round(this.hosseinkhani.y * sy);
+        out.font = `800 ${Math.round(11 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+        const hnw = out.measureText('آقای حسینخانی').width + Math.round(16 * ui);
+        const hnh = Math.round(19 * ui);
+        const hDrawX = Math.max(hnw / 2 + 6, Math.min(this.canvas.width - hnw / 2 - 6, hx));
+        const hDrawY = hy + Math.round(17 * ui);
+        out.save();
+        out.shadowColor = 'rgba(220,38,38,0.65)';
+        out.shadowBlur = Math.round(6 * ui);
+        out.fillStyle = 'rgba(10,5,8,0.96)';
+        out.beginPath(); out.roundRect(hDrawX - hnw / 2, hDrawY - hnh / 2, hnw, hnh, Math.round(6 * ui)); out.fill();
+        out.restore();
+        out.strokeStyle = '#ef4444'; out.lineWidth = Math.max(1.5, 1.7 * ui); out.stroke();
+        out.fillStyle = '#fca5a5';
+        out.fillText('آقای حسینخانی', hDrawX, hDrawY + Math.round(0.5 * ui));
+
+        if (this.hosseinkhani.line) {
+          out.font = `900 ${Math.round(13 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          const hbtxt = this.hosseinkhani.line;
+          const hbw = Math.min(this.canvas.width - 28, out.measureText(hbtxt).width + Math.round(28 * ui));
+          const hbh = Math.round(31 * ui);
+          const hbx = Math.max(hbw / 2 + 10, Math.min(this.canvas.width - hbw / 2 - 10, hx));
+          const hby = Math.max(Math.round(30 * ui), hy - Math.round(92 * ui));
+          out.save();
+          out.shadowColor = 'rgba(220,38,38,0.6)';
+          out.shadowBlur = Math.round(8 * ui);
+          out.fillStyle = 'rgba(15,6,10,0.97)';
+          out.beginPath(); out.roundRect(hbx - hbw / 2, hby - hbh / 2, hbw, hbh, Math.round(12 * ui)); out.fill();
+          out.restore();
+          out.strokeStyle = '#ef4444';
+          out.lineWidth = Math.max(2, 2.2 * ui);
+          out.stroke();
+          out.beginPath();
+          const hTailX = Math.max(hbx - hbw / 2 + 16, Math.min(hbx + hbw / 2 - 16, hx));
+          out.moveTo(hTailX - 7 * ui, hby + hbh / 2 - 1); out.lineTo(hTailX, hby + hbh / 2 + 8 * ui); out.lineTo(hTailX + 7 * ui, hby + hbh / 2 - 1);
+          out.closePath(); out.fill();
+          out.fillStyle = '#fecaca';
+          out.direction = 'rtl';
+          out.fillText(hbtxt, hbx, hby + Math.round(0.6 * ui));
           out.direction = 'ltr';
         }
       }
