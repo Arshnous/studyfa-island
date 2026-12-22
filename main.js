@@ -702,6 +702,10 @@ function handleIncomingState(next, source, opts = {}) {
     return;
   }
 
+  const lessonChanged = Boolean(
+    next.activeLesson && liveState.activeLesson &&
+    String(next.activeLesson).trim() !== String(liveState.activeLesson).trim()
+  );
   liveState = {
     connected: Boolean(next.connected),
     source,
@@ -709,7 +713,9 @@ function handleIncomingState(next, source, opts = {}) {
     lessons: Array.isArray(next.lessons) && next.lessons.length > 0 ? next.lessons : liveState.lessons,
     timerRunning: Boolean(next.timerRunning),
     timerPaused: Boolean(next.timerPaused),
-    timerText: next.timerText && next.timerText !== '00:00:00' ? next.timerText : (next.timerRunning || next.timerPaused ? liveState.timerText : '00:00:00'),
+    timerText: next.timerText && next.timerText !== '00:00:00'
+      ? next.timerText
+      : ((next.timerRunning || next.timerPaused) && !lessonChanged ? liveState.timerText : '00:00:00'),
     activeLesson: next.activeLesson || (next.timerRunning || next.timerPaused ? liveState.activeLesson : ''),
     needsVerification: Boolean(next.needsVerification),
   };
@@ -1054,6 +1060,12 @@ async function runParkSync() {
 
 async function runCheerFriend(friendName, cheerTitle) {
   const cfg = loadConfig();
+  const tightLocal = (s) => String(s || '').replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670\s]+/g, '').toLowerCase();
+  const targetKey = tightLocal(friendName);
+  const selfKeys = [tightLocal(socialCache.userName), tightLocal(cfg.community?.displayName)].filter(Boolean);
+  if (targetKey && selfKeys.includes(targetKey)) {
+    return { ok: false, status: 'self_blocked', message: 'نمی‌تونی به خودت ری‌اکشن بدی!' };
+  }
   if (cfg.settings.connectionMode === 'chrome') {
     return bridgeServer.sendCommand('cheer_friend', { friendName, cheerTitle }, 9000);
   }

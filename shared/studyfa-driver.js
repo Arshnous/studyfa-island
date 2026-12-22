@@ -62,7 +62,7 @@
 
   function formatTimerReadout(raw) {
     const s = toEn(clean(raw));
-    const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    const m = s.match(/(\d{1,2})\s*:\s*(\d{2})(?:\s*:\s*(\d{2}))?/);
     if (!m) return '';
     if (m[3] !== undefined) {
       return `${String(m[1]).padStart(2, '0')}:${m[2]}:${m[3]}`;
@@ -267,19 +267,29 @@
     const main = document.querySelector('main') || document.body;
     const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
 
-    if (!timerText || !activeLesson || (!timerRunning && !timerPaused)) {
+    if (!timerText || timerText === '00:00:00' || !activeLesson || (!timerRunning && !timerPaused)) {
       for (let i = 0; i < lines.length; i++) {
         const ln = lines[i];
         const norm = normalizeFa(ln);
-        if (norm === 'در حال مطالعه' || norm === 'در مکث' || norm === 'متوقف' || norm === 'مکث شده') {
+        const isRunningLine =
+          norm === 'در حال مطالعه' ||
+          (/^در حال مطالعه(\s|$)/.test(norm) && !/نفر|دوست|اعضا|افراد|کاربر|آنلاین/.test(norm));
+        const isPausedLine = norm === 'در مکث' || norm === 'متوقف' || norm === 'مکث شده';
+        if (isRunningLine || isPausedLine) {
           if (!activeLesson && i > 0 && isLikelyLesson(lines[i - 1])) {
             activeLesson = lines[i - 1];
           }
-          if (i + 1 < lines.length) {
-            const ft = formatTimerReadout(lines[i + 1]);
-            if (ft && !timerText) timerText = ft;
+          // Check nearby lines (+1, +2, -1) and prefer a non-zero clock over placeholder 00:00:00
+          for (const offset of [1, 2, -1]) {
+            const idx = i + offset;
+            if (idx < 0 || idx >= lines.length) continue;
+            const ft = formatTimerReadout(lines[idx]);
+            if (ft && (ft !== '00:00:00' || !timerText)) {
+              timerText = ft;
+              if (ft !== '00:00:00') break;
+            }
           }
-          if (norm === 'در حال مطالعه') { timerRunning = true; timerPaused = false; }
+          if (isRunningLine) { timerRunning = true; timerPaused = false; }
           else { timerRunning = false; timerPaused = true; }
           break;
         }
@@ -291,6 +301,26 @@
     const hasResumeBtn = Boolean(findButton((l) => (l === 'ادامه' || l === 'ادامه مطالعه' || l === 'resume' ? 100 : 0)));
     if (hasPauseBtn && !hasResumeBtn) { timerRunning = true; timerPaused = false; }
     else if (hasResumeBtn && !hasPauseBtn) { timerRunning = false; timerPaused = true; }
+
+    // 3B. Fallback DOM timer clock scan when active (STRICTLY skips .presence-card/.presence-backdrop for fair-play!)
+    if ((timerRunning || timerPaused) && (!timerText || timerText === '00:00:00')) {
+      const clockEls = main.querySelectorAll('[role="timer"], time, [class*="timer"], [class*="clock"], [class*="elapsed"]');
+      for (const el of clockEls) {
+        if (!isVisible(el) || el.closest('.presence-card, .presence-backdrop')) continue;
+        const rawEl = clean(el.textContent || '');
+        if (!rawEl || rawEl.length > 24) continue;
+        const ft = formatTimerReadout(rawEl);
+        if (ft && ft !== '00:00:00') { timerText = ft; break; }
+      }
+      if (!timerText || timerText === '00:00:00') {
+        for (const ln of lines) {
+          if (/^[0-9۰-۹٠-٩]{1,2}\s*:\s*[0-9۰-۹٠-٩]{2}(?:\s*:\s*[0-9۰-۹٠-٩]{2})?$/.test(ln)) {
+            const ft = formatTimerReadout(ln);
+            if (ft && ft !== '00:00:00') { timerText = ft; break; }
+          }
+        }
+      }
+    }
 
     if (timerText && timerText !== lastTimerText) {
       lastTimerText = timerText;
@@ -497,8 +527,10 @@
         ? Math.round(parsePersianDurationSeconds(todayText) / 60)
         : 0;
 
+      const isSelfRow = Boolean(row.classList?.contains('is-self')) || /\(\s*(تو|شما)\s*\)/.test(row.innerText || '');
       friends.push({
         name,
+        isSelf: isSelfRow,
         isLive,
         isPaused,
         status: isLive ? 'آنلاین' : (isPaused ? 'مکث' : 'آفلاین'),
@@ -506,7 +538,7 @@
         lesson,
         todayText,
         todayMinutes,
-        cheers: cheerBtns.map((b) => ({
+        cheers: isSelfRow ? [] : cheerBtns.map((b) => ({
           emoji: clean(b.textContent),
           title: b.getAttribute('title') || '',
           ariaLabel: b.getAttribute('aria-label') || '',
@@ -535,6 +567,10 @@
 
     if (!btn) {
       return { ok: false, status: 'friend_not_found', message: `دوست «${friendName}» پیدا نشد` };
+    }
+    const ownerRow = btn.closest('.person-row, .fp-label, li, article');
+    if (ownerRow && (ownerRow.classList?.contains('is-self') || /\(\s*(تو|شما)\s*\)/.test(ownerRow.innerText || ''))) {
+      return { ok: false, status: 'self_blocked', message: 'نمی‌تونی به خودت ری‌اکشن بدی!' };
     }
     if (btn.disabled) {
       return { ok: false, status: 'cooldown', message: `همین چند دقیقه پیش ${friendName} رو تشویق کردی` };
@@ -1034,13 +1070,14 @@
         title: b.getAttribute('title') || '',
         ariaLabel: b.getAttribute('aria-label') || '',
       }));
+      const isSelfCard = Boolean(card?.classList?.contains('is-self')) || cardLines.some((s) => /^(شما|تو)$/.test(normalizeFa(s))) || /\(\s*(تو|شما)\s*\)/.test(cardRaw);
       if (memberName) {
         if (isPausedCard) {
           if (!pausedRoomMembers.some((m) => m.name === memberName)) {
-            pausedRoomMembers.push({ name: memberName, todayText: lesson ? `در مکث • ${lesson}` : 'در مکث', isLive: false, isPaused: true, status: 'مکث', elapsed, lesson, todayMinutes: 0 });
+            pausedRoomMembers.push({ name: memberName, isSelf: isSelfCard, todayText: lesson ? `در مکث • ${lesson}` : 'در مکث', isLive: false, isPaused: true, status: 'مکث', elapsed, lesson, todayMinutes: 0 });
           }
         } else if (!liveMembers.some((m) => m.name === memberName)) {
-          liveMembers.push({ name: memberName, elapsed, lesson, isLive: true, isPaused: false, status: 'آنلاین', cheers: cheerBtns });
+          liveMembers.push({ name: memberName, isSelf: isSelfCard, elapsed, lesson, isLive: true, isPaused: false, status: 'آنلاین', cheers: isSelfCard ? [] : cheerBtns });
         }
       }
     }

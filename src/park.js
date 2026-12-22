@@ -69,53 +69,113 @@
     'همینجوری ادامه بدی پت جایزه‌تو گرفتی!',
   ];
 
-  // 40 funny & textbook-accurate 12th-grade Dini dialogues (Lessons 1-5 from دینی ۳) between Ostade Farhangian & Hadi Kargar!
+  // 96 genuinely funny, relatable & textbook-verified 12th-grade Dini 3 dialogues (Lessons 1-5 from دینی.pdf)!
   const FARHANGIAN_DIALOGUES = [
-    // درس ۱: هستی‌بخش
-    { ch: 'د۱', f: 'کارگر، اگه بی‌نهایت چرخ‌دنده باشه ولی موتور نباشه؟', k: 'ساعت می‌خوابه، مثل برنامه من!', pat: true },
-    { ch: 'د۱', f: 'مسجد گوهرشاد بی‌بنا می‌مونه، جهان چی؟', k: 'مثل گوشی بی‌شارژ؛ همیشه وصل به مولّد!', pat: false },
-    { ch: 'د۱', f: 'ذات نایافته از هستی، بخش…', k: 'مثل من که بی‌خوابم، خواب نمی‌بخشم!', pat: true },
-    { ch: 'د۱', f: '«کل یوم هو فی شأن» یعنی چی؟', k: 'خدا هر لحظه فعاله، برعکس من سر تست!', pat: false },
-    { ch: 'د۱', f: 'چرا خدا رو با چشم مادی نمی‌بینیم؟', k: 'چشمم حتی ماورای بنفش نمی‌بینه استاد!', pat: false },
-    { ch: 'د۱', f: 'در همه‌چیز تفکر کنید، نه در ذات خدا!', k: 'چشم! ذهن محدودم همینجوریش هنگه!', pat: true },
-    { ch: 'د۱', f: 'مولوی گفت: ما همه شیران ولی شیر عَلَم!', k: 'دمش گرم، منم شیرِ رو پتوئم استاد!', pat: false },
-    { ch: 'د۱', f: 'افزایش خودشناسی چی میاره کارگر؟', k: 'درک نیاز و بندگی… و گریه بعد آزمون!', pat: true },
-    // درس ۲: یگانهٔ بی‌همتا
-    { ch: 'د۲', f: 'چرا چند خدایی محاله پسرکم؟', k: 'دو تا مدیر تو یه کلاس دعواشون می‌شه!', pat: true },
-    { ch: 'د۲', f: 'دریای بی‌ساحل مثال کدوم صفته؟', k: 'واحد قهّار! جا واسه دومی نمی‌ذاره!', pat: false },
-    { ch: 'د۲', f: 'تو توحید ربوبیت، کشاورز نقشی نداره؟', k: 'داره، ولی زارع اصلی خود خداست استاد!', pat: false },
-    { ch: 'د۲', f: 'واژه «رب» چند بار تو قرآن اومده؟', k: 'بیش از ۹۰۰ بار! بعد الله پرتکرارترینه!', pat: true },
-    { ch: 'د۲', f: 'رفتن پیش دکتر یا معلم شرکه کارگر؟', k: 'نه، اسبابِ به اذن خدا عین توحیده!', pat: false },
-    { ch: 'د۲', f: 'فرق مالکیت با ولایت چیه قهرمان؟', k: 'مالکیت داراییه، ولایت حق تصرف!', pat: false },
-    { ch: 'د۲', f: 'نمونه توسل تو قرآن کجاست؟', k: 'بچه‌های یعقوب از پدرشون دعا خواستن!', pat: true },
-    { ch: 'د۲', f: 'کی توسل رو به غلط شرک می‌دونه؟', k: 'فقط تکفیری‌ها با فکر خشکشون استاد!', pat: false },
-    // درس ۳: توحید و سبک زندگی
-    { ch: 'د۳', f: 'سبک زندگی از کجا سرچشمه می‌گیره؟', k: 'از جهان‌بینی! مثل خرید تو بازار!', pat: true },
-    { ch: 'د۳', f: 'توحید عملی چند تا بُعد داره؟', k: 'فردی و اجتماعی؛ رابطه‌شون دوسویه‌ست!', pat: false },
-    { ch: 'د۳', f: 'کی پیش نجاشی از توحید عملی گفت؟', k: 'جعفر بن ابی‌طالب، خیلی هم شیک!', pat: true },
-    { ch: 'د۳', f: '«علی حرف» تو سوره حج چیه کارگر؟', k: 'پرستش رو لبه! تا بلا بیاد درو!', pat: false },
-    { ch: 'د۳', f: 'بت درون و بت بیرون چیان؟', k: 'هوای نفس و طاغوت! هر دو خط!', pat: false },
-    { ch: 'د۳', f: 'شهید مطهری درباره دنیا چی گفت؟', k: 'دنیا بد نیست، فقط کمه! ۷۰ سال کمه!', pat: true },
-    { ch: 'د۳', f: 'خطبه ۱۶۷ نهج‌البلاغه چی می‌گه؟', k: 'حتی در برابر شهرها و چهارپایان مسئولیم!', pat: false },
-    { ch: 'د۳', f: 'شعار شرک امروزی مثل فرعون چیه؟', k: 'أنا ربکم الأعلى! سقف اعتماد به نفس!', pat: false },
-    // درس ۴: فقط برای تو
-    { ch: 'د۴', f: 'ورود شرک به دل مثل چیه کارگر؟', k: 'مورچه سیاه تو شب تاریک رو سنگ سیاه!', pat: true },
-    { ch: 'د۴', f: 'روح عمل چیه و کالبدش چیه؟', k: 'نیت روحه، شکل ظاهرش کالبد بی‌جان!', pat: false },
-    { ch: 'د۴', f: 'نماز درست ولی واسه ریا چطوره؟', k: 'حُسن فعلی داره، حُسن فاعلی نه!', pat: false },
-    { ch: 'د۴', f: 'کدوم واجب اخلاص رو ویژه تقویت می‌کنه؟', k: 'روزه! تو نهج‌البلاغه اومده استاد!', pat: true },
-    { ch: 'د۴', f: '۴۰ روز اخلاص چه ثمره‌ای داره؟', k: 'چشمه‌های حکمت از دل رو زبون میاد!', pat: false },
-    { ch: 'د۴', f: 'شیطان کی رو نمی‌تونه فریب بده؟', k: 'مُخلَصین رو! مثل حضرت یوسف!', pat: true },
-    { ch: 'د۴', f: 'هر که فکرت نکند نقش بود بر…؟', k: 'دیوار! ولی من الان بیدارم استاد!', pat: false },
-    { ch: 'د۴', f: 'برتری مؤمنان از نظر پیامبر به چیه؟', k: 'مراتب اخلاص! عین عیار طلا استاد!', pat: false },
-    // درس ۵: قدرت پرواز
-    { ch: 'د۵', f: 'خرما دزد مولوی آخرش چی گفت؟', k: 'توبه کردم از جبر؛ اختیار است اختیار!', pat: true },
-    { ch: 'د۵', f: 'ضربان قلبت اختیاریه کارگر؟', k: 'نه، ولی انتخاب تست زدن با خودمه!', pat: false },
-    { ch: 'د۵', f: 'شواهد وجدانی اختیار رو بگو!', k: 'تفکر و تصمیم، پشیمانی، مسئولیت‌پذیری!', pat: true },
-    { ch: 'د۵', f: 'هیچ گویی سنگ را فردا بیا؟', k: 'نه! اگه اختیار داشت باهاش حرف می‌زدم!', pat: false },
-    { ch: 'د۵', f: 'فرق قَدر و قَضا چیه عزیز دلم؟', k: 'قَدر اندازه‌ست، قَضا اجرا و حتمی کردن!', pat: false },
-    { ch: 'د۵', f: 'امام علی زیر دیوار کج چی فرمود؟', k: 'از قضای الهی به قدر الهی پناه می‌برم!', pat: true },
-    { ch: 'د۵', f: 'باغبان و آب و خاک چه علتی‌ان؟', k: 'علل عرضی! ولی روح←دست←قلم طولی‌ان!', pat: false },
-    { ch: 'د۵', f: 'علم خدا فقط نتیجه آخر رو می‌بینه؟', k: 'نه! کل فرآیند و انتخاب‌های وسط راه رو!', pat: true },
+    // ── درس ۱: هستی‌بخش (۲۰ دیالوگ) ──
+    { ch: 'درس ۱', f: 'کارگر، اگه بی‌نهایت چرخ‌دنده بچرخه ولی موتور نباشه؟', k: 'میشه برنامه هفتگی من! همش می‌چرخه هیچی جلو نمیره!', pat: true },
+    { ch: 'درس ۱', f: 'تسلسل علت‌ها چرا از نظر عقلی محاله قهرمان؟', k: 'چون اگه اولی نباشه هیچ‌کدوم نمیان، مثل حضور من اول صبح!', pat: false },
+    { ch: 'درس ۱', f: 'مسجد گوهرشاد بعد ساخت از بنّا بی‌نیاز میشه، جهان چی؟', k: 'جهان مثل گوشی ۳ درصده، یه لحظه از مولّد جدا شه خاموشه!', pat: true },
+    { ch: 'درس ۱', f: 'مثال مولّد برق و لامپ برای اثبات چیه کارگر؟', k: 'نیاز جهان تو بقا! یعنی خدا حتی الانم شارژمون می‌کنه!', pat: false },
+    { ch: 'درس ۱', f: 'جامی گفت: ذات نایافته از هستی، بخش… ادامه بده!', k: 'منم بی‌خوابی کشیدم، الان انرژی نمی‌تونم ببخشم استاد!', pat: true },
+    { ch: 'درس ۱', f: 'خشک ابری که بود ز آب تهی…', k: 'دقیقاً مثل خودکارم سر امتحان نهایی!', pat: false },
+    { ch: 'درس ۱', f: 'کار بنّا تو ساختن مسجد واقعاً خلقت حساب میشه؟', k: 'نه استاد، فقط چینش و جابه‌جاییه؛ سنگ و گچو که نساخته!', pat: true },
+    { ch: 'درس ۱', f: 'مولوی گفت: ما همه شیران ولی شیرِ عَلَم… یعنی چی؟', k: 'یعنی رو پرچمیم، باد بیاد حمله می‌کنیم! باد نباشه دراز می‌کشیم!', pat: false },
+    { ch: 'درس ۱', f: 'آیه «کلّ یوم هو فی شأن» چی بهمون یادآوری می‌کنه؟', k: 'خدا هر لحظه دست‌اندرکار امریه، برعکس من که رو تختم!', pat: true },
+    { ch: 'درس ۱', f: '«یا ایّها النّاس أنتم الفقراء الی الله» پیامش چیه؟', k: 'ما همه محتاج محضیم و فقط خدا غنیّ حمیده!', pat: false },
+    { ch: 'درس ۱', f: 'افزایش خودشناسی چی میاره پسر گلم؟', k: 'درک بیشتر فقر و نیاز ← افزایش بندگی! آخ قربون نمودارش!', pat: true },
+    { ch: 'درس ۱', f: 'چرا پیامبر با اون همه عظمت گفت «مرا چشم به‌هم‌زدنی به خودم وانگذار»؟', k: 'من که اگه یه ثانیه به خودم واگذار شم مستقیم میرم اینستا!', pat: false },
+    { ch: 'درس ۱', f: '«الله نور السّماوات و الأرض» یعنی خدا مثل مهتابیه؟', k: 'استغفرالله استاد! یعنی خودش پیدا و آشکارکننده بقیه‌ست!', pat: true },
+    { ch: 'درس ۱', f: 'دلی کز معرفت نور و صفا دید… بقیشو بگو!', k: 'به هر چیزی که دید اول خدا دید! حتی سر تست ریاضی!', pat: false },
+    { ch: 'درس ۱', f: 'امام علی فرمود قبل و بعد و همراه هر چیزی چی دید؟', k: 'خدا رو! منم قبل و بعد آزمون فقط تراز منفی می‌بینم!', pat: true },
+    { ch: 'درس ۱', f: 'چرا ذهن ما نمی‌تونه ذات و چیستی خدا رو بفهمه؟', k: 'چون ذهن ما محدوده، مثل ریختن اقیانوس تو استکان چایی!', pat: false },
+    { ch: 'درس ۱', f: 'پیامبر فرمود در چی تفکر نکنیم کارگر؟', k: 'در ذات خدا! همین‌جوری مغزم رو فصل ۲ فیزیک هنگ کرده!', pat: true },
+    { ch: 'درس ۱', f: 'با چشم مادی حتی کدوم نورها رو نمی‌بینیم؟', k: 'مادون‌قرمز و ماورای بنفش! چه برسه به خدا یا فرشته!', pat: false },
+    { ch: 'درس ۱', f: 'پس خدا رو چطوری میشه دید؟ دنیا و آخرت!', k: 'با چشم قلب! نه با عینکِ ته‌استکانی من استاد!', pat: true },
+    { ch: 'درس ۱', f: 'سعدی گفت: دوست نزدیک‌تر از من به من است…', k: 'وین عجب‌تر که من از وی دورم! دقیقاً مثل کتاب دینی‌م!', pat: false },
+
+    // ── درس ۲: یگانهٔ بی‌همتا (۱۹ دیالوگ) ──
+    { ch: 'درس ۲', f: 'مهم‌ترین اعتقاد دینی که روح همه احکامه چیه؟', k: 'توحید و یکتاپرستی! بدون اون بقیه مثل فایل بدون سیوه!', pat: true },
+    { ch: 'درس ۲', f: 'با گفتن «لا إله إلّا الله» فقط یه شعار میدیم؟', k: 'نه بابا، کل حقوق اسلامی طرف به رسمیت شناخته میشه و زندگیش عوض میشه!', pat: false },
+    { ch: 'درس ۲', f: 'توحید خالقیت رو تو یه جمله خلاصه کن ببینم!', k: 'فقط خدا خالقه و تو آفرینش هیچ شریکی نداره!', pat: true },
+    { ch: 'درس ۲', f: 'وقتی خدا تنها خالقه، چرا تنها مالک هم هست؟', k: 'چون هر کی چیزی رو بسازه مال خودشه! منطقی‌تر از قیمت دلار!', pat: false },
+    { ch: 'درس ۲', f: 'فرق توحید مالکیت با توحید ولایت چیه کارگر؟', k: 'مالکیت یعنی صاحبشه، ولایت یعنی فقط با اجازه اون میشه تصرف کرد!', pat: true },
+    { ch: 'درس ۲', f: 'اگه خدا پیامبر رو ولیّ ما معرفی کنه یعنی ولایتشو واگذار کرده؟', k: 'نه! یعنی ایشون تو مسیر و مجرای ولایت خداست، نه رقیب!', pat: false },
+    { ch: 'درس ۲', f: 'ربّ یعنی چی و چند بار تو قرآن اومده؟', k: 'مالکِ مدبّر و پرورش‌دهنده! بیش از ۹۰۰ بار اومده استاد!', pat: true },
+    { ch: 'درس ۲', f: 'عبارت «ربّ العالمین» چند بار تو قرآن تکرار شده؟', k: 'بیش از ۴۰ بار! تازه تو هر نماز هم می‌گیمش!', pat: false },
+    { ch: 'درس ۲', f: 'تو توحید ربوبیت پس باغبان و کشاورز کاره‌ای نیستن؟', k: 'چرا، ولی زارع اصلی و خالق قدرت اون باغبان خود خداست!', pat: true },
+    { ch: 'درس ۲', f: 'چرا فرض دوتا یا چند خدا از ریشه غلطه؟', k: 'چون اگه یکی همه رو نساخته باشه پس ناقصه! دو تا مدیر تو یه کلاس!', pat: false },
+    { ch: 'درس ۲', f: 'مثال دریای بی‌ساحل مال کدوم آیه و صفته کارگر؟', k: 'سوره رعد ۱۶، واحد قهّار! جای خالی واسه دریای دومی نمی‌ذاره!', pat: true },
+    { ch: 'درس ۲', f: 'دعا و صدقه و صله‌رحم هرکدوم چه اثری دارن؟', k: 'دعا آمرزش، صدقه دفع بلا، صله‌رحم طول عمر! پکیج طلاییه!', pat: false },
+    { ch: 'درس ۲', f: 'وقتی میرم پیش دکتر، دارم شرک می‌ورزم؟', k: 'نه استاد! خدا رابطه علیّت گذاشته؛ دکتر سبب مادیه به اذن خدا!', pat: true },
+    { ch: 'درس ۲', f: 'توسّل به اولیای الهی کی میشه عین توحید و کی میشه شرک؟', k: 'به اذن خدا باشه توحیده، مستقل از خدا بدونی میشه شرک!', pat: false },
+    { ch: 'درس ۲', f: 'توسّل فقط برای زمان زنده بودن پیامبره؟', k: 'نه، روح مطهر ایشون زنده‌ست مثل شهدا! بقره ۱۵۴!', pat: true },
+    { ch: 'درس ۲', f: 'از قرآن یه مثال توسّل بیار جایزه ناز داری!', k: 'پسرهای یعقوب از پدرشون خواستن واسشون طلب آمرزش کنه!', pat: false },
+    { ch: 'درس ۲', f: 'آیه ۶۴ سوره نساء درباره استغفار پیامبر چی میگه؟', k: 'اگه پیش پیامبر می‌اومدن و پیامبر دعا می‌کرد خدا توبه‌پذیر بود!', pat: true },
+    { ch: 'درس ۲', f: 'کدوم جریان تندرو توسّل رو به غلط شرک می‌دونه؟', k: 'تکفیری‌ها! همونایی که بقیه مسلمونا رو الکی کافر می‌کنن!', pat: false },
+    { ch: 'درس ۲', f: 'تبرک جستن به بارگاه اولیا رو علمای اسلام شرک می‌دونن؟', k: 'اصلاً و ابداً! جز همون تکفیری‌ها هیچ فرقه مسلمونی نمی‌گه!', pat: false },
+
+    // ── درس ۳: توحید و سبک زندگی (۱۹ دیالوگ) ──
+    { ch: 'درس ۳', f: 'تو بازار چطور یه کالا می‌خری کارگر؟ سبک زندگی هم همونه؟', k: 'دقیقاً! یه مغازه نمی‌رم، با فکر و دلیل بهترین جهان‌بینی رو برمی‌دارم!', pat: true },
+    { ch: 'درس ۳', f: 'جهان‌بینی توحیدی یعنی فقط تو ذهنم بگم خدا هست؟', k: 'نه دیگه، توحید عملی یعنی رفتارت هم تو همون مسیر بچرخه!', pat: false },
+    { ch: 'درس ۳', f: 'کی جلوی پادشاه حبشه آثار توحید عملی رو قشنگ توضیح داد؟', k: 'جعفربن ابی‌طالب پیش نجاشی! بدون پاورپوینت هم عالی بود!', pat: true },
+    { ch: 'درس ۳', f: 'قبل اسلام مردم چطوری بودن که جعفر به نجاشی گفت؟', k: 'قوی ضعیفو می‌بلعید، بت می‌پرستیدن، پناه به بی‌پناه نمی‌دادن!', pat: false },
+    { ch: 'درس ۳', f: 'توحید عملی چند بُعد داره و رابطه‌شون چطوره؟', k: 'فردی و اجتماعی! رابطه‌شون مثل من و کتابم دوسویه‌ست!', pat: true },
+    { ch: 'درس ۳', f: 'آدم موحّد وقتی یه مشکل و سختی می‌بینه چیکار می‌کنه؟', k: 'بی‌حکمت نمی‌دونه، صبوره و پله موفقیتش می‌کنه! برعکس من که گریه می‌کنم!', pat: false },
+    { ch: 'درس ۳', f: 'امام علی تو خطبه ۱۶۷ گفت حتی در برابر چیا مسئولیم؟', k: 'شهرها و آبادی‌ها و حتی چهارپایان! یعنی حیوون‌آزاری هم خط قرمزه!', pat: true },
+    { ch: 'درس ۳', f: 'بت درون چیه و بت بیرون چیه پسر باهوش؟', k: 'بت درون هوای نفس، بت بیرون طاغوت و قدرت مادی! فرقان ۴۳!', pat: false },
+    { ch: 'درس ۳', f: 'آیه «یعبد الله علی حرف» یعنی چه جور عبادتی کارگر؟', k: 'عبادت لب‌مرزی! خیر بیاد خوبه، امتحان سخت شه فرار می‌کنه!', pat: true },
+    { ch: 'درس ۳', f: 'تهش اون آدمی که «علی حرف» عبادت می‌کنه چی گیرش میاد؟', k: 'خُسران المُبین! هم دنیا رو می‌بازه هم آخرتو!', pat: false },
+    { ch: 'درس ۳', f: 'مهم‌ترین رکن یه جامعه توحیدی کدومه؟', k: 'حکومتش! بعدش اقتصاد و فرهنگ هم رنگ توحید می‌گیرن!', pat: true },
+    { ch: 'درس ۳', f: 'جامعه توحیدی با دشمنان خدا و مسلمانان دوستی می‌کنه؟', k: 'نه، آیه ۱ ممتحنه! از مستضعفان حمایت می‌کنه و ظالمو پس می‌زنه!', pat: false },
+    { ch: 'درس ۳', f: 'آدم امروزی دیگه بت سنگی نداره، پس از شرک آزاده؟', k: 'کجاش آزاده استاد! بتای جدید خیلی پیچیده‌تر و شیک‌ترن!', pat: true },
+    { ch: 'درس ۳', f: 'اولین شرک مدرن تو جهان امروز چیه؟', k: 'طبیعتو ملک خودمون می‌دونیم و هر بلایی سر محیط‌زیست میاریم!', pat: false },
+    { ch: 'درس ۳', f: 'کی قدیما عین قدرت‌طلبای امروز گفت «أنا ربکم الأعلى»؟', k: 'فرعون! نازعات ۲۴! عجب سقفی داشته اعتمادبه‌نفسش!', pat: true },
+    { ch: 'درس ۳', f: 'دومین شرک جهان امروز چیه که گوشی منم توشه؟', k: 'غرق شدن تو هوی و هوس و زینت دنیا، جوری که جا واسه خدا نمی‌مونه!', pat: false },
+    { ch: 'درس ۳', f: 'شهید مطهری گفت دنیا بده؟ یا یه چیز دیگه؟', k: 'گفت دنیا بد نیست، فقط کمه! آدمی واسه ۷۰ سال زندگی ساخته نشده!', pat: true },
+    { ch: 'درس ۳', f: 'آیا میشه بُعد فردی توحیدو قبول داشت ولی اجتماعی‌شو نه؟', k: 'نه! این دو تا به هم وصلن، یکیش نباشه اون یکیم می‌لنگه!', pat: false },
+    { ch: 'درس ۳', f: 'میزان تأثیر توحید عملی تو زندگی به چی بستگی داره؟', k: 'به درجه و شدت ایمان! ایمان قوی‌تر ← اثر عملی بیشتر!', pat: false },
+
+    // ── درس ۴: فقط برای تو (۱۹ دیالوگ) ──
+    { ch: 'درس ۴', f: '«قل انّ صلاتی و نسکی و محیای و مماتی…» ادامه بده!', k: 'لله ربّ العالمین! یعنی کل زندگیم فقط واسه توئه!', pat: true },
+    { ch: 'درس ۴', f: 'پیامبر فرمود ورود شرک به دل از چی پنهان‌تره؟', k: 'از راه رفتن مورچه سیاه، شب تاریک، روی تخته سنگ سیاه! نینجا هم اینجوری نیست!', pat: false },
+    { ch: 'درس ۴', f: 'حافظ چی گفت درباره مواظبت از دل؟', k: 'پاسبان حرم دل شده‌ام شب همه‌شب! آره استاد منم پاسبان یخچالم!', pat: true },
+    { ch: 'درس ۴', f: 'اخلاص تو ارزش‌گذاری اعمال شبیه چیه؟', k: 'مثل عیار طلا! درصد خلوصش بره بالا ارزشش می‌ترکونه!', pat: false },
+    { ch: 'درس ۴', f: 'هر عملی چند جزء داره و کدومش روحِ عمله؟', k: 'دو جزء؛ نیّت روحشه، شکل و ظاهر عمل کالبد بی‌جونش!', pat: true },
+    { ch: 'درس ۴', f: '«نیّة المؤمن خیر من عمله» یعنی چی کارگر؟', k: 'نیّت مؤمن از عملش برتره! پس نیتت واسه کنکور پاک باشه!', pat: false },
+    { ch: 'درس ۴', f: 'فرق «حُسن فاعلی» با «حُسن فعلی» رو تو یه جمله بگو!', k: 'فاعلی یعنی نیّت الهی، فعلی یعنی ظاهر و شیوه‌ش درست باشه!', pat: true },
+    { ch: 'درس ۴', f: 'اگه یکی فقط واسه لاغر شدن روزه بگیره، کدوم حُسنو نداره؟', k: 'حُسن فاعلی نداره! یعنی ظاهرش روزه‌ست ولی نیّتش رژیمی‌یه!', pat: false },
+    { ch: 'درس ۴', f: 'یه نفر واسه نماز جماعت رفت ولی مسجد بسته بود، ثواب داره؟', k: 'آره چون حُسن فاعلی داشته! خدا نیت پاکشو می‌خره!', pat: true },
+    { ch: 'درس ۴', f: 'نقطه مقابل اخلاص چیه که کارو صفر می‌کنه؟', k: 'ریا! یعنی کارو واسه لایک و چشم مردم انجام بدی!', pat: false },
+    { ch: 'درس ۴', f: 'اولین راه تقویت اخلاص چیه کارگر؟', k: 'افزایش معرفت به خدا! سعدی گفت هر که فکرت نکند نقش بود بر دیوار!', pat: true },
+    { ch: 'درس ۴', f: 'کدوم نماز پیش خدا باارزش‌تره؟', k: 'نمازی که با معرفت و آگاهی باشه، نه حالت اتوپایلوت!', pat: false },
+    { ch: 'درس ۴', f: 'امام علی فرمود «تمام اخلاص در چی جمع شده»؟', k: 'دوری از گناهان! چون گناه ریشه درخت اخلاصو می‌سوزونه!', pat: true },
+    { ch: 'درس ۴', f: 'تو بین واجبات، کدومش واسه آزمون و تقویت اخلاص خاصه؟', k: 'روزه! حکمت ۲۵۲ نهج‌البلاغه! چون هیچ‌کس نمی‌فهمه واقعاً گرفتی یا نه!', pat: false },
+    { ch: 'درس ۴', f: 'اگه ۴۰ روز کارت خالص برای خدا باشه چه اتفاقی میفته؟', k: 'چشمه‌های حکمت از دل رو زبون آدم جاری میشه! وای چه خفنه!', pat: true },
+    { ch: 'درس ۴', f: 'مهم‌ترین میوه دوم درخت اخلاص چیه؟', k: 'نفوذناپذیری در برابر شیطان! حتی شیطان خودش اعتراف کرده!', pat: false },
+    { ch: 'درس ۴', f: 'کدوم پیامبر مثال بارز مقام «مُخلَصین» تو قرآنه؟', k: 'حضرت یوسف! «برو این دام بر مرغی دگر نه»!', pat: true },
+    { ch: 'درس ۴', f: 'میوه سوم اخلاص که تو ذهنمون هم نمیگنجه چیه؟', k: 'پاداش‌های وصف‌نشدنی و دیدار محبوب حقیقی! نهایِت آرزوی عارفان!', pat: false },
+    { ch: 'درس ۴', f: '«فاعل الخیر خیر منه» یعنی چی پسر گل؟', k: 'انجام‌دهنده کار خوب از خود اون کار بهتره، شر هم برعکس!', pat: true },
+
+    // ── درس ۵: قدرت پرواز (۱۹ دیالوگ) ──
+    { ch: 'درس ۵', f: 'اختیار رو چطوری ثابت می‌کنیم؟ کلی برهان پیچیده لازمه؟', k: 'نه استاد، حقیقت وجدانیه! تو عمل حتی منکرش هم ازش استفاده می‌کنه!', pat: true },
+    { ch: 'درس ۵', f: 'فرق ضربان قلبت با قدم زدن سمت یخچال چیه؟', k: 'ضربان غیر اختیاریه، ولی حمله به یخچال تماماً با اختیار خودمه!', pat: false },
+    { ch: 'درس ۵', f: 'داستان دزد خرمای مولوی تو دفتر پنجم چی رو کوبید زمین؟', k: 'نظریه جبرو! تا چوب خورد گفت توبه کردم، اختیار است اختیار!', pat: true },
+    { ch: 'درس ۵', f: 'سه تا شاهد وجدانی اختیار رو سریع بشمار!', k: 'تفکر و تصمیم، احساس رضایت یا پشیمانی، مسئولیت‌پذیری!', pat: false },
+    { ch: 'درس ۵', f: '«این که فردا این کنم یا آن کنم» شاهد کدوم نشانه اختیاره؟', k: 'تفکر و تصمیم! مثل من که هر شب می‌گم فردا زیست بخونم یا فیزیک!', pat: true },
+    { ch: 'درس ۵', f: '«هیچ گویی سنگ را فردا بیا؟» این بیت مال کدوم دلیله؟', k: 'مسئولیت‌پذیری! کسی از سنگ کلوخ که اختیار نداره مؤاخذه نمی‌کنه!', pat: false },
+    { ch: 'درس ۵', f: '«انا هدیناه السبیل اما شاکراً و اما کفوراً» چی میگه؟', k: 'خدا راهو نشون داده، بقیش با ماست: سپاسگزار یا ناسپاس!', pat: true },
+    { ch: 'درس ۵', f: 'معنای دقیق «قَدَر» و «تقدیر» چیه کارگر؟', k: 'اندازه و اندازه‌گرفتن! یعنی نقشه و ویژگی‌های جهان از علم خداست!', pat: false },
+    { ch: 'درس ۵', f: 'خب پس «قَضا» چیه؟ حواست باشه قاطی نکنی!', k: 'به انجام رساندن و حتمی‌کردن! یعنی اجرا و تحققش به اراده خداست!', pat: true },
+    { ch: 'درس ۵', f: 'نکته کنکوری! قضا و قدر تو عالم واقع از هم جدا میشن؟', k: 'نه استاد! فقط تفکیک ذهنیه؛ «کن فیکون» فاصله ندارن!', pat: false },
+    { ch: 'درس ۵', f: 'اگه جهان قانونمند (قضا و قدر) نبود، اختیار چه وضعی داشت؟', k: 'بی‌معنا می‌شد! آب می‌خوردم شاید به جای تشنگی منفجر می‌شدم!', pat: true },
+    { ch: 'درس ۵', f: 'امام علی وقتی از زیر دیوار کج بلند شد چی فرمود؟', k: 'از قضای الهی به قدر الهی پناه می‌برم! یعنی جای درستو انتخاب کن!', pat: false },
+    { ch: 'درس ۵', f: 'آیا اختیار انسان بر خلاف تقدیر خداست؟', k: 'نه بابا! خود مختار بودن عین یکی از تقدیرای الهی واسه انسانه!', pat: true },
+    { ch: 'درس ۵', f: 'مثال باغبان و خاک و آب و نور برای رویش گل چه نوع علتی‌ان؟', k: 'علل عرضی! هم‌ردیف و مستقل، مثل من و جزوه و قهوه!', pat: false },
+    { ch: 'درس ۵', f: 'تو مثال نوشتن: روح ← اعصاب ← دست ← قلم، اینا چه علتی‌ان؟', k: 'علل طولی! هر مرتبه پایین‌تر وابسته به بالاییشه!', pat: true },
+    { ch: 'درس ۵', f: 'پس اراده من با اراده خدا تو عرضه یا طول هم؟', k: 'در طول اراده خداست! هیچ منافاتی با هم ندارن!', pat: false },
+    { ch: 'درس ۵', f: 'یه معلم آینده شاگردشو پیش‌بینی می‌کنه؛ علم خدا هم همینه؟', k: 'نه! علم خدا فقط آخر فیلمو نمی‌بینه، تک‌تک سکانس و انتخابای وسطشم می‌بینه!', pat: true },
+    { ch: 'درس ۵', f: 'کسی که شکستاشو می‌ندازه گردن قضا و قدر چی کم داره؟', k: 'درک درست از اختیار! خودشو می‌زنه به بی‌خبری که تلاش نکنه!', pat: false },
+    { ch: 'درس ۵', f: 'مثال دو نفر که با هم یه گلدونو بلند می‌کنن علل عرضیه یا طولی؟', k: 'عرضی! هر کدوم مستقیم و مستقل یه نیرو وارد می‌کنن!', pat: true },
   ];
 
   const MOBIN_LINES = [
@@ -605,89 +665,150 @@
     }
   }
 
-  // Lovable 12th-grade Dini Teacher NPC: Ostade Farhangian — gently hovers beside Kargar, holds "دینی ۳" book & pats Kargar's head!
-  function drawOstadeFarhangian(ctx, cx, by, frame = 0, facing = -1, isPatting = false, patTargetX = null, patTargetY = null) {
-    const hover = Math.round(Math.sin(frame * 0.25) * 1.4);
-    const x = Math.round(cx - 8);
-    const y = Math.round(by - 23 + hover);
+  // Bespoke Handcrafted 12th-grade Dini Teacher NPC: Ostade Farhangian!
+  // Richer 20×26 silhouette, herringbone blazer, gold-rimmed glasses, salt-and-pepper hair, open glowing "دینی ۳" book & 3 expressive poses!
+  function drawOstadeFarhangian(ctx, cx, by, frame = 0, facing = -1, pose = 'idle', patTargetX = null, patTargetY = null) {
+    const hover = Math.round(Math.sin(frame * 0.22) * 1.1);
+    const x = Math.round(cx - 9);
+    const y = Math.round(by - 25 + hover);
     const dir = facing >= 0 ? 1 : -1;
+    const isPat = pose === 'patting';
+    const isAsk = pose === 'asking';
+    const blink = (frame + 5) % 38 === 0;
 
-    // Warm friendly teacher halo glow (soft gold-emerald aura!)
-    drawGlow(ctx, cx, y + 10, 14, 'rgba(251,191,36,0.18)');
-    px(ctx, cx - 6, by - 1, 12, 2, 'rgba(0,0,0,0.28)');
+    // Soft warm academic aura behind teacher + faint ground shadow
+    drawGlow(ctx, cx, y + 12, 16, isPat ? 'rgba(251,191,36,0.28)' : 'rgba(20,184,166,0.18)');
+    px(ctx, cx - 7, by - 1, 14, 2, 'rgba(0,0,0,0.28)');
+    // Subtle drifting golden scholar dust motes
+    if (frame % 8 < 4) px(ctx, cx + (dir < 0 ? 10 : -11), y + 4 - (frame % 4), 1, 1, '#fde68a');
+    if (frame % 12 < 5) px(ctx, cx + (dir < 0 ? 8 : -9), y + 18 - (frame % 3), 1, 1, '#99f6e4');
 
-    // Neat trousers & shoes
-    px(ctx, x + 4, y + 18, 3, 5, '#090d16');
-    px(ctx, x + 9, y + 18, 3, 5, '#090d16');
-    px(ctx, x + 5, y + 18, 2, 4, '#334155');
-    px(ctx, x + 9, y + 18, 2, 4, '#334155');
-    // Warm olive-emerald tweed jacket + cream shirt + cozy collar
-    px(ctx, x + 1, y + 9, 14, 10, '#090d16');
-    px(ctx, x + 2, y + 10, 12, 8, '#0f766e');
-    px(ctx, x + 6, y + 10, 4, 7, '#fef3c7');
-    px(ctx, x + 7, y + 11, 2, 5, '#f59e0b');
-    px(ctx, x + 3, y + 10, 2, 6, '#115e59');
-    px(ctx, x + 11, y + 10, 2, 6, '#115e59');
+    // Neat slate trousers & dark brown oxford loafers
+    px(ctx, x + 4, y + 19, 4, 6, '#0a0f18');
+    px(ctx, x + 10, y + 19, 4, 6, '#0a0f18');
+    px(ctx, x + 5, y + 19, 2, 4, '#334155');
+    px(ctx, x + 11, y + 19, 2, 4, '#334155');
+    px(ctx, x + 4, y + 23, 4, 2, '#451a03'); // oxford shoe L
+    px(ctx, x + 10, y + 23, 4, 2, '#451a03'); // oxford shoe R
 
-    // Tiny golden "دینی ۳" book tucked on the outer side!
-    const bkX = dir < 0 ? x + 12 : x + 0;
-    px(ctx, bkX, y + 11, 5, 6, '#78350f');
-    px(ctx, bkX + 1, y + 12, 3, 4, '#facc15');
-    px(ctx, bkX + 1, y + 12, 1, 4, '#fef08a');
+    // Herringbone emerald-teal academic blazer with dark outline, lapels, cream shirt & gold pocket square!
+    px(ctx, x + 1, y + 10, 16, 11, '#0a0f18');
+    px(ctx, x + 2, y + 11, 14, 9, '#0d5c55');
+    px(ctx, x + 2, y + 11, 14, 1, '#14b8a6'); // shoulder rim highlight
+    // Subtle vertical herringbone texture lines
+    px(ctx, x + 4, y + 13, 1, 6, '#0a4641');
+    px(ctx, x + 13, y + 13, 1, 6, '#0a4641');
+    // Lapels + cream mandarin-collar shirt + brass buttons
+    px(ctx, x + 6, y + 11, 6, 8, '#fef3c7');
+    px(ctx, x + 6, y + 11, 1, 5, '#093c38');
+    px(ctx, x + 11, y + 11, 1, 5, '#093c38');
+    px(ctx, x + 8, y + 12, 2, 1, '#f59e0b'); // antique gold collar pin
+    px(ctx, x + 8, y + 15, 2, 1, '#d97706'); // brass button
+    px(ctx, x + 8, y + 17, 2, 1, '#b45309');
+    // Pocket square accent (gold silk)
+    const pqX = dir < 0 ? x + 4 : x + 12;
+    px(ctx, pqX, y + 14, 2, 1, '#fde047');
 
-    // Head + neat hair + warm beard + glinting round glasses + gentle eyes
-    px(ctx, x + 2, y + 1, 12, 9, '#090d16');
-    px(ctx, x + 3, y + 2, 10, 7, '#f1c29b');
-    px(ctx, x + 3, y + 0, 10, 3, '#090d16');
-    px(ctx, x + 4, y + 0, 8, 2, '#334155'); // Wise slightly-salt-pepper hair
-    // Round smiling glasses
-    px(ctx, x + 4, y + 4, 3, 2, 'rgba(186,230,253,0.55)');
-    px(ctx, x + 9, y + 4, 3, 2, 'rgba(186,230,253,0.55)');
-    px(ctx, x + 7, y + 5, 2, 1, '#92400e');
-    if (isPatting) {
-      // Happy ^ ^ teacher eyes while patting Kargar's head!
-      px(ctx, x + 4, y + 5, 1, 1, '#0f172a'); px(ctx, x + 5, y + 4, 1, 1, '#0f172a'); px(ctx, x + 6, y + 5, 1, 1, '#0f172a');
-      px(ctx, x + 9, y + 5, 1, 1, '#0f172a'); px(ctx, x + 10, y + 4, 1, 1, '#0f172a'); px(ctx, x + 11, y + 5, 1, 1, '#0f172a');
+    // Outer arm holding signature open glowing "دینی ۳" book with crimson bookmark ribbon!
+    const bkX = dir < 0 ? x + 14 : x - 2;
+    px(ctx, bkX - 1, y + 11, 8, 7, '#0a0f18');
+    px(ctx, bkX, y + 12, 6, 5, '#78350f'); // leather cover
+    px(ctx, bkX + 1, y + 11, 4, 4, '#fef9c3'); // glowing open pages!
+    px(ctx, bkX + 3, y + 11, 1, 5, '#b91c1c'); // crimson silk bookmark!
+    if (frame % 14 < 3) px(ctx, bkX + 2, y + 10, 2, 1, '#fef08a'); // subtle turning page glint
+
+    // Head with crisp dark outline, cheek shading & warm beard
+    px(ctx, x + 2, y + 1, 14, 10, '#0a0f18');
+    px(ctx, x + 3, y + 2, 12, 8, '#f1c29b');
+    px(ctx, x + 4, y + 2, 10, 1, '#fde2c8'); // forehead highlight
+    px(ctx, x + 3, y + 6, 2, 1, 'rgba(244,114,182,0.38)'); // warm rosy cheek
+    px(ctx, x + 13, y + 6, 2, 1, 'rgba(244,114,182,0.38)');
+
+    // Distinguished side-parted salt-and-pepper hair!
+    px(ctx, x + 2, y - 1, 14, 4, '#0a0f18');
+    px(ctx, x + 3, y + 0, 12, 3, '#1f2937');
+    px(ctx, x + 5, y + 0, 4, 1, '#475569'); // subtle sheen
+    px(ctx, x + 3, y + 2, 2, 2, '#94a3b8'); // distinguished silver temple L
+    px(ctx, x + 13, y + 2, 2, 2, '#94a3b8'); // silver temple R
+    px(ctx, x + 10, y + 0, 1, 2, '#0a0f18'); // neat side part
+
+    // Expressive animated eyebrows!
+    const browUp = isAsk ? -1 : 0;
+    px(ctx, x + 4, y + 3 + browUp, 3, 1, '#334155');
+    px(ctx, x + 11, y + 3 + browUp, 3, 1, '#334155');
+
+    // Antique gold-rimmed round glasses + lenses + gleam
+    px(ctx, x + 4, y + 4, 4, 3, '#d97706'); // gold rim L
+    px(ctx, x + 10, y + 4, 4, 3, '#d97706'); // gold rim R
+    px(ctx, x + 8, y + 5, 2, 1, '#fbbf24'); // gold bridge
+    px(ctx, x + 5, y + 5, 2, 1, '#e0f2fe');
+    px(ctx, x + 11, y + 5, 2, 1, '#e0f2fe');
+    if (isPat) {
+      // Cozy happy ^ ^ eyes while patting Kargar!
+      px(ctx, x + 5, y + 4, 2, 1, '#0f172a');
+      px(ctx, x + 11, y + 4, 2, 1, '#0f172a');
+      px(ctx, x + 4, y + 5, 1, 1, '#0f172a'); px(ctx, x + 7, y + 5, 1, 1, '#0f172a');
+      px(ctx, x + 10, y + 5, 1, 1, '#0f172a'); px(ctx, x + 13, y + 5, 1, 1, '#0f172a');
+    } else if (blink) {
+      px(ctx, x + 5, y + 5, 2, 1, '#1e293b');
+      px(ctx, x + 11, y + 5, 2, 1, '#1e293b');
     } else {
-      px(ctx, x + 5, y + 4, 1, 1, '#0f172a');
-      px(ctx, x + 10, y + 4, 1, 1, '#0f172a');
+      px(ctx, x + 5 + (dir > 0 ? 1 : 0), y + 5, 1, 1, '#0f172a');
+      px(ctx, x + 11 + (dir > 0 ? 1 : 0), y + 5, 1, 1, '#0f172a');
+      if (frame % 16 < 3) { px(ctx, x + 5, y + 4, 1, 1, '#ffffff'); px(ctx, x + 11, y + 4, 1, 1, '#ffffff'); }
     }
-    // Neat short beard & warm smile
-    px(ctx, x + 4, y + 7, 8, 2, '#334155');
-    px(ctx, x + 6, y + 7, 4, 1, '#fca5a5');
 
-    // Animated pixel head-patting arm reaching right onto Kargar's head!
-    if (isPatting && patTargetX != null && patTargetY != null) {
+    // Neatly trimmed salt-and-pepper beard & warm animated smile
+    px(ctx, x + 4, y + 8, 10, 2, '#334155');
+    px(ctx, x + 3, y + 7, 2, 2, '#475569');
+    px(ctx, x + 13, y + 7, 2, 2, '#475569');
+    px(ctx, x + 6, y + 7, 6, 1, '#1e293b'); // neat mustache
+    px(ctx, x + 7, y + 8, 4, 1, isAsk && frame % 6 < 3 ? '#7f1d1d' : '#fca5a5'); // talking/smiling mouth
+
+    // Pose 1: Expressive teaching finger raised when asking!
+    if (isAsk && !isPat) {
+      const fx = dir > 0 ? x + 15 : x + 0;
+      const fBob = frame % 8 < 4 ? 0 : -1;
+      px(ctx, fx - 1, y + 10, 3, 5, '#0a0f18');
+      px(ctx, fx, y + 11, 2, 4, '#0d5c55');
+      px(ctx, fx, y + 8 + fBob, 2, 3, '#fde2c8');
+      // Tiny glowing golden exclamation spark beside teacher's finger
+      px(ctx, fx + (dir > 0 ? 3 : -3), y + 6 + fBob, 1, 3, '#fbbf24');
+      px(ctx, fx + (dir > 0 ? 3 : -3), y + 10 + fBob, 1, 1, '#fef08a');
+    }
+
+    // Pose 2: Signature cozy animated pixel head-patting arm reaching right onto Kargar's head!
+    if (isPat && patTargetX != null && patTargetY != null) {
       const patBob = Math.floor(frame / 2) % 2 === 0 ? 0 : 2;
-      const sx0 = dir > 0 ? x + 13 : x + 2;
-      const sy0 = y + 11;
+      const sx0 = dir > 0 ? x + 15 : x + 2;
+      const sy0 = y + 12;
       const tx = Math.round(patTargetX);
       const ty = Math.round(patTargetY + patBob);
       const steps = 8;
-      // Dark outline pass first so the arm pops unmistakably!
+      // Dark outline pass first so the arm pops sharply over any desk/bg
       for (let i = 0; i <= steps; i++) {
         const ax = Math.round(sx0 + ((tx - sx0) * i) / steps);
         const ay = Math.round(sy0 + ((ty - sy0) * i) / steps);
-        px(ctx, ax - 2, ay - 2, 4, 4, '#090d16');
+        px(ctx, ax - 2, ay - 2, 4, 4, '#0a0f18');
       }
       for (let i = 0; i <= steps; i++) {
         const ax = Math.round(sx0 + ((tx - sx0) * i) / steps);
         const ay = Math.round(sy0 + ((ty - sy0) * i) / steps);
-        px(ctx, ax - 1, ay - 1, 2, 2, i < steps - 1 ? '#14b8a6' : '#f1c29b');
+        px(ctx, ax - 1, ay - 1, 2, 2, i < steps - 1 ? '#14b8a6' : '#fef3c7');
       }
-      // Cute gentle palm resting on Kargar's hair
-      px(ctx, tx - 3, ty - 1, 6, 3, '#090d16');
-      px(ctx, tx - 2, ty, 4, 1, '#fde2c8');
-      // Soft floating pixel hearts & golden sparkles rising off Kargar's head!
-      const rise = (frame % 16) >> 1;
+      // Cute warm palm resting softly on Kargar's hair
+      px(ctx, tx - 3, ty - 1, 7, 3, '#0a0f18');
+      px(ctx, tx - 2, ty, 5, 1, '#fde2c8');
+      // Soft floating twin pixel hearts & golden sparkles rising off Kargar's head!
+      const rise = (frame % 14) >> 1;
       const hy = ty - 6 - Math.min(6, rise);
-      const hx = tx + (frame % 16 < 8 ? -4 : 2);
+      const hx = tx + (frame % 14 < 7 ? -4 : 2);
       px(ctx, hx, hy, 1, 1, '#fb7185');
       px(ctx, hx + 2, hy, 1, 1, '#fb7185');
       px(ctx, hx, hy + 1, 3, 1, '#fb7185');
       px(ctx, hx + 1, hy + 2, 1, 1, '#fb7185');
-      // Second smaller sparkle heart on the opposite side
-      px(ctx, tx + 4, ty - 4 - (rise % 4), 1, 1, '#fde047');
+      // Second soft pink sparkle dot + gold twinkle
+      px(ctx, tx + 5, ty - 4 - (rise % 4), 1, 1, '#fde047');
       px(ctx, tx - 6, ty - 3 - ((rise + 2) % 4), 1, 1, '#fda4af');
     }
   }
@@ -946,10 +1067,14 @@
       this.abadi = { x: 118, y: 122, targetIdx: 0, pauseFrames: 0, facing: 1, line: '', crack: false };
       this.farhangian = {
         x: 196, y: 92, facing: -1, visible: false,
-        dialogIdx: 0, tick: 0,
+        dialogIdx: Math.floor(Math.random() * FARHANGIAN_DIALOGUES.length),
+        order: Array.from({ length: FARHANGIAN_DIALOGUES.length }, (_, i) => i).sort(() => Math.random() - 0.5),
+        orderPos: 0,
+        tick: 0,
         fLine: '', kLine: '', ch: '',
         kargarX: 196, kargarY: 95,
         isPatting: false,
+        pose: 'asking',
       };
 
       this.frame = 0;
@@ -1112,25 +1237,32 @@
       o.x = Math.max(20, Math.min(VW - 20, kargar.seat.x + (onLeftSide ? -18 : 18)));
       o.y = Math.max(58, kargar.seat.y - 8);
 
-      // Natural comic-strip dialogue cycle (~11.5s per pair at 8fps = 92 frames)
-      const pair = FARHANGIAN_DIALOGUES[o.dialogIdx % FARHANGIAN_DIALOGUES.length];
-      const phase = o.tick % 92;
+      // Natural comic-strip dialogue cycle (~12.5s per pair at 8fps = 100 frames) with shuffled order!
+      const rawIdx = (o.order && o.order.length === FARHANGIAN_DIALOGUES.length)
+        ? o.order[o.orderPos % o.order.length]
+        : (o.dialogIdx % FARHANGIAN_DIALOGUES.length);
+      const pair = FARHANGIAN_DIALOGUES[rawIdx];
+      const phase = o.tick % 100;
       o.ch = pair.ch;
-      if (phase < 40) {
+      if (phase < 46) {
         o.fLine = pair.f;
         o.kLine = '';
-        o.isPatting = Boolean(pair.pat && phase >= 18);
-      } else if (phase < 78) {
+        o.isPatting = Boolean(pair.pat && phase >= 26);
+        o.pose = o.isPatting ? 'patting' : 'asking';
+      } else if (phase < 88) {
         o.fLine = '';
         o.kLine = pair.k;
-        o.isPatting = Boolean(pair.pat || phase % 24 < 12);
+        o.isPatting = Boolean(pair.pat || phase % 24 < 14);
+        o.pose = o.isPatting ? 'patting' : 'idle';
       } else {
         o.fLine = '';
         o.kLine = '';
         o.isPatting = Boolean(pair.pat);
+        o.pose = o.isPatting ? 'patting' : 'idle';
       }
       o.tick++;
-      if (o.tick % 92 === 0) {
+      if (o.tick % 100 === 0) {
+        o.orderPos = (o.orderPos + 1) % FARHANGIAN_DIALOGUES.length;
         o.dialogIdx = (o.dialogIdx + 1) % FARHANGIAN_DIALOGUES.length;
       }
     }
@@ -1403,7 +1535,7 @@
           x: this.abadi.x - 10, y: this.abadi.y - 24, w: 20, h: 26,
         });
         if (this.farhangian.visible) {
-          drawOstadeFarhangian(ctx, this.farhangian.x, this.farhangian.y, f, this.farhangian.facing, this.farhangian.isPatting, this.farhangian.kargarX, this.farhangian.kargarY - 17);
+          drawOstadeFarhangian(ctx, this.farhangian.x, this.farhangian.y, f, this.farhangian.facing, this.farhangian.pose || (this.farhangian.isPatting ? 'patting' : 'asking'), this.farhangian.kargarX, this.farhangian.kargarY - 17);
           this.hitBoxes.push({
             kind: 'user',
             user: { name: 'استاد فرهنگیان', isNpc: true, isStudying: true, activeLesson: 'دبیر دینی دوازدهم (درس ۱ تا ۵)', todayMinutes: 0, lessonsText: 'همیشه بالای سر کارگره، سرشو ناز می‌کنه و با دیالوگ‌های فان دینی ۳ درس می‌ده!', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 5, outfit: 0, outfitStyle: 2, eyes: 2, accessory: 2, pet: 0 } },
@@ -1526,7 +1658,7 @@
         if (topLabel) {
           const bTxt = String(topLabel).trim();
           const isKargarWithTeacher = Boolean(this.farhangian.visible && Math.abs(seat.x - this.farhangian.kargarX) < 1 && Math.abs(seat.y - this.farhangian.kargarY) < 1);
-          const by = Math.round((seat.y - (isKargarWithTeacher ? 42 : 31)) * sy);
+          const by = Math.round((seat.y - (isKargarWithTeacher ? 45 : 31)) * sy);
           out.font = `900 ${Math.round(13.5 * ui)}px Vazirmatn, Tahoma, sans-serif`;
           const bw = Math.max(Math.round(46 * ui), out.measureText(bTxt).width + Math.round(20 * ui));
           const bh = Math.round(22 * ui);
@@ -1591,19 +1723,18 @@
           out.direction = 'ltr';
         }
 
-        // Ostade Farhangian badge + two-way comic dialogue bubbles (Dini 12th ch. 1-5) with Hadi Kargar!
+        // Ostade Farhangian badge + cozy auto-wrapped RTL comic bubbles anchored right ABOVE him & Kargar!
         if (this.farhangian.visible) {
           const ox = Math.round(this.farhangian.x * sx);
           const oy = Math.round(this.farhangian.y * sy);
           const kx = Math.round(this.farhangian.kargarX * sx);
           const ky = Math.round(this.farhangian.kargarY * sy);
-          out.font = `800 ${Math.round(10 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+          out.font = `800 ${Math.round(9.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
           const fnw = out.measureText('استاد فرهنگیان').width + Math.round(14 * ui);
           const fnh = Math.round(17 * ui);
           const fDrawX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, ox));
           const fDrawY = Math.max(Math.round(16 * ui), oy + Math.round(12 * ui));
-          // Keep badge neatly offset toward Kargar's side so it never covers neighboring students!
-          const badgeOff = this.farhangian.facing > 0 ? Math.round(14 * ui) : -Math.round(14 * ui);
+          const badgeOff = this.farhangian.facing > 0 ? Math.round(13 * ui) : -Math.round(13 * ui);
           const bX = Math.max(fnw / 2 + 6, Math.min(this.canvas.width - fnw / 2 - 6, fDrawX + badgeOff));
           out.save();
           out.shadowColor = 'rgba(0,0,0,0.58)';
@@ -1615,55 +1746,126 @@
           out.fillStyle = '#fef08a';
           out.fillText('استاد فرهنگیان', bX, fDrawY + Math.round(0.5 * ui));
 
+          const wrapFaLines = (text, maxW, fontSpec) => {
+            out.font = fontSpec;
+            const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+            const lines = [];
+            let cur = '';
+            for (const w of words) {
+              const cand = cur ? `${cur} ${w}` : w;
+              if (cur && out.measureText(cand).width > maxW) {
+                lines.push(cur);
+                cur = w;
+              } else {
+                cur = cand;
+              }
+            }
+            if (cur) lines.push(cur);
+            return lines;
+          };
+
+          const drawComicBubble = ({ text, speaker, anchorX, bottomY, bg, border, fg, pillBg, pillFg }) => {
+            let fontPx = Math.round(10.8 * ui);
+            let lines = wrapFaLines(text, Math.round(244 * ui), `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`);
+            if (lines.length > 2) {
+              fontPx = Math.round(9.9 * ui);
+              lines = wrapFaLines(text, Math.round(272 * ui), `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`);
+            }
+            if (lines.length > 3) lines = lines.slice(0, 3);
+            out.font = `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`;
+            const maxLineW = Math.max(...lines.map((l) => out.measureText(l).width), Math.round(92 * ui));
+            out.font = `900 ${Math.round(8.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+            const pillW = out.measureText(speaker).width + Math.round(16 * ui);
+            const pillH = Math.round(16 * ui);
+            const lineH = Math.round(fontPx * 1.48);
+            const padX = Math.round(15 * ui);
+            const padTop = Math.round(13 * ui);
+            const padBot = Math.round(9 * ui);
+            const bw = Math.min(this.canvas.width - 24, Math.max(maxLineW + padX * 2, pillW + Math.round(20 * ui)));
+            const bh = padTop + lines.length * lineH + padBot;
+            const bx = Math.max(bw / 2 + 12, Math.min(this.canvas.width - bw / 2 - 12, anchorX));
+            // Anchor snugly right above the character's lifted badge — NEVER flying way up in the empty sky!
+            const byBottom = Math.max(bh + Math.round(16 * ui), bottomY);
+            const byTop = byBottom - bh;
+
+            out.save();
+            out.shadowColor = 'rgba(0,0,0,0.52)';
+            out.shadowBlur = Math.round(7 * ui);
+            out.fillStyle = bg;
+            out.beginPath(); out.roundRect(bx - bw / 2, byTop, bw, bh, Math.round(12 * ui)); out.fill();
+            out.restore();
+            out.strokeStyle = border;
+            out.lineWidth = Math.max(1.8, 2 * ui);
+            out.stroke();
+
+            // Tail pointing right down at speaker's head/badge
+            const tailX = Math.max(bx - bw / 2 + 18, Math.min(bx + bw / 2 - 18, anchorX));
+            out.fillStyle = bg;
+            out.beginPath();
+            out.moveTo(tailX - 6 * ui, byBottom - 1);
+            out.lineTo(tailX, byBottom + 7 * ui);
+            out.lineTo(tailX + 6 * ui, byBottom - 1);
+            out.closePath();
+            out.fill();
+            out.strokeStyle = border;
+            out.lineWidth = Math.max(1.5, 1.8 * ui);
+            out.beginPath();
+            out.moveTo(tailX - 6 * ui, byBottom);
+            out.lineTo(tailX, byBottom + 7 * ui);
+            out.lineTo(tailX + 6 * ui, byBottom);
+            out.stroke();
+
+            // Crisp speaker + chapter mini-pill on top-right corner (prevents RTL parenthesis glitches!)
+            const pillX = bx + bw / 2 - pillW - Math.round(10 * ui);
+            const pillY = byTop - Math.round(pillH * 0.56);
+            out.fillStyle = pillBg;
+            out.beginPath(); out.roundRect(pillX, pillY, pillW, pillH, Math.round(999)); out.fill();
+            out.strokeStyle = border;
+            out.lineWidth = Math.max(1, 1.2 * ui);
+            out.stroke();
+            out.fillStyle = pillFg;
+            out.font = `900 ${Math.round(8.8 * ui)}px Vazirmatn, Tahoma, sans-serif`;
+            out.direction = 'rtl';
+            out.fillText(speaker, pillX + pillW / 2, pillY + pillH / 2 + Math.round(0.4 * ui));
+
+            // Wrapped clean RTL lines
+            out.fillStyle = fg;
+            out.font = `800 ${fontPx}px Vazirmatn, Tahoma, sans-serif`;
+            out.direction = 'rtl';
+            lines.forEach((ln, idx) => {
+              const ly = byTop + padTop + idx * lineH + lineH * 0.42;
+              out.fillText(ln, bx, ly);
+            });
+            out.direction = 'ltr';
+          };
+
+          // Bottom anchor right above Kargar's lifted lesson badge (`seat.y - 45`) with cozy 12px gap!
+          const liftedBadgeTop = Math.round((this.farhangian.kargarY - 45) * sy) - Math.round(11 * ui);
+          const cozyBottomY = liftedBadgeTop - Math.round(10 * ui);
           if (this.farhangian.fLine) {
-            const fbtxt = `${this.farhangian.fLine} (${this.farhangian.ch})`;
-            out.font = `800 ${Math.round(11.4 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-            const fbw = Math.min(this.canvas.width - 28, out.measureText(fbtxt).width + Math.round(24 * ui));
-            const fbh = Math.round(27 * ui);
-            const fbx = Math.max(fbw / 2 + 12, Math.min(this.canvas.width - fbw / 2 - 12, ox));
-            // Place cleanly in upper sky zone so it never overlaps Mr. Abadi's bubble or Kargar's lesson badge!
-            const fby = oy < Math.round(230 * ui) ? Math.round(26 * ui) : Math.max(Math.round(26 * ui), oy - Math.round(128 * ui));
-            out.save();
-            out.shadowColor = 'rgba(0,0,0,0.56)';
-            out.shadowBlur = Math.round(6 * ui);
-            out.fillStyle = 'rgba(236,253,245,0.98)';
-            out.beginPath(); out.roundRect(fbx - fbw / 2, fby - fbh / 2, fbw, fbh, Math.round(11 * ui)); out.fill();
-            out.restore();
-            out.strokeStyle = '#0f766e';
-            out.lineWidth = Math.max(1.8, 2 * ui);
-            out.stroke();
-            out.beginPath();
-            const fTailX = Math.max(fbx - fbw / 2 + 16, Math.min(fbx + fbw / 2 - 16, ox));
-            out.moveTo(fTailX - 6 * ui, fby + fbh / 2 - 1); out.lineTo(fTailX, fby + fbh / 2 + 7 * ui); out.lineTo(fTailX + 6 * ui, fby + fbh / 2 - 1);
-            out.closePath(); out.fill();
-            out.fillStyle = '#064e3b';
-            out.direction = 'rtl';
-            out.fillText(fbtxt, fbx, fby + Math.round(0.6 * ui));
-            out.direction = 'ltr';
+            drawComicBubble({
+              text: this.farhangian.fLine,
+              speaker: `استاد فرهنگیان • ${this.farhangian.ch}`,
+              anchorX: ox,
+              bottomY: cozyBottomY,
+              bg: 'rgba(255,253,245,0.98)',
+              border: '#0f766e',
+              fg: '#064e3b',
+              pillBg: '#065f46',
+              pillFg: '#fef08a',
+            });
           } else if (this.farhangian.kLine) {
-            const kbtxt = `کارگر: ${this.farhangian.kLine}`;
-            out.font = `800 ${Math.round(11.4 * ui)}px Vazirmatn, Tahoma, sans-serif`;
-            const kbw = Math.min(this.canvas.width - 28, out.measureText(kbtxt).width + Math.round(24 * ui));
-            const kbh = Math.round(27 * ui);
-            const kbx = Math.max(kbw / 2 + 12, Math.min(this.canvas.width - kbw / 2 - 12, kx));
-            const kby = ky < Math.round(250 * ui) ? Math.round(28 * ui) : Math.max(Math.round(28 * ui), ky - Math.round(126 * ui));
-            out.save();
-            out.shadowColor = 'rgba(0,0,0,0.56)';
-            out.shadowBlur = Math.round(6 * ui);
-            out.fillStyle = 'rgba(224,242,254,0.98)';
-            out.beginPath(); out.roundRect(kbx - kbw / 2, kby - kbh / 2, kbw, kbh, Math.round(11 * ui)); out.fill();
-            out.restore();
-            out.strokeStyle = '#0284c7';
-            out.lineWidth = Math.max(1.8, 2 * ui);
-            out.stroke();
-            out.beginPath();
-            const kTailX = Math.max(kbx - kbw / 2 + 16, Math.min(kbx + kbw / 2 - 16, kx));
-            out.moveTo(kTailX - 6 * ui, kby + kbh / 2 - 1); out.lineTo(kTailX, kby + kbh / 2 + 7 * ui); out.lineTo(kTailX + 6 * ui, kby + kbh / 2 - 1);
-            out.closePath(); out.fill();
-            out.fillStyle = '#0c4a6e';
-            out.direction = 'rtl';
-            out.fillText(kbtxt, kbx, kby + Math.round(0.6 * ui));
-            out.direction = 'ltr';
+            drawComicBubble({
+              text: this.farhangian.kLine,
+              speaker: 'محمد هادی کارگر',
+              anchorX: kx,
+              bottomY: cozyBottomY,
+              bg: 'rgba(240,249,255,0.98)',
+              border: '#0284c7',
+              fg: '#0c4a6e',
+              pillBg: '#0369a1',
+              pillFg: '#e0f2fe',
+            });
           }
         }
 

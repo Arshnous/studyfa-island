@@ -18,7 +18,7 @@
   let updateReadyPlayed = false;
   let myProfilePhoto = '';
   const remotePhotos = new Map();
-  let liveTimerAnchor = { sec: 0, atMs: 0, running: false };
+  let liveTimerAnchor = { sec: 0, atMs: 0, running: false, lesson: '', lastRawSec: -1, backStreak: 0 };
 
   let mode = 'idle';
   let activeTab = 'study';
@@ -94,19 +94,55 @@
   }
   function syncLiveTimerAnchor(st) {
     const rawSec = parseClockSec(st?.timerText || '');
+    const lesson = String(st?.activeLesson || '').trim();
     const now = Date.now();
     if (st?.timerRunning && !st?.timerPaused) {
       if (!liveTimerAnchor.running) {
-        liveTimerAnchor = { sec: rawSec, atMs: now, running: true };
+        const seedSec = rawSec > 0 ? rawSec : 0;
+        liveTimerAnchor = { sec: seedSec, atMs: now, running: true, lesson, lastRawSec: rawSec, backStreak: 0 };
         return;
       }
-      const est = liveTimerAnchor.sec + Math.floor((now - liveTimerAnchor.atMs) / 1000);
-      // Only re-anchor forward or on real >= 2s drift so polling jitter NEVER jumps back or skips 2s!
-      if (Math.abs(rawSec - est) >= 2 || rawSec > est) {
-        liveTimerAnchor = { sec: rawSec, atMs: now, running: true };
+      const lessonSwitched = Boolean(lesson && liveTimerAnchor.lesson && normalizeFa(lesson) !== normalizeFa(liveTimerAnchor.lesson));
+      if (lessonSwitched) {
+        liveTimerAnchor = { sec: rawSec, atMs: now, running: true, lesson, lastRawSec: rawSec, backStreak: 0 };
+        return;
       }
+      if (lesson && !liveTimerAnchor.lesson) liveTimerAnchor.lesson = lesson;
+      const est = liveTimerAnchor.sec + Math.floor((now - liveTimerAnchor.atMs) / 1000);
+      // NEVER bounce back to 00:00:00 while Studyfa reports timerRunning (fixes 0 <-> 1 flicker on startup/unmatched DOM clock!)
+      if (rawSec <= 0) {
+        liveTimerAnchor.lastRawSec = rawSec;
+        liveTimerAnchor.backStreak = 0;
+        return;
+      }
+      if (rawSec > est) {
+        // Real clock moved ahead — re-anchor smoothly upward!
+        liveTimerAnchor = { sec: rawSec, atMs: now, running: true, lesson: lesson || liveTimerAnchor.lesson, lastRawSec: rawSec, backStreak: 0 };
+        return;
+      }
+      if (est - rawSec > 3) {
+        // Only accept a large backward jump after 2 consecutive positive advancing readings (real restart on Studyfa!)
+        const advancing = liveTimerAnchor.lastRawSec > 0 && rawSec >= liveTimerAnchor.lastRawSec;
+        const nextStreak = advancing ? (liveTimerAnchor.backStreak + 1) : 1;
+        if (nextStreak >= 2) {
+          liveTimerAnchor = { sec: rawSec, atMs: now, running: true, lesson: lesson || liveTimerAnchor.lesson, lastRawSec: rawSec, backStreak: 0 };
+        } else {
+          liveTimerAnchor.lastRawSec = rawSec;
+          liveTimerAnchor.backStreak = nextStreak;
+        }
+        return;
+      }
+      // Small 0..3s poll jitter — keep ticking monotonically from our local anchor!
+      liveTimerAnchor.lastRawSec = rawSec;
+      liveTimerAnchor.backStreak = 0;
+    } else if (st?.timerPaused) {
+      const estRunning = liveTimerAnchor.running && liveTimerAnchor.atMs > 0
+        ? liveTimerAnchor.sec + Math.max(0, Math.floor((now - liveTimerAnchor.atMs) / 1000))
+        : liveTimerAnchor.sec;
+      const keepSec = rawSec > 0 ? rawSec : estRunning;
+      liveTimerAnchor = { sec: keepSec, atMs: now, running: false, lesson: lesson || liveTimerAnchor.lesson, lastRawSec: rawSec, backStreak: 0 };
     } else {
-      liveTimerAnchor = { sec: rawSec, atMs: now, running: false };
+      liveTimerAnchor = { sec: 0, atMs: now, running: false, lesson: '', lastRawSec: rawSec, backStreak: 0 };
     }
   }
   function getDisplayTimerText() {
@@ -115,7 +151,9 @@
       const elapsed = Math.floor((Date.now() - liveTimerAnchor.atMs) / 1000);
       return formatHMS(liveTimerAnchor.sec + Math.max(0, elapsed));
     }
-    return liveState.timerText || '00:00:00';
+    const raw = liveState.timerText || '';
+    if (raw && raw !== '00:00:00') return raw;
+    return formatHMS(liveTimerAnchor.sec || 0);
   }
 
   const VOICE_GROUPS = {
@@ -713,6 +751,11 @@
     title: 'جام ۷ روزه پت آقای ابدی',
     startAtMs: Date.parse('2026-12-22T00:00:00+03:30'),
     endAtMs: Date.parse('2026-12-29T23:59:59+03:30'),
+    // Day-1 fairness deduction (2026-12-22 / ۱ دی ۱۴۰۵): others weren't competing yet!
+    // Applied strictly while 2026-12-22 is inside Code.gs's 7-day rolling window (<= 2026-12-28).
+    day1Deductions: [
+      { matchTight: 'عرشیاخانزائی', dateKey: '2026-12-22', maxApplyTodayKey: '2026-12-28', minutes: 525 },
+    ],
   };
   const PET_PRIZE_META = {
     1: { id: 1, name: 'گربه نارنجی', sub: 'با دمِ تکون‌دهنده و چشمک!' },
@@ -1261,6 +1304,47 @@
     fireConfetti(28);
   }
 
+  function isSelfStudyfaName(rawName) {
+    const key = tightFa(rawName || '');
+    if (!key) return false;
+    const myStudyfa = tightFa(social.userName || '');
+    const myDisplay = tightFa(config.community?.displayName || '');
+    return Boolean((myStudyfa && key === myStudyfa) || (myDisplay && key === myDisplay));
+  }
+
+  function applyContestDeductions(rows, boardResp) {
+    const deds = Array.isArray(CONTEST_SEASON.day1Deductions) ? CONTEST_SEASON.day1Deductions : [];
+    if (!deds.length) return rows;
+    const todayKey = String(boardResp?.todayKey || '').trim() || new Date(Date.now() + 3.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const yKey = String(boardResp?.yesterdayKey || '').trim();
+    const yRows = Array.isArray(boardResp?.yesterday) ? boardResp.yesterday : [];
+    return rows.map((row) => {
+      const rKey = tightFa(row.displayName || '');
+      let mins = Math.max(0, Number(row.todayMinutes) || 0);
+      let deducted = false;
+      for (const d of deds) {
+        if (!d || rKey !== tightFa(d.matchTight)) continue;
+        if (d.maxApplyTodayKey && todayKey > d.maxApplyTodayKey) continue;
+        let deductMins = Math.max(0, Number(d.minutes) || 0);
+        if (yKey && yKey === d.dateKey) {
+          const yHit = yRows.find((yr) => tightFa(yr.displayName || '') === rKey);
+          if (yHit) deductMins = Math.max(0, Number(yHit.todayMinutes) || 0);
+        }
+        if (deductMins > 0) {
+          mins = Math.max(0, mins - deductMins);
+          deducted = true;
+        }
+      }
+      if (!deducted) return row;
+      return {
+        ...row,
+        todayMinutes: mins,
+        updatedAt: row.updatedAt ? `${row.updatedAt} • روز ۱ کسر شد` : 'روز ۱ کسر شد',
+        day1Deducted: true,
+      };
+    }).sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+  }
+
   async function loadDailyBoard(silent = true) {
     if (dailyBoardLoading) return;
     dailyBoardLoading = true;
@@ -1297,10 +1381,10 @@
         lastBoardSnap = nextBoard;
         dailyBoard = nextBoard;
         if (Array.isArray(r.last7Days)) {
-          const next7 = r.last7Days
+          const raw7 = r.last7Days
             .filter((x) => x && Boolean(x.isAbadi || String(x.counselor || '').includes('ابدی')) && String(x.displayName || '').trim())
-            .slice()
-            .sort((a, b) => (Number(b.todayMinutes) || 0) - (Number(a.todayMinutes) || 0));
+            .slice();
+          const next7 = applyContestDeductions(raw7, r);
           checkContestAlerts(last7DaysSnap, next7);
           last7DaysSnap = next7;
           last7DaysBoard = next7;
@@ -1438,7 +1522,8 @@
         info.querySelector('i').textContent = m.lesson || 'در حال مطالعه';
         left.appendChild(info);
         row.appendChild(left);
-        if (Array.isArray(m.cheers) && m.cheers.length > 0) {
+        const isSelfGrp = Boolean(m.isSelf || isSelfStudyfaName(m.name));
+        if (!isSelfGrp && Array.isArray(m.cheers) && m.cheers.length > 0) {
           const cRow = document.createElement('div');
           cRow.className = 'cheer-row';
           for (const ch of m.cheers.slice(0, 5)) {
@@ -1461,7 +1546,7 @@
           const meTag = document.createElement('span');
           meTag.className = 'card-sub';
           meTag.style.fontSize = '10px';
-          meTag.textContent = normalizeFa(m.name) === normalizeFa(social.userName || '') ? 'شما' : '';
+          meTag.textContent = isSelfGrp ? 'شما' : '';
           row.appendChild(meTag);
         }
         liveEl.appendChild(row);
@@ -1655,7 +1740,8 @@
         }
         left.appendChild(info);
         row.appendChild(left);
-        if (isStudying && Array.isArray(f.cheers) && f.cheers.length > 0) {
+        const isSelfFriend = Boolean(f.isSelf || isSelfStudyfaName(f.name));
+        if (!isSelfFriend && isStudying && Array.isArray(f.cheers) && f.cheers.length > 0) {
           const cRow = document.createElement('div');
           cRow.className = 'cheer-row';
           for (const ch of f.cheers.slice(0, 5)) {
@@ -1676,6 +1762,12 @@
             cRow.appendChild(cb);
           }
           row.appendChild(cRow);
+        } else if (isSelfFriend) {
+          const meTag = document.createElement('span');
+          meTag.className = 'card-sub';
+          meTag.style.fontSize = '10px';
+          meTag.textContent = 'شما';
+          row.appendChild(meTag);
         } else {
           const offTag = document.createElement('span');
           offTag.className = 'status-tag offline';
@@ -2864,7 +2956,7 @@
           avatar: hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet) : PP.defaultAvatarFor(nm),
           allowedPetId: rowAllowedPet,
           customAvatar: hasCustom, source: useSfStatus ? 'studyfa_live' : 'sheet',
-          canCheer: Boolean(finalStudying && sf && Array.isArray(sf.cheers) && sf.cheers.length > 0),
+          canCheer: Boolean(finalStudying && !isSelfStudyfaName(nm) && sf && !isSelfStudyfaName(sf.cheerName || sf.handle || '') && Array.isArray(sf.cheers) && sf.cheers.length > 0),
           cheerName: sf?.cheerName || '',
           isRival: Boolean(config.community?.isAbadiStudent && rivalKey && tightFa(nm) === rivalKey),
         });
@@ -2957,7 +3049,7 @@
       rBtn.textContent = u.isRival ? 'لغو دوئل' : 'دوئل';
     }
     if (cBtn) {
-      cBtn.hidden = Boolean(u.isMe || u.isNpc || !u.canCheer);
+      cBtn.hidden = Boolean(u.isMe || u.isNpc || !u.canCheer || isSelfStudyfaName(u.name) || isSelfStudyfaName(u.cheerName || ''));
     }
     const aliasRow = $('parkInspAliasRow');
     const aliasSel = $('parkInspAliasSelect');
