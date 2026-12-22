@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.1.0';
+  let appVersion = '8.1.1';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -3028,7 +3028,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.1.0';
+    extDir = boot.extDir; appVersion = boot.version || '8.1.1';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');

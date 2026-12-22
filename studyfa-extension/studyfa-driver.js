@@ -1,5 +1,5 @@
 /*
- * Studyfa Island v8.1 — Real-DOM Verified Studyfa Driver (by Arshnous)
+ * Studyfa Island v8.2 — Real-DOM Verified Studyfa Driver (by Arshnous)
  * Built directly from verified Studyfa routes: /app, /timer, /leaderboard, /friends, /park, /groups
  *
  * FAIR-PLAY GUARANTEE:
@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.1.0') return;
-  window.__studyfaIslandDriverVersion = '8.1.0';
+  if (window.__studyfaIslandDriverVersion === '8.2.0') return;
+  window.__studyfaIslandDriverVersion = '8.2.0';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -194,24 +194,32 @@
     return best;
   }
 
-  // Strictly detect ONLY Studyfa presence/math verification modals (ignore Yalda/promo modals!)
+  // Strictly detect ONLY Studyfa active presence/math verification modal (`form.presence-card` / `#presence-title`)
+  // 100% FAIR-PLAY: NEVER reads the question text, solves, fills, clicks, or bypasses it!
   function detectVerificationPrompt() {
-    for (const dlg of document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal, .dialog')) {
+    // 1. Exact real Studyfa active presence modal (verified from live Studyfa frontend!)
+    const activeTitle = document.getElementById('presence-title');
+    if (activeTitle && isVisible(activeTitle)) return true;
+
+    const presenceForm = document.querySelector('form.presence-card');
+    if (presenceForm && isVisible(presenceForm)) return true;
+
+    // 2. Fallback guard for alternate/future wording (strictly ignore promo/Yalda & already-missed dialogs!)
+    for (const dlg of document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .presence-card, .modal, .dialog')) {
       if (!isVisible(dlg)) continue;
+      if (dlg.querySelector('#presence-missed-title')) continue;
       const txt = normalizeFa(dlg.innerText || dlg.textContent || '');
       if (txt.includes('تخفیف') || txt.includes('اشتراک') || txt.includes('بسته سکه') || txt.includes('یلدا')) {
         continue;
       }
       if (
+        txt.includes('هنوز اینجایی') ||
         txt.includes('هنوز هستی') ||
+        txt.includes('ادامه شمارش') ||
         txt.includes('تایید حضور') ||
-        txt.includes('تأیید حضور') ||
         txt.includes('پشت تایمر') ||
         txt.includes('سوال ریاضی') ||
-        txt.includes('سؤال ریاضی') ||
         txt.includes('سوال تصادفی') ||
-        txt.includes('۳ دقیقه') ||
-        txt.includes('3 دقیقه') ||
         txt.includes('بیدار') ||
         (txt.includes('حاصل') && (txt.includes('جواب') || txt.includes('چند') || txt.includes('عدد') || txt.includes('تایمر')))
       ) {
