@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.4.2';
+  let appVersion = '8.4.3';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -202,6 +202,49 @@
   };
   let activeVoiceAudio = null;
   const lastVoiceByGroup = {};
+  const WHIP_SFX_MAP = {
+    crack: ['whip_crack_1', 'whip_crack_3'],
+    crack_fast: ['whip_crack_2'],
+    stomp: ['whip_stomp'],
+  };
+  let activeWhipAudio = null;
+  let lastWhipVariant = '';
+  let wasAbadiParkOpen = false;
+  let isOpeningWhip = false;
+  function stopWhipSfx() {
+    if (activeWhipAudio) {
+      try { activeWhipAudio.pause(); activeWhipAudio.currentTime = 0; } catch { /* ignore */ }
+      activeWhipAudio = null;
+    }
+  }
+  function playWhipSfx(kind = 'crack') {
+    if (config.settings.soundChimes === false || isListening) return;
+    if (mode !== 'hub' || activeTab !== 'park' || activeParkId !== 'abadi') return;
+    const pool = WHIP_SFX_MAP[kind] || WHIP_SFX_MAP.crack;
+    let key = pool[0];
+    if (pool.length > 1) {
+      const cands = pool.filter((k) => k !== lastWhipVariant);
+      key = cands[Math.floor(Math.random() * cands.length)] || pool[0];
+    }
+    lastWhipVariant = key;
+    const firstOpen = isOpeningWhip;
+    isOpeningWhip = false;
+    try {
+      stopWhipSfx();
+      const a = new Audio(`assets/sfx/${key}.mp3`);
+      // Gentle opening crack so students aren't startled; softer balanced levels overall, ducked during voice prompts
+      const baseVol = firstOpen
+        ? 0.36
+        : (key === 'whip_crack_1' ? 0.44 : (kind === 'stomp' ? 0.52 : (kind === 'crack_fast' ? 0.48 : 0.56)));
+      a.volume = activeVoiceAudio ? Math.min(0.28, baseVol * 0.6) : baseVol;
+      a.playbackRate = 0.96 + Math.random() * 0.08;
+      activeWhipAudio = a;
+      a.onended = () => { if (activeWhipAudio === a) activeWhipAudio = null; };
+      a.onerror = () => { if (activeWhipAudio === a) activeWhipAudio = null; };
+      a.play().catch(() => { /* ignore autoplay block */ });
+    } catch { /* ignore */ }
+  }
+
   let welcomePlayed = false;
   function stopVoiceLine() {
     if (activeVoiceAudio) {
@@ -475,9 +518,10 @@
     for (const [k, el] of Object.entries(views)) el.hidden = k !== next;
     const expanded = next !== 'idle' && next !== 'timer';
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
+    window.studyfaAPI.setParkWide?.(next === 'hub' && activeTab === 'park');
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
-    else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); }
+    else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
     else if (next === 'ask') { renderAsk(); if (opts.focus) setTimeout(() => $('askInput').focus(), 60); }
     else if (next === 'settings') renderSettings();
     else if (next === 'onboarding') { renderAcademy(); welcomePlayed = true; playVoiceLine('welcome'); }
@@ -604,6 +648,8 @@
     document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
     document.querySelectorAll('.tab-pane').forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
     if (island) island.classList.toggle('is-park-tab', activeTab === 'park');
+    window.studyfaAPI.setParkWide?.(mode === 'hub' && activeTab === 'park');
+    if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; }
   }
 
   function renderPills() {
@@ -3178,7 +3224,10 @@
     const myPaused = Boolean(!myStudying && localPaused);
     const myLocalElapsed = (localRunning || localPaused) ? getDisplayTimerText() : '';
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
-    const mySeatNum = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
+    const isMeKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(myDisplay) || window.PixelPark.isKargarName(social.userName)));
+    const lockedSeat = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+    const rawMySeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
+    const mySeatNum = (parkId === 'abadi' && isMeKargar) ? lockedSeat : rawMySeat;
     const myAllowedPet = getMyAllowedPetId();
     const myGiftPet = getFreePetGrant(config.community?.displayName, social.userName);
     const myAvatar = getMyAvatar(myAllowedPet);
@@ -3570,6 +3619,7 @@
     parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
       overlay: $('parkOverlay'),
       onSelectUser: (u) => renderParkInspector(u),
+      onWhipSfx: (kind) => playWhipSfx(kind),
       onSelectSeat: async (seatId) => {
         if (activeParkId === 'public') {
           flashParkHint('صندلی پارک استادیفا مستقیماً از سایت استادیفا خوانده می‌شود (برای تغییر میز به استادیفا برو)');
@@ -3577,6 +3627,16 @@
         }
         if (activeParkId === 'abadi' && !config.community?.isAbadiStudent) {
           flashParkHint('حالت تماشاگر: نشستن روی میزها مخصوص دانش‌آموزان آقای ابدی هست');
+          return;
+        }
+        const lockedSeat = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+        const myIsKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName) || window.PixelPark.isKargarName(social.userName)));
+        if (activeParkId === 'abadi' && myIsKargar) {
+          flashParkHint('جای تو پیش استاد فرهنگیان قفل شده (میز ۴) — دیگه اجازه نداری عوضش کنی! 😅');
+          return;
+        }
+        if (activeParkId === 'abadi' && seatId === lockedSeat) {
+          flashParkHint('میز ۴ برای محمد هادی کارگر و استاد فرهنگیان رزرو و قفل شده!');
           return;
         }
         config.settings.parkSeat = seatId;
@@ -3634,7 +3694,10 @@
     if ($('parkFilterBtn')) $('parkFilterBtn').classList.toggle('active', parkOnlyOnline);
     if ($('parkPlantTag')) $('parkPlantTag').textContent = `گیاه تمرکز: ${toFa(goalPct)}٪`;
 
-    const myEffectiveSeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
+    const myIsKargarNow = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName) || window.PixelPark.isKargarName(social.userName)));
+    const lockedSeatNow = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+    const rawEffectiveSeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
+    const myEffectiveSeat = (activeParkId === 'abadi' && myIsKargarNow) ? lockedSeatNow : rawEffectiveSeat;
     inst.setState({
       parkId: activeParkId,
       timeOverride: null,
@@ -3648,6 +3711,15 @@
       const env = inst.getEnvInfo();
       $('parkLiveEnv').textContent = `${env.todLabel} • ${env.weatherLabel}`;
     }
+    const isAbadiOpenNow = mode === 'hub' && activeTab === 'park' && activeParkId === 'abadi' && !showEmpty;
+    if (isAbadiOpenNow && !wasAbadiParkOpen) {
+      isOpeningWhip = true;
+      inst.kickoffWhip?.();
+    } else if (!isAbadiOpenNow && wasAbadiParkOpen) {
+      isOpeningWhip = false;
+      stopWhipSfx();
+    }
+    wasAbadiParkOpen = isAbadiOpenNow;
     if (mode === 'hub' && activeTab === 'park' && !showEmpty) inst.start();
     else inst.stop();
 
@@ -4527,7 +4599,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.4.2';
+    extDir = boot.extDir; appVersion = boot.version || '8.4.3';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');

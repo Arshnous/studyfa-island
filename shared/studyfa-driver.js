@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.4.2') return;
-  window.__studyfaIslandDriverVersion = '8.4.2';
+  if (window.__studyfaIslandDriverVersion === '8.4.3') return;
+  window.__studyfaIslandDriverVersion = '8.4.3';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -1338,5 +1338,5 @@
     return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
   }
 
-  window.__studyfaIslandDriver = { version: '8.4.2', snapshot, runAction, showToast };
+  window.__studyfaIslandDriver = { version: '8.4.3', snapshot, runAction, showToast };
 })();

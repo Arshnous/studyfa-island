@@ -42,7 +42,9 @@ const CHROME_PROXY_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome
 const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 const ISLAND_W = 600;
+const PARK_ISLAND_W = 900;
 const ISLAND_H = 700;
+let isParkWide = false;
 
 const DRIVER_SCRIPT = fs.readFileSync(path.join(__dirname, 'shared', 'studyfa-driver.js'), 'utf8');
 const EXT_DIR = app.isPackaged
@@ -574,12 +576,13 @@ function positionIsland() {
   const cfg = loadConfig();
   const pos = cfg.settings.position || 'top-center';
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
-  let posX = Math.round(x + (width - ISLAND_W) / 2);
+  const targetW = isParkWide ? Math.min(PARK_ISLAND_W, Math.max(ISLAND_W, width - 20)) : ISLAND_W;
+  let posX = Math.round(x + (width - targetW) / 2);
   let posY = y;
-  if (pos === 'top-right') { posX = x + width - ISLAND_W; posY = y; }
+  if (pos === 'top-right') { posX = x + width - targetW; posY = y; }
   else if (pos === 'top-left') { posX = x; posY = y; }
-  else if (pos === 'bottom-right') { posX = x + width - ISLAND_W; posY = y + height - ISLAND_H; }
-  islandWin.setBounds({ x: posX, y: posY, width: ISLAND_W, height: ISLAND_H });
+  else if (pos === 'bottom-right') { posX = x + width - targetW; posY = y + height - ISLAND_H; }
+  islandWin.setBounds({ x: posX, y: posY, width: targetW, height: ISLAND_H });
 }
 
 function pushPayload() {
@@ -1399,7 +1402,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.2 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.3 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -2057,9 +2060,17 @@ ipcMain.handle('set-expanded', (_e, expanded, shouldFocus = false) => {
     islandWin.setIgnoreMouseEvents(false);
     if (shouldFocus) { islandWin.show(); islandWin.focus(); }
   } else {
+    if (isParkWide) { isParkWide = false; positionIsland(); }
     islandWin.setIgnoreMouseEvents(true, { forward: true });
     if (islandWin.isFocused()) islandWin.blur();
   }
+});
+ipcMain.handle('set-park-wide', (_e, wide) => {
+  const next = Boolean(wide) && isIslandExpanded;
+  if (next === isParkWide) return true;
+  isParkWide = next;
+  positionIsland();
+  return true;
 });
 ipcMain.handle('quit-app', () => { isQuitting = true; app.quit(); });
 

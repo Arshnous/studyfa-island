@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('studyfaAPI', {
   clearProfilePhoto: () => ipcRenderer.invoke('clear-profile-photo'),
   setIgnoreMouse: (ignore) => ipcRenderer.invoke('set-ignore-mouse', ignore),
   setExpanded: (expanded, focus = false) => ipcRenderer.invoke('set-expanded', expanded, focus),
+  setParkWide: (wide) => ipcRenderer.invoke('set-park-wide', Boolean(wide)),
   quitApp: () => ipcRenderer.invoke('quit-app'),
   onIslandCommand: (cb) => { const fn = (_e, d) => cb(d); ipcRenderer.on('island-command', fn); return () => ipcRenderer.removeListener('island-command', fn); },
   onStudyfaState: (cb) => { const fn = (_e, d) => cb(d); ipcRenderer.on('studyfa-state', fn); return () => ipcRenderer.removeListener('studyfa-state', fn); },
