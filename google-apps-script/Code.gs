@@ -1,5 +1,6 @@
 /**
- * Studyfa Island v8.0 — Google Sheets Backend (by Arshnous)
+ * Studyfa Island v8.4 — Google Sheets Backend (by Arshnous)
+ * - Adds Asia/Tehran (+03:30) physical wall-clock firewall on todayMinutes & byLessonMinutes
  * - Backwards-compatible with v6/v7 (`board` unchanged)
  * - Adds `Settings` tab for Admin daily homework/broadcast note (`set_broadcast`)
  * - Returns `broadcast`, `yesterday`, and `last7Days` in `doGet()` for dual PDFs
@@ -213,7 +214,11 @@ function doPost(e) {
     }
 
     var displayName = safeCell(data.displayName || 'کاربر بدون نام').slice(0, MAX_NAME_LEN) || 'کاربر بدون نام';
-    var todayMinutes = clampInt(data.todayMinutes, 0, 1440);
+    // Physical wall-clock firewall in Asia/Tehran (+03:30): block impossible double-counted minutes even from older clients!
+    var tHour = parseInt(Utilities.formatDate(now, tz, 'H'), 10) || 0;
+    var tMin = parseInt(Utilities.formatDate(now, tz, 'm'), 10) || 0;
+    var maxElapsedMin = Math.min(1440, tHour * 60 + tMin + 2);
+    var todayMinutes = clampInt(data.todayMinutes, 0, maxElapsedMin);
     var streakDays = clampInt(data.streakDays, 0, 3650);
     var leagueName = safeCell(data.leagueName || '').slice(0, 32);
     var leagueRank = clampInt(data.leagueRank, 0, 10000);
@@ -232,10 +237,24 @@ function doPost(e) {
     var lessonPairs = [];
     if (data.byLessonMinutes && typeof data.byLessonMinutes === 'object') {
       var keys = Object.keys(data.byLessonMinutes).slice(0, MAX_LESSONS);
+      var parsedLessons = [];
+      var lessonsSum = 0;
       for (var i = 0; i < keys.length; i++) {
         var lk = safeCell(keys[i]).slice(0, 28);
-        var lm = clampInt(data.byLessonMinutes[keys[i]], 0, 1440);
-        if (lk && lm > 0) lessonPairs.push(lk + ': ' + lm + 'د');
+        var lm = clampInt(data.byLessonMinutes[keys[i]], 0, todayMinutes);
+        if (lk && lm > 0) {
+          parsedLessons.push({ k: lk, m: lm });
+          lessonsSum += lm;
+        }
+      }
+      if (lessonsSum > todayMinutes + 2 && todayMinutes > 0) {
+        var ratio = todayMinutes / lessonsSum;
+        for (var p = 0; p < parsedLessons.length; p++) {
+          parsedLessons[p].m = Math.floor(parsedLessons[p].m * ratio);
+        }
+      }
+      for (var q = 0; q < parsedLessons.length; q++) {
+        if (parsedLessons[q].m > 0) lessonPairs.push(parsedLessons[q].k + ': ' + parsedLessons[q].m + 'د');
       }
     }
     var lessonsText = safeCell(lessonPairs.join(' | '));
@@ -401,7 +420,7 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.3',
+    apiVersion: '8.4',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),

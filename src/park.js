@@ -362,21 +362,35 @@
     return /کارگر|kargar/i.test(s) || /هادی|hadi/i.test(s);
   };
 
+  const MATIN_LOCKED_SEAT = 0;
+  const isMatinName = (name) => {
+    const s = String(name || '').replace(/[\u200c\u200f\u200e\s]+/g, '').trim();
+    if (!s) return false;
+    return /امیربیکی|امیربیگی|امیربکی|amirbiki|amirbeigi/i.test(s) || /محمدمتین/i.test(s);
+  };
+
+  // 690 pure English→Persian Module 3 dialogues loaded from src/abadi-matin-dialogues.js!
+  const ABADI_MATIN_DIALOGUES = (typeof window !== 'undefined' && Array.isArray(window.ABADI_MATIN_DIALOGUES))
+    ? window.ABADI_MATIN_DIALOGUES
+    : [];
+  const ABADI_VIP_POS = { x: 40, y: 124 };
+
   const HOSSEINKHANI_FIXED_TEXT = 'انقدر تکون نخور، درستو بخون بریم ژاپن';
 
   // Spacious 10 desk coordinates on panoramic 480×236 canvas
+  // Left VIP Stone Terrace permanently holds:  [آقای ابدی (40,124)] ↔ [🔒 Matin @ Seat 0 (96,124)]  (open top-left sky for future dialogue!)
   // Right VIP Stone Terrace permanently holds: [Hosseinkhani (354,126)] → [🔒 Kargar @ Seat 3 (398,126)] ← [Ostade Farhangian (442,122)]
   const SEATS_ABADI = [
-    { id: 0, x: 74, y: 108 },
-    { id: 1, x: 152, y: 102 },
+    { id: 0, x: 96, y: 124 },
+    { id: 1, x: 164, y: 102 },
     { id: 2, x: 274, y: 102 },
     { id: 3, x: 398, y: 126 },
-    { id: 4, x: 96, y: 162 },
-    { id: 5, x: 170, y: 164 },
-    { id: 6, x: 272, y: 164 },
-    { id: 7, x: 112, y: 208 },
-    { id: 8, x: 222, y: 210 },
-    { id: 9, x: 394, y: 208 },
+    { id: 4, x: 158, y: 158 },
+    { id: 5, x: 276, y: 158 },
+    { id: 6, x: 168, y: 207 },
+    { id: 7, x: 248, y: 207 },
+    { id: 8, x: 326, y: 207 },
+    { id: 9, x: 410, y: 206 },
   ];
 
   const SEATS_PUBLIC = [
@@ -796,52 +810,668 @@
     ctx.restore();
   }
 
-  // Boss NPC Mr. Abadi with suit, crimson tie, glinting glasses, mustache & comic whip!
-  function drawMrAbadi(ctx, cx, by, frame = 0, crack = false, facing = 1) {
-    const step = Math.floor(frame / 4) % 2;
-    const x = Math.round(cx - 8);
-    const y = Math.round(by - 23);
+  // ---------------------------------------------------------------------------
+  // AAA-Quality Animated Grand Mentor NPC: Mr. Abadi ("Studyfa Island Boss")
+  // Rich 22×30 cel-outlined silhouette, billowing obsidian-crimson mentor coat,
+  // three-piece imperial suit, gold watch chain, anime glasses glint, golden
+  // ---------------------------------------------------------------------------
+  // Bespoke Floating Vignettes for Mr. Abadi (Counselor + English + Computer!)
+  // Sized strictly inside [x: 18..58, y: 70..92] so they NEVER clip hair/bubble/Matin!
+  // ---------------------------------------------------------------------------
+  const PIXEL_FONT_5 = {
+    A: [' 111 ', '1   1', '11111', '1   1', '1   1'],
+    B: ['1111 ', '1   1', '1111 ', '1   1', '1111 '],
+    C: [' 1111', '1    ', '1    ', '1    ', ' 1111'],
+    E: ['11111', '1    ', '1111 ', '1    ', '11111'],
+    G: [' 1111', '1    ', '1  11', '1   1', ' 111 '],
+    O: [' 111 ', '1   1', '1   1', '1   1', ' 111 '],
+    S: [' 1111', '1    ', ' 111 ', '    1', '1111 '],
+    Y: ['1   1', ' 1 1 ', '  1  ', '  1  ', '  1  '],
+    '+': ['     ', '  1  ', ' 111 ', '  1  ', '     '],
+    '!': ['  1  ', '  1  ', '  1  ', '     ', '  1  '],
+  };
 
-    px(ctx, cx - 7, by - 1, 14, 3, 'rgba(0,0,0,0.46)');
-    // Legs walking
-    px(ctx, x + 4, y + 17 + (step ? 0 : 1), 3, 6, '#090d16');
-    px(ctx, x + 9, y + 17 + (step ? 1 : 0), 3, 6, '#090d16');
-    // Sharp charcoal-navy suit with outline + lapels + crimson tie
-    px(ctx, x + 1, y + 9, 14, 10, '#090d16');
-    px(ctx, x + 2, y + 10, 12, 8, '#1e293b');
-    px(ctx, x + 6, y + 10, 4, 7, '#f8fafc');
-    px(ctx, x + 7, y + 11, 2, 6, '#dc2626');
-    px(ctx, x + 10, y + 12, 2, 2, '#fbbf24'); // Coach badge
-    // Head
-    px(ctx, x + 2, y + 1, 12, 9, '#090d16');
-    px(ctx, x + 3, y + 2, 10, 7, '#f1c29b');
-    px(ctx, x + 3, y + 0, 10, 3, '#090d16');
-    px(ctx, x + 4, y + 0, 8, 2, '#1e1b26');
-    // Stern brows + glinting glasses + classic mustache
-    px(ctx, x + 4, y + 3, 3, 1, '#090d16'); px(ctx, x + 9, y + 3, 3, 1, '#090d16');
-    px(ctx, x + 4, y + 4, 3, 2, '#0f172a'); px(ctx, x + 9, y + 4, 3, 2, '#0f172a');
-    px(ctx, x + 7, y + 5, 2, 1, '#fbbf24');
-    if (frame % 14 < 3) { px(ctx, x + 5, y + 4, 1, 1, '#bae6fd'); px(ctx, x + 10, y + 4, 1, 1, '#bae6fd'); }
-    px(ctx, x + 5, y + 7, 6, 1, '#1e1b26');
-
-    // Whip!
-    const dir = facing >= 0 ? 1 : -1;
-    const hx = dir > 0 ? x + 14 : x;
-    px(ctx, hx, y + 13, 2, 2, '#f1c29b');
-    px(ctx, hx + (dir > 0 ? 1 : -2), y + 10, 2, 4, '#78350f');
-    if (crack) {
-      for (let i = 0; i < 11; i++) {
-        px(ctx, hx + dir * (2 + i), y + 9 - Math.round(Math.sin(i * 0.72) * 4), 2, 1, i % 2 ? '#451a03' : '#78350f');
+  function drawMiniPixelText(ctx, text, x0, y0, color, maxCols = 999) {
+    let col = 0;
+    for (let ci = 0; ci < text.length; ci++) {
+      const ch = PIXEL_FONT_5[text[ci]];
+      if (!ch) { col += 3; continue; }
+      for (let r = 0; r < ch.length; r++) {
+        for (let c = 0; c < ch[r].length; c++) {
+          if (ch[r][c] === '1' && col + c < maxCols) {
+            px(ctx, x0 + col + c, y0 + r, 1, 1, color);
+          }
+        }
       }
-      const sx = hx + dir * 13, sy = y + 6;
-      px(ctx, sx, sy, 3, 3, '#fde047');
-      px(ctx, sx - 2, sy + 1, 2, 1, '#ef4444');
-      px(ctx, sx + 3, sy - 1, 2, 1, '#ffffff');
-      px(ctx, sx + 1, sy - 2, 1, 2, '#ef4444');
+      col += 6;
+    }
+  }
+
+  function drawEnglishBoardVignette(ctx, cx, by, sub) {
+    const bw = 32, bh = 17;
+    // Beat 1 (0..7): snappy vertical pop-in!
+    const pop = sub < 7 ? Math.max(0.28, (sub + 1) / 7) : 1;
+    const ch = Math.max(4, Math.round(bh * pop));
+    const x0 = Math.round(cx - bw / 2);
+    const y0 = Math.round(by - 52 + Math.floor((bh - ch) / 2));
+    drawGlow(ctx, cx, y0 + ch / 2, 18, 'rgba(52,211,153,0.26)');
+
+    // Warm mahogany wood chalkboard frame + deep green slate
+    px(ctx, x0 - 1, y0 - 1, bw + 2, ch + 2, '#070a12');
+    px(ctx, x0, y0, bw, ch, '#78350f');
+    px(ctx, x0, y0, bw, 1, '#d97706');
+    if (ch < 12) return;
+
+    px(ctx, x0 + 2, y0 + 2, bw - 4, ch - 5, '#064e3b');
+    px(ctx, x0 + 2, y0 + 2, bw - 4, 1, '#059669');
+    // Tiny subtle chalk eraser + white/gold chalk stubs on brass tray
+    px(ctx, x0 + 3, y0 + ch - 2, bw - 6, 1, '#d97706');
+    px(ctx, x0 + 5, y0 + ch - 3, 4, 1, '#f8fafc');
+    px(ctx, x0 + 18, y0 + ch - 3, 3, 1, '#fde047');
+    px(ctx, x0 + 23, y0 + ch - 3, 4, 2, '#b45309');
+
+    // Beat 2: live animated chalk word cycle "A+" -> "ABC" -> "GO!" -> "YES"
+    const words = ['A+', 'ABC', 'GO!', 'YES'];
+    const wordIdx = Math.floor(Math.max(0, sub - 7) / 11) % words.length;
+    const word = words[wordIdx];
+    const localSub = Math.max(0, sub - 7) % 11;
+    const revealCols = Math.min(24, 3 + localSub * 3);
+    const wordW = word.length * 6 - 1;
+    const tx = Math.round(x0 + (bw - wordW) / 2);
+    const ty = y0 + 4;
+    drawMiniPixelText(ctx, word, tx, ty, word === 'A+' || word === 'YES' ? '#fef08a' : '#f8fafc', revealCols);
+
+    // Falling chalk dust grains near writing edge
+    if (localSub < 8) {
+      const dx = Math.min(tx + wordW, tx + revealCols);
+      px(ctx, dx, ty + 3 + (localSub % 3), 1, 1, 'rgba(255,255,255,0.9)');
+      px(ctx, dx - 1, ty + 5, 1, 1, 'rgba(253,224,71,0.75)');
+    }
+    // Beat 3 (42..56): celebratory golden underline slash + twin star bursts!
+    if (sub >= 42) {
+      const uW = Math.min(bw - 8, (sub - 41) * 4);
+      px(ctx, x0 + 4, y0 + 10, uW, 1, '#fbbf24');
+      if (sub % 4 < 3) {
+        px(ctx, x0 + bw - 2, y0 - 2, 1, 3, '#fde047');
+        px(ctx, x0 + bw - 3, y0 - 1, 3, 1, '#fef08a');
+        px(ctx, x0 + 1, y0 - 2, 1, 2, '#6ee7b7');
+      }
+    }
+    // Trailing thought pips linking cleanly down to Mr. Abadi
+    px(ctx, Math.round(cx - 2), y0 + ch + 2, 2, 2, '#fde68a');
+    px(ctx, Math.round(cx + 0), y0 + ch + 5, 1, 1, '#34d399');
+  }
+
+  function drawCodeTerminalVignette(ctx, cx, by, sub) {
+    const bw = 34, bh = 19;
+    // Beat 1 (0..8): CRT holographic vertical boot-scan opening from glowing cyan slit!
+    const open = sub < 9 ? Math.max(0.16, (sub + 1) / 9) : 1;
+    const ch = Math.max(3, Math.round(bh * open));
+    const x0 = Math.round(cx - bw / 2);
+    const y0 = Math.round(by - 53 + Math.floor((bh - ch) / 2));
+    drawGlow(ctx, cx, y0 + ch / 2, 21, 'rgba(34,211,238,0.34)');
+    drawGlow(ctx, cx, y0 + ch / 2, 12, 'rgba(16,185,129,0.24)');
+
+    // Neon obsidian-cyan bezel + glowing scanline flare on boot
+    px(ctx, x0 - 1, y0 - 1, bw + 2, ch + 2, sub < 6 ? '#a5f3fc' : '#22d3ee');
+    px(ctx, x0, y0, bw, ch, '#050b14');
+    if (ch < 13) {
+      px(ctx, x0 + 2, y0 + Math.floor(ch / 2), bw - 4, 1, '#67e8f9');
+      return;
+    }
+
+    // Header chrome bar + window dots + animated build progress bar 0% -> 100%!
+    px(ctx, x0, y0, bw, 4, '#0f172a');
+    px(ctx, x0 + 2, y0 + 1, 2, 2, '#ef4444');
+    px(ctx, x0 + 5, y0 + 1, 2, 2, '#fbbf24');
+    px(ctx, x0 + 8, y0 + 1, 2, 2, '#22c55e');
+    const prog = Math.min(1, Math.max(0, (sub - 9) / 36));
+    px(ctx, x0 + 13, y0 + 2, 18, 1, '#1e293b');
+    px(ctx, x0 + 13, y0 + 2, Math.max(2, Math.round(18 * prog)), 1, prog >= 1 ? '#34d399' : '#38bdf8');
+
+    // Beat 3 (46..60): celebratory emerald checkmark ✓ flash!
+    if (sub >= 46) {
+      drawGlow(ctx, x0 + bw / 2, y0 + 11, 10, 'rgba(52,211,153,0.45)');
+      const tx = x0 + 12, ty = y0 + 10;
+      px(ctx, tx, ty + 2, 2, 2, '#34d399');
+      px(ctx, tx + 2, ty + 4, 2, 2, '#6ee7b7');
+      px(ctx, tx + 4, ty + 2, 2, 2, '#6ee7b7');
+      px(ctx, tx + 6, ty + 0, 2, 2, '#a7f3d0');
+      px(ctx, tx + 8, ty - 2, 2, 2, '#fef08a');
+      // Subtle scanline pulse
+      px(ctx, x0 + 1, y0 + 6 + (sub % 10), bw - 2, 1, 'rgba(52,211,153,0.28)');
     } else {
-      const sw = (frame % 6 < 3) ? 0 : 1;
-      px(ctx, hx + dir * 2, y + 11 + sw, 4, 1, '#451a03');
-      px(ctx, hx + dir * 5, y + 12 + sw, 2, 3, '#78350f');
+      // Beat 2: live scrolling syntax-highlighted code + prompt + blinking cursor!
+      const lineShift = sub % 6;
+      const codeCols = ['#34d399', '#38bdf8', '#a78bfa', '#fef08a'];
+      px(ctx, x0 + 2, y0 + 6, 1, 1, '#22d3ee');
+      px(ctx, x0 + 3, y0 + 7, 1, 1, '#22d3ee');
+      px(ctx, x0 + 2, y0 + 8, 1, 1, '#22d3ee');
+      px(ctx, x0 + 6, y0 + 7, 5, 1, '#34d399');
+      px(ctx, x0 + 12, y0 + 7, 4, 1, '#f472b6');
+      px(ctx, x0 + 17, y0 + 7, 7 + (lineShift % 5), 1, '#38bdf8');
+      px(ctx, x0 + 3, y0 + 11, 5, 1, codeCols[(sub >> 1) % 4]);
+      px(ctx, x0 + 9, y0 + 11, 7, 1, '#34d399');
+      px(ctx, x0 + 17, y0 + 11, 4, 1, '#fbbf24');
+      px(ctx, x0 + 22, y0 + 11, 7, 1, '#38bdf8');
+      for (let i = 0; i < 6; i++) {
+        const bit = ((sub + i * 3) % 5) < 3;
+        px(ctx, x0 + 3 + i * 3, y0 + 14, bit ? 2 : 1, 1, bit ? '#10b981' : '#0ea5e9');
+      }
+      if (sub % 8 < 4) px(ctx, x0 + 25, y0 + 13, 3, 3, '#34d399');
+      // Subtle translucent CRT scanline sweep
+      px(ctx, x0 + 1, y0 + 5 + (sub % 12), bw - 2, 1, 'rgba(34,211,238,0.16)');
+    }
+    // Floating binary data connector pips
+    px(ctx, x0 + 3, y0 + bh + 1 - ((sub >> 1) % 3), 1, 2, '#34d399');
+    px(ctx, x0 + bw - 4, y0 + bh + 2 - (sub % 3), 1, 1, '#22d3ee');
+    px(ctx, Math.round(cx - 3), y0 + bh + 2, 1, 1, '#22d3ee');
+    px(ctx, Math.round(cx + 2), y0 + bh + 2, 1, 1, '#34d399');
+  }
+
+  function drawKonkoorChartVignette(ctx, cx, by, sub) {
+    const bw = 30, bh = 17;
+    const x0 = Math.round(cx - bw / 2);
+    const y0 = Math.round(by - 52);
+    drawGlow(ctx, cx, y0 + 8, 18, 'rgba(251,191,36,0.3)');
+    px(ctx, x0 - 1, y0 - 1, bw + 2, bh + 2, '#f59e0b');
+    px(ctx, x0, y0, bw, bh, '#0f172a');
+    px(ctx, x0 + 2, y0 + bh - 3, bw - 4, 1, '#475569');
+    // Sequential pop-in Konkoor rank bars with slight overshoot!
+    const bars = [
+      { x: 4, h: 4, c: '#22c55e', delay: 0 },
+      { x: 9, h: 6, c: '#38bdf8', delay: 5 },
+      { x: 14, h: 9, c: '#a78bfa', delay: 10 },
+      { x: 19, h: 12, c: '#fbbf24', delay: 15 },
+    ];
+    for (const b of bars) {
+      const lp = Math.max(0, Math.min(1.15, (sub - b.delay) / 8));
+      const ch = Math.max(1, Math.round(b.h * Math.min(lp, lp > 1 ? 2 - lp : lp)));
+      if (sub >= b.delay) {
+        px(ctx, x0 + b.x, y0 + bh - 3 - ch, 3, ch, b.c);
+        px(ctx, x0 + b.x, y0 + bh - 3 - ch, 3, 1, '#ffffff');
+      }
+    }
+    // Animated glowing diagonal trend arrow rocketing upward!
+    if (sub >= 12) {
+      const stp = Math.min(10, Math.floor((sub - 11) * 0.8));
+      for (let i = 0; i < stp; i++) {
+        px(ctx, x0 + 5 + Math.round(i * 1.6), y0 + bh - 5 - i, 1, 1, '#fef08a');
+      }
+    }
+    // Floating pixel crown + falling gold/emerald confetti when peak reached!
+    if (sub >= 24 && sub % 6 < 4) {
+      px(ctx, x0 + 19, y0 + 0, 1, 2, '#fef08a');
+      px(ctx, x0 + 20, y0 + 1, 1, 1, '#fbbf24');
+      px(ctx, x0 + 21, y0 + 0, 1, 2, '#fef08a');
+    }
+    if (sub >= 34) {
+      const cf = sub - 34;
+      px(ctx, x0 + 3 + (cf % 5), y0 + 2 + (cf % 6), 1, 1, '#34d399');
+      px(ctx, x0 + 24 - (cf % 4), y0 + 2 + ((cf + 2) % 7), 1, 1, '#fde047');
+    }
+    px(ctx, Math.round(cx - 1), y0 + bh + 2, 2, 1, '#fbbf24');
+    px(ctx, Math.round(cx + 0), y0 + bh + 4, 1, 1, '#fde047');
+  }
+
+  // ---------------------------------------------------------------------------
+  // AAA-Quality Animated Grand Mentor NPC: Mr. Abadi ("Studyfa Island Boss")
+  // Counselor • English Teacher • Computer Teacher — 8 Multi-Beat 16-FPS States!
+  // Tapered V-torso, 3-harmonic billowing obsidian-crimson coat w/ gold tassel,
+  // swinging pocket-watch fob, sculpted hair/jaw/ears, anime glasses & Matrix rain!
+  // ---------------------------------------------------------------------------
+  function drawMrAbadi(ctx, cx, by, frame = 0, crack = false, facing = 1, stationary = true, state = null) {
+    const tick = state && typeof state.tick === 'number' ? state.tick : frame * 2;
+    const mode = state?.mode || (crack ? 'whip_flourish' : 'mentor_idle');
+    const sub = state && typeof state.sub === 'number' ? state.sub : (tick % 48);
+    const isSpeaking = Boolean(state?.isSpeaking) || mode === 'english_chalk' || mode === 'code_terminal';
+    const dir = facing >= 0 ? 1 : -1;
+
+    const breath = Math.sin(tick * 0.16);
+    const bob = Math.round(breath * 0.65);
+    let leanX = 0;
+    let sqY = 0;
+    let coatFlare = Math.sin(tick * 0.22) * 1.4;
+    let glintPos = -1;
+    let nodY = 0;
+    let whipPhase = -1; // [0..1] multi-beat whip show
+    let browAsym = false;
+
+    if (mode === 'glasses_push') {
+      if (sub >= 6 && sub <= 32) glintPos = (sub - 6) * 0.85;
+      coatFlare = 2.4 + Math.sin(sub * 0.35) * 1.2;
+      browAsym = sub >= 10 && sub <= 28;
+    } else if (mode === 'check_clipboard' || mode === 'konkoor_strategy') {
+      nodY = (sub >= 38 && sub % 8 < 4) ? 1 : (sub % 16 < 5 ? 1 : 0);
+      coatFlare = Math.sin(tick * 0.2) * 1.1;
+    } else if (mode === 'english_chalk') {
+      leanX = (sub % 22 < 11 ? 0 : 1) * dir;
+      nodY = (sub % 14 < 5) ? -1 : 0;
+      coatFlare = 1.6 + Math.sin(tick * 0.24) * 1.2;
+      browAsym = sub >= 42;
+    } else if (mode === 'code_terminal') {
+      nodY = (sub % 10 < 5) ? 0 : 1;
+      coatFlare = 2.5 + Math.sin(sub * 0.48) * 1.4;
+    } else if (mode === 'coffee_tea_sip') {
+      nodY = (sub >= 14 && sub <= 30) ? -1 : 0;
+      coatFlare = Math.sin(tick * 0.14) * 0.9;
+    } else if (mode === 'point_mentor' || mode === 'motivational_salute') {
+      leanX = 1 * dir;
+      sqY = (sub >= 10 && sub <= 16) ? -1 : 0;
+      coatFlare = 2.2 + Math.sin(tick * 0.26) * 1.3;
+    } else if (mode === 'whip_flourish') {
+      if (sub < 14) {
+        // Beat 1: deep dramatic anticipation crouch + swirling energy charge!
+        const p = sub / 14;
+        leanX = Math.round(-2 * p) * dir;
+        sqY = p > 0.35 ? 1 : 0;
+        coatFlare = -2.4 - p * 2.0;
+        whipPhase = p * 0.28;
+        if (sub >= 7) glintPos = (sub - 7) * 1.9;
+      } else if (sub < 22) {
+        // Beat 2: explosive overhead crack #1!
+        const p = (sub - 14) / 8;
+        leanX = Math.round(3 * p) * dir;
+        sqY = -1;
+        coatFlare = 3.6;
+        whipPhase = 0.28 + p * 0.30;
+      } else if (sub < 32) {
+        // Beat 3: reverse S-loop crack #2!
+        const p = (sub - 22) / 10;
+        leanX = Math.round(2 - p * 1.5) * dir;
+        sqY = p < 0.4 ? 1 : 0;
+        coatFlare = 2.8;
+        whipPhase = 0.58 + p * 0.24;
+      } else if (sub < 44) {
+        // Beat 4: graceful recoil settle + cool lens flash!
+        const p = (sub - 32) / 12;
+        leanX = Math.round(1 * (1 - p)) * dir;
+        coatFlare = 2.4 * (1 - p);
+        whipPhase = 0.82 + p * 0.18;
+        if (sub >= 35 && sub <= 42) glintPos = (sub - 35) * 1.9;
+      } else {
+        whipPhase = -1;
+      }
+    } else {
+      // mentor_idle: periodic executive glasses glint
+      const gm = tick % 60;
+      if (gm < 14) glintPos = gm * 1.1;
+    }
+
+    const bx = Math.round(cx + leanX);
+    const x = bx - 10;
+    const y = Math.round(by - 29 + bob + sqY);
+    const blink = mode !== 'coffee_tea_sip' && ((tick + 11) % 52 < 2);
+    const step = stationary ? 0 : (Math.floor(frame / 4) % 2);
+
+    // 1. Multi-Layer Imperial / Cyber / Emerald Aura + Anime Wind Lines + Shadow
+    const auraAlpha = mode === 'whip_flourish' && sub >= 14 && sub <= 28
+      ? 0.4
+      : mode === 'code_terminal'
+      ? 0.34
+      : mode === 'english_chalk'
+      ? 0.27
+      : mode === 'glasses_push'
+      ? 0.32
+      : mode === 'motivational_salute'
+      ? 0.28
+      : 0.17 + Math.sin(tick * 0.18) * 0.04;
+    const auraCol = mode === 'code_terminal'
+      ? `rgba(34,211,238,${auraAlpha.toFixed(2)})`
+      : mode === 'english_chalk'
+      ? `rgba(16,185,129,${auraAlpha.toFixed(2)})`
+      : mode === 'glasses_push'
+      ? `rgba(186,230,253,${auraAlpha.toFixed(2)})`
+      : `rgba(245,158,11,${auraAlpha.toFixed(2)})`;
+    drawGlow(ctx, bx, y + 15, 24, auraCol);
+    drawGlow(ctx, bx, y + 20, 15, mode === 'code_terminal' ? 'rgba(16,185,129,0.22)' : 'rgba(153,27,27,0.2)');
+    px(ctx, cx - 10, by - 1, 20, 3, 'rgba(0,0,0,0.5)');
+    px(ctx, cx - 7, by, 14, 2, 'rgba(0,0,0,0.34)');
+
+    // Rising Matrix binary rain behind shoulders during Code Terminal mode!
+    if (mode === 'code_terminal') {
+      for (let m = 0; m < 4; m++) {
+        const mx = bx - 12 + m * 8;
+        const my = y + 24 - ((sub * 2 + m * 9) % 28);
+        px(ctx, mx, my, 1, 2, m % 2 ? '#22d3ee' : '#34d399');
+        px(ctx, mx, my + 3, 1, 1, 'rgba(52,211,153,0.45)');
+      }
+    }
+    // Dramatic rising anime energy wind lines during Glasses Push aura peak!
+    if (mode === 'glasses_push' && sub >= 8 && sub <= 32) {
+      for (let k = 0; k < 3; k++) {
+        const lx = bx + (k === 1 ? 13 : (k === 0 ? -13 : -9));
+        const ly = y + 24 - ((sub * 2 + k * 7) % 26);
+        px(ctx, lx, ly, 1, 5, k === 1 ? 'rgba(186,230,253,0.72)' : 'rgba(253,224,71,0.65)');
+      }
+    }
+
+    // Floating Subject Vignettes strictly inside safe zone above Mr. Abadi!
+    if (mode === 'english_chalk') drawEnglishBoardVignette(ctx, cx - 1, by, sub);
+    else if (mode === 'code_terminal') drawCodeTerminalVignette(ctx, cx - 1, by, sub);
+    else if (mode === 'konkoor_strategy') drawKonkoorChartVignette(ctx, cx - 1, by, sub);
+
+    // Ground micro dust puffs on whip snap beats!
+    if (mode === 'whip_flourish' && sub >= 14 && sub <= 22) drawHosseinkhaniDust(ctx, bx - dir * 6, by, (sub - 14) * 0.9, 0.8);
+    if (mode === 'whip_flourish' && sub >= 23 && sub <= 30) drawHosseinkhaniDust(ctx, bx + dir * 5, by, (sub - 23) * 0.85, 0.65);
+
+    // Floating themed embers/particles around shoulders
+    const e1 = tick % 24;
+    const pCol1 = mode === 'code_terminal' ? '#22d3ee' : (mode === 'english_chalk' ? '#6ee7b7' : '#fde047');
+    const pCol2 = mode === 'code_terminal' ? '#34d399' : (mode === 'english_chalk' ? '#fef08a' : '#fca5a5');
+    if (e1 < 18) px(ctx, bx - 10 + (e1 % 3), y + 20 - Math.floor(e1 * 0.9), 1, mode === 'code_terminal' ? 2 : 1, pCol1);
+    const e2 = (tick + 12) % 28;
+    if (e2 < 18) px(ctx, bx + 10 - (e2 % 2), y + 22 - Math.floor(e2 * 0.8), 1, 1, pCol2);
+
+    // 2. 3-Harmonic Billowing Obsidian-Crimson Overcoat / Cape with Gold Corner Tassel!
+    const sw = Math.round(coatFlare);
+    const capeDir = -dir;
+    const flare = Math.max(0, Math.min(4, Math.abs(sw)));
+    const tipLag = Math.round(Math.sin(tick * 0.31 - 0.8) * 1.4);
+    px(ctx, x - 1, y + 10, 22, 12, '#070a12');
+    // Rear tail panel flares dynamically with wind drag + overshoot
+    px(ctx, x + (capeDir < 0 ? -2 - flare : 16), y + 17, 6 + flare, 7, '#070a12');
+    px(ctx, x + (capeDir < 0 ? -1 - flare : 16), y + 18, 4 + flare, 5, '#111827');
+    px(ctx, x + (capeDir < 0 ? -1 - Math.max(0, flare - 1) : 18), y + 15, 2, 8, '#1e293b');
+    // Trailing gold tassel on hem corner!
+    px(ctx, x + (capeDir < 0 ? -2 - flare : 20 + flare), y + 23 + (tipLag > 0 ? 1 : 0), 1, 2, '#fbbf24');
+    px(ctx, x + (capeDir < 0 ? 17 : -1), y + 12, 4, 13, '#070a12');
+    px(ctx, x + (capeDir < 0 ? 17 : 0), y + 12, 3, 12, '#111827');
+    // Rich crimson silk inner lining peeking out
+    px(ctx, x + (capeDir < 0 ? 1 : 17), y + 14, 2, 10, '#7f1d1d');
+    px(ctx, x + (capeDir < 0 ? 0 : 18), y + 21, 2, 3, '#b91c1c');
+    px(ctx, x + (capeDir < 0 ? -flare : 18 + flare), y + 23, 2, 1, '#dc2626');
+    px(ctx, x + (capeDir < 0 ? -1 - flare : 0), y + 23, 5 + flare, 1, '#b45309');
+    px(ctx, x + 16, y + 23, 4, 1, '#b45309');
+    px(ctx, x + (capeDir < 0 ? -flare : 19), y + 23, 1, 1, '#fbbf24');
+
+    // 3. Tailored Charcoal-Navy Trousers & Polished Leather Oxfords (weight-shifting knees!)
+    const lStepL = step ? 0 : 1;
+    const lStepR = step ? 1 : 0;
+    const kShift = mode === 'whip_flourish' && sub >= 14 && sub <= 28 ? 1 : 0;
+    px(ctx, x + 5 - kShift, y + 21 - bob + lStepL, 4, 7, '#070a12');
+    px(ctx, x + 6 - kShift, y + 21 - bob + lStepL, 2, 5, '#1e293b');
+    px(ctx, x + 6 - kShift, y + 21 - bob + lStepL, 1, 4, '#334155');
+    px(ctx, x + 11 + kShift, y + 21 - bob + lStepR, 4, 7, '#070a12');
+    px(ctx, x + 12 + kShift, y + 21 - bob + lStepR, 2, 5, '#1e293b');
+    px(ctx, x + 12 + kShift, y + 21 - bob + lStepR, 1, 4, '#334155');
+    px(ctx, x + 4 - kShift, y + 26 - bob + lStepL, 5, 3, '#070a12');
+    px(ctx, x + 5 - kShift, y + 27 - bob + lStepL, 3, 1, '#1e293b');
+    px(ctx, x + 5 - kShift, y + 27 - bob + lStepL, 1, 1, '#cbd5e1');
+    px(ctx, x + 11 + kShift, y + 26 - bob + lStepR, 5, 3, '#070a12');
+    px(ctx, x + 12 + kShift, y + 27 - bob + lStepR, 3, 1, '#1e293b');
+    px(ctx, x + 14 + kShift, y + 27 - bob + lStepR, 1, 1, '#cbd5e1');
+
+    // 4. Tapered V-Silhouette Three-Piece Imperial Suit + Swinging Watch Fob!
+    px(ctx, x + 1, y + 10, 18, 9, '#070a12');
+    px(ctx, x + 2, y + 19, 16, 4, '#070a12'); // Slight waist taper!
+    px(ctx, x + 2, y + 11, 16, 8, '#162032');
+    px(ctx, x + 3, y + 19, 14, 3, '#162032');
+    px(ctx, x + 3, y + 11, 14, 1, '#475569');
+    // Stepped brass headmaster epaulettes with braided fringe!
+    px(ctx, x + 0, y + 10, 5, 2, '#070a12');
+    px(ctx, x + 1, y + 10, 4, 1, '#fbbf24');
+    px(ctx, x + 1, y + 11, 1, 1, '#d97706');
+    px(ctx, x + 15, y + 10, 5, 2, '#070a12');
+    px(ctx, x + 15, y + 10, 4, 1, '#fbbf24');
+    px(ctx, x + 18, y + 11, 1, 1, '#d97706');
+    // Jacket fold highlights & waistcoat
+    px(ctx, x + 3, y + 12, 2, 7, '#1e293b');
+    px(ctx, x + 15, y + 12, 2, 7, '#1e293b');
+    px(ctx, x + 6, y + 11, 8, 9, '#0f172a');
+    px(ctx, x + 7, y + 11, 6, 4, '#f8fafc');
+    px(ctx, x + 7, y + 14, 1, 2, '#cbd5e1');
+    px(ctx, x + 12, y + 14, 1, 2, '#cbd5e1');
+    px(ctx, x + 5, y + 11, 2, 6, '#27364f');
+    px(ctx, x + 13, y + 11, 2, 6, '#27364f');
+    // Crimson silk Windsor tie + sheen + brushed gold tie bar
+    px(ctx, x + 9, y + 11, 2, 2, '#7f1d1d');
+    px(ctx, x + 9, y + 13, 2, 6, '#dc2626');
+    px(ctx, x + 9, y + 13, 1, 5, '#f87171');
+    px(ctx, x + 9, y + 15, 2, 1, '#fbbf24');
+    px(ctx, x + 9, y + 19, 2, 1, '#991b1b');
+    // Arched gold pocket-watch chain + gently swinging pocket watch fob!
+    const fobSw = Math.round(Math.sin(tick * 0.25) * 0.8);
+    px(ctx, x + 11, y + 18, 1, 1, '#d97706');
+    px(ctx, x + 12, y + 19, 2, 1, '#fbbf24');
+    px(ctx, x + 14, y + 18, 1, 1, '#d97706');
+    px(ctx, x + 12 + fobSw, y + 20, 1, 1, '#fef08a');
+    // Double waistcoat buttons + gold counselor crest + folded crimson silk pocket square
+    px(ctx, x + 7, y + 17, 1, 1, '#fbbf24'); px(ctx, x + 7, y + 19, 1, 1, '#d97706');
+    px(ctx, x + 9, y + 20, 2, 1, '#fbbf24');
+    px(ctx, x + 6, y + 13, 1, 1, '#fde047');
+    px(ctx, x + 13, y + 15, 2, 1, '#dc2626');
+    px(ctx, x + 13, y + 14, 1, 1, '#fca5a5');
+    px(ctx, x + 5, y + 21, 10, 1, '#090d16');
+    px(ctx, x + 9, y + 21, 2, 1, '#f59e0b');
+    px(ctx, x + 5, y + 9, 2, 2, '#070a12'); px(ctx, x + 6, y + 9, 1, 2, '#991b1b');
+    px(ctx, x + 13, y + 9, 2, 2, '#070a12'); px(ctx, x + 13, y + 9, 1, 2, '#991b1b');
+
+    // 5. Sculpted Executive Head (rounded jaw, ears, cheekbone highlights, sculpted mustache!)
+    const hy = y + nodY;
+    px(ctx, x + 8, hy + 9, 4, 2, '#c98f69');
+    px(ctx, x + 2, hy + 4, 1, 3, '#e2ac82'); // Ear L
+    px(ctx, x + 17, hy + 4, 1, 3, '#e2ac82'); // Ear R
+    px(ctx, x + 3, hy + 1, 14, 8, '#070a12');
+    px(ctx, x + 4, hy + 9, 12, 1, '#070a12'); // Rounded jawline!
+    px(ctx, x + 4, hy + 2, 12, 7, '#f1c29b');
+    px(ctx, x + 5, hy + 2, 10, 1, '#fde2c8');
+    px(ctx, x + 4, hy + 7, 12, 2, '#e2ac82');
+    px(ctx, x + 9, hy + 6, 2, 1, '#d49a73'); // Subtle sculpted nose bridge!
+    px(ctx, x + 4, hy + 6, 2, 1, 'rgba(220,38,38,0.2)');
+    px(ctx, x + 14, hy + 6, 2, 1, 'rgba(220,38,38,0.2)');
+    // Executive sculpted pompadour hair with dynamic stray sheen highlight!
+    px(ctx, x + 4, hy - 2, 12, 2, '#070a12');
+    px(ctx, x + 6, hy - 3, 7, 1, '#070a12');
+    px(ctx, x + 3, hy - 1, 14, 3, '#070a12');
+    px(ctx, x + 2, hy + 1, 2, 3, '#070a12');
+    px(ctx, x + 16, hy + 1, 2, 3, '#070a12');
+    px(ctx, x + 4, hy - 1, 12, 3, '#171a26');
+    px(ctx, x + 6, hy - 2, 7, 1, '#1f2937');
+    px(ctx, x + 5, hy - 1, 7, 1, '#334155');
+    px(ctx, x + 7, hy - 2, 4, 1, '#475569');
+    px(ctx, x + 4, hy + 0, 3, 1, '#64748b');
+    px(ctx, x + 3, hy + 2, 1, 3, '#cbd5e1'); // Silver executive temple L
+    px(ctx, x + 16, hy + 2, 1, 3, '#cbd5e1'); // Silver executive temple R
+    // Asymmetric sculpted eyebrows (raised skeptical brow in English/Glasses modes!)
+    const browTilt = mode === 'whip_flourish' ? 1 : ((mode === 'point_mentor' || mode === 'english_chalk' || mode === 'motivational_salute') ? -1 : 0);
+    px(ctx, x + 5, hy + 3 + (browTilt < 0 ? -1 : 0), 3, 1, '#0f172a');
+    px(ctx, x + 12, hy + 3 + ((browTilt < 0 || browAsym) ? -1 : 0), 3, 1, '#0f172a');
+    if (browTilt > 0) {
+      px(ctx, x + 7, hy + 4, 1, 1, '#0f172a');
+      px(ctx, x + 12, hy + 4, 1, 1, '#0f172a');
+    }
+    // Signature Gold-Rimmed Executive Glasses!
+    px(ctx, x + 4, hy + 4, 5, 3, '#b45309');
+    px(ctx, x + 11, hy + 4, 5, 3, '#b45309');
+    px(ctx, x + 4, hy + 4, 5, 1, '#fbbf24');
+    px(ctx, x + 11, hy + 4, 5, 1, '#fbbf24');
+    px(ctx, x + 9, hy + 5, 2, 1, '#fde047');
+    px(ctx, x + 5, hy + 5, 3, 1, '#0f172a');
+    px(ctx, x + 12, hy + 5, 3, 1, '#0f172a');
+    if (mode === 'coffee_tea_sip' && sub >= 14 && sub <= 30) {
+      // Blissful content ^ ^ closed eyes sipping Persian tea!
+      px(ctx, x + 5, hy + 5, 3, 1, '#e2ac82'); px(ctx, x + 6, hy + 4, 1, 1, '#0f172a');
+      px(ctx, x + 12, hy + 5, 3, 1, '#e2ac82'); px(ctx, x + 13, hy + 4, 1, 1, '#0f172a');
+    } else if (blink) {
+      px(ctx, x + 5, hy + 5, 3, 1, '#1e293b');
+      px(ctx, x + 12, hy + 5, 3, 1, '#1e293b');
+    } else if (mode === 'code_terminal') {
+      const c1 = (sub % 4 < 2) ? '#22d3ee' : '#34d399';
+      const c2 = (sub % 4 < 2) ? '#34d399' : '#e0f2fe';
+      px(ctx, x + 5, hy + 5, 1, 1, c1); px(ctx, x + 6, hy + 5, 1, 1, '#052e16'); px(ctx, x + 7, hy + 5, 1, 1, c2);
+      px(ctx, x + 12, hy + 5, 1, 1, c2); px(ctx, x + 13, hy + 5, 1, 1, '#052e16'); px(ctx, x + 14, hy + 5, 1, 1, c1);
+    } else if (glintPos >= 0 && glintPos <= 14) {
+      const gx = Math.round(glintPos);
+      px(ctx, x + 5, hy + 5, 3, 1, '#bae6fd');
+      px(ctx, x + 12, hy + 5, 3, 1, '#bae6fd');
+      const lx1 = x + 4 + (gx % 6);
+      const lx2 = x + 11 + (gx % 6);
+      if (lx1 >= x + 5 && lx1 <= x + 7) px(ctx, lx1, hy + 5, 1, 1, '#ffffff');
+      if (lx2 >= x + 12 && lx2 <= x + 14) px(ctx, lx2, hy + 5, 1, 1, '#ffffff');
+      if (mode === 'glasses_push' && sub >= 10 && sub <= 26) {
+        // Rotating 8-ray anime power flare off outer gold rim!
+        const sx = x + 16, sy = hy + 4;
+        px(ctx, sx - 3, sy, 7, 1, '#ffffff');
+        px(ctx, sx, sy - 3, 1, 7, '#ffffff');
+        px(ctx, sx - 2, sy - 2, 1, 1, '#bae6fd'); px(ctx, sx + 2, sy + 2, 1, 1, '#bae6fd');
+        px(ctx, sx + 2, sy - 2, 1, 1, '#bae6fd'); px(ctx, sx - 2, sy + 2, 1, 1, '#bae6fd');
+        px(ctx, sx, sy, 1, 1, '#fef08a');
+      }
+    } else {
+      px(ctx, x + 5 + (dir > 0 ? 1 : 0), hy + 5, 2, 1, '#93c5fd');
+      px(ctx, x + 6 + (dir > 0 ? 1 : 0), hy + 5, 1, 1, '#020617');
+      px(ctx, x + 12 + (dir > 0 ? 1 : 0), hy + 5, 2, 1, '#93c5fd');
+      px(ctx, x + 13 + (dir > 0 ? 1 : 0), hy + 5, 1, 1, '#020617');
+    }
+    // Curved iconic mustache + subtle chin shadow + talking/smiling mouth!
+    px(ctx, x + 6, hy + 7, 8, 1, '#090d16');
+    px(ctx, x + 7, hy + 7, 6, 1, '#1e1b26');
+    px(ctx, x + 6, hy + 8, 1, 1, '#1e1b26'); // Curved tip L
+    px(ctx, x + 13, hy + 8, 1, 1, '#1e1b26'); // Curved tip R
+    px(ctx, x + 8, hy + 8, 4, 1, isSpeaking && (tick % 8 < 4) ? '#7f1d1d' : '#d49a73');
+    if (!isSpeaking && mode !== 'coffee_tea_sip') px(ctx, x + 11, hy + 8, 1, 1, '#f8fafc');
+
+    // 6. Signature Props & Multi-Beat Arms across ALL 8 Boss Modes!
+    const holdClipOpen = mode === 'check_clipboard' || mode === 'konkoor_strategy';
+    const busyHands = mode === 'glasses_push' || holdClipOpen || mode === 'point_mentor' || mode === 'motivational_salute' || mode === 'english_chalk' || mode === 'code_terminal' || mode === 'coffee_tea_sip';
+    if (holdClipOpen) {
+      const lx = x + 0, ly = y + 12;
+      px(ctx, lx - 1, ly, 9, 8, '#070a12');
+      px(ctx, lx, ly + 1, 7, 6, '#78350f');
+      px(ctx, lx + 1, ly + 0, 5, 6, '#fef3c7');
+      px(ctx, lx + 2, ly + 1, 3, 1, '#0f766e');
+      px(ctx, lx + 2, ly + 3, 3, 1, '#dc2626');
+      px(ctx, lx + 2, ly + 5, 2, 1, '#b45309');
+      px(ctx, lx + 3, ly - 1, 2, 1, '#fbbf24');
+      px(ctx, lx + 5, ly + 5, 1, 2, '#dc2626');
+      const penBob = sub % 8 < 4 ? 0 : -1;
+      px(ctx, lx + 6, ly + 3 + penBob, 2, 2, '#fde2c8');
+      px(ctx, lx + 7, ly + 0 + penBob, 1, 4, '#fbbf24');
+      if (sub >= 38 && sub % 6 < 3) px(ctx, lx + 7, ly - 1, 1, 1, '#fef08a');
+    } else {
+      const lx = dir > 0 ? x - 2 : x + 15;
+      px(ctx, lx, y + 13, 6, 8, '#070a12');
+      px(ctx, lx + 1, y + 14, 4, 6, '#78350f');
+      px(ctx, lx + 1, y + 14, 4, 1, '#fbbf24');
+      px(ctx, lx + 2, y + 16, 2, 2, '#f59e0b');
+    }
+
+    if (mode === 'glasses_push') {
+      px(ctx, x + 16, y + 7, 3, 7, '#070a12');
+      px(ctx, x + 17, y + 8, 1, 5, '#1e293b');
+      px(ctx, x + 16, y + 5, 3, 2, '#070a12');
+      px(ctx, x + 16, y + 6, 2, 1, '#fde2c8');
+    } else if (mode === 'english_chalk') {
+      const wv = Math.round(Math.sin(sub * 0.45) * 1.5);
+      px(ctx, x + 16, y + 9 + wv, 3, 6, '#070a12');
+      px(ctx, x + 17, y + 10 + wv, 1, 4, '#1e293b');
+      px(ctx, x + 17, y + 8 + wv, 2, 2, '#fde2c8');
+      for (let i = 0; i < 6; i++) {
+        px(ctx, x + 17 - Math.round(i * 0.7), y + 7 + wv - i, 1, 2, i === 5 ? '#fef08a' : '#d97706');
+      }
+      if (sub % 10 < 5) px(ctx, x + 12, y + 1 + wv, 2, 1, '#fde047');
+    } else if (mode === 'code_terminal') {
+      // Glowing dual cyan holographic rings + rapid alternating hacker typing hands!
+      const kbY = y + 15;
+      drawGlow(ctx, bx + 2, kbY + 1, 12, 'rgba(34,211,238,0.48)');
+      px(ctx, x + 4, kbY, 14, 3, '#050b14');
+      px(ctx, x + 4, kbY, 14, 1, '#22d3ee');
+      for (let k = 0; k < 6; k++) {
+        const lit = ((sub + k * 2) % 6) < 2;
+        px(ctx, x + 5 + k * 2, kbY + 1, 1, 1, lit ? '#fef08a' : '#34d399');
+      }
+      const hL = (sub % 4 < 2) ? -1 : 0;
+      const hR = (sub % 4 < 2) ? 0 : -1;
+      px(ctx, x + 7, kbY - 1 + hL, 2, 2, '#fde2c8');
+      px(ctx, x + 13, kbY - 1 + hR, 2, 2, '#fde2c8');
+    } else if (mode === 'coffee_tea_sip') {
+      // Iconic slim-waist Persian tea glass (استکان کمر باریک!) raised clearly beside chin w/ crimson-gold saucer & steam!
+      const raise = (sub >= 10 && sub <= 32) ? Math.min(1, Math.min(sub - 9, 33 - sub) / 5) : 0;
+      const cupX = x + 17;
+      const cupY = Math.round(y + 15 - raise * 6);
+      // Support hand + crimson-gold saucer
+      px(ctx, cupX - 2, cupY + 4, 8, 2, '#070a12');
+      px(ctx, cupX - 1, cupY + 4, 6, 1, '#dc2626');
+      px(ctx, cupX, cupY + 5, 4, 1, '#fbbf24');
+      // Slim-waist amber glass + gleaming rim + hand
+      px(ctx, cupX, cupY - 1, 4, 5, '#070a12');
+      px(ctx, cupX + 1, cupY + 0, 2, 3, '#b45309');
+      px(ctx, cupX + 1, cupY + 1, 1, 2, '#f59e0b');
+      px(ctx, cupX, cupY - 1, 4, 1, '#fef08a');
+      px(ctx, cupX + 4, cupY + 1, 2, 2, '#fde2c8');
+      // Curling wispy white steam rising gently into the park breeze!
+      const st = sub % 12;
+      px(ctx, cupX + 1 + (st % 2), cupY - 3 - (st >> 2), 1, 2, 'rgba(248,250,252,0.84)');
+      px(ctx, cupX + 2 - (st % 2), cupY - 5 - (st >> 2), 1, 2, 'rgba(226,232,240,0.52)');
+    } else if (mode === 'point_mentor' || mode === 'motivational_salute') {
+      if (mode === 'motivational_salute' && sub < 10) {
+        // Beat 1: proud fist over crimson heart crest!
+        px(ctx, x + 7, y + 13, 3, 3, '#070a12');
+        px(ctx, x + 8, y + 14, 1, 1, '#fde2c8');
+      } else {
+        // Beat 2: commanding mentor salute / point toward Matin + golden star/laurel!
+        const pBob = Math.sin(tick * 0.3) > 0 ? 0 : -1;
+        px(ctx, x + 17, y + 12 + pBob, 7, 4, '#070a12');
+        px(ctx, x + 17, y + 13 + pBob, 4, 2, '#1e293b');
+        px(ctx, x + 21, y + 13 + pBob, 2, 2, '#fde2c8');
+        px(ctx, x + 23, y + 12 + pBob, 2, 1, '#fde2c8');
+        const sy = y + 8 + pBob - ((tick % 16) >> 2);
+        px(ctx, x + 24, sy, 1, 3, '#fbbf24');
+        px(ctx, x + 23, sy + 1, 3, 1, '#fef08a');
+        if (mode === 'motivational_salute') {
+          drawGlow(ctx, x + 24, sy + 1, 6, 'rgba(253,224,71,0.34)');
+        }
+      }
+    }
+
+    // 7. Signature Ebony-and-Gold 4-Beat Coach's Whip (smooth Bezier — open air above terrace!)
+    const whX = dir > 0 ? x + 17 : x + 2;
+    const whY = y + 15;
+    if (!busyHands) px(ctx, whX, whY, 2, 2, '#fde2c8');
+    if (whipPhase >= 0) {
+      let p0, p1, p2, p3, glowing = false, smear = false, tipSpark = false;
+      p0 = { x: whX + dir, y: whY };
+      if (whipPhase < 0.28) {
+        const t = whipPhase / 0.28;
+        p1 = { x: bx - dir * (7 + t * 5), y: by - 22 - t * 6 };
+        p2 = { x: bx - dir * (13 + t * 6), y: by - 38 - t * 4 };
+        p3 = { x: bx - dir * (4 + t * 3), y: by - 33 - t * 6 };
+        glowing = t > 0.5;
+        if (t > 0.6) {
+          px(ctx, bx - dir * 10, by - 36, 1, 1, '#fef08a');
+          px(ctx, bx - dir * 6, by - 40, 2, 1, '#ef4444');
+        }
+      } else if (whipPhase < 0.58) {
+        const t = (whipPhase - 0.28) / 0.30;
+        p1 = { x: bx + dir * 4, y: by - 33 };
+        p2 = { x: bx + dir * (10 + t * 7), y: by - 41 + t * 7 };
+        p3 = { x: bx + dir * (16 + t * 7), y: by - 29 + t * 3 };
+        glowing = true; smear = true; tipSpark = t > 0.45;
+      } else if (whipPhase < 0.82) {
+        // Reverse S-loop Snap #2!
+        const t = (whipPhase - 0.58) / 0.24;
+        p1 = { x: bx + dir * 8, y: by - 16 - t * 8 };
+        p2 = { x: bx + dir * (14 + t * 4), y: by - 36 + t * 4 };
+        p3 = { x: bx + dir * (21 - t * 4), y: by - 24 - t * 8 };
+        glowing = true; smear = t > 0.25; tipSpark = t > 0.5;
+      } else {
+        const t = (whipPhase - 0.82) / 0.18;
+        p1 = { x: bx + dir * 8, y: by - 22 + t * 7 };
+        p2 = { x: bx + dir * (15 - t * 6), y: by - 22 + t * 14 };
+        p3 = { x: bx + dir * (18 - t * 8), y: by - 14 + t * 10 };
+      }
+      drawWhipBezier(ctx, p0, p1, p2, p3, { glowing, smear, tipSpark, steps: 22 });
+    } else if (!busyHands) {
+      const swW = Math.sin(tick * 0.2) * 1.4;
+      drawWhipBezier(
+        ctx,
+        { x: whX + dir, y: whY + 1 },
+        { x: whX + dir * (4 + swW), y: whY + 5 },
+        { x: whX + dir * (3 - swW), y: whY + 11 },
+        { x: whX + dir * (7 + swW), y: whY + 8 },
+        { steps: 14, glowing: false, smear: false, tipSpark: false }
+      );
     }
   }
 
@@ -1589,6 +2219,334 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // AAA-Quality Master v2 Hero Student: Mohammad Matin Amirbiki
+  // 7 Multi-Beat 16-FPS States + dormant `panic_flinch` rig for future scene!
+  //   • study_focus   : Glowing cyan headphones, flowing stylus, focus sparks
+  //   • headphone_jam : Lo-fi beat groove, ^ ^ vibe eyes & floating ♪ ♫ notes!
+  //   • eureka_idea   : Deep thought (...) → glowing 💡 bulb + star-eyes + pump!
+  //   • check_notes   : Open sapphire-ivory textbook flipping pages w/ shimmer!
+  //   • pen_spin      : Cool 360° spinning silver-cyan pen orbit w/ trail arc!
+  //   • look_abadi    : Sneaky side-eye at Abadi + ! + giant blue sweat drop!
+  //   • coffee_sip    : Cobalt-ivory "#1" study mug w/ curling white steam!
+  //   • panic_flinch  : Pre-rigged comic > < reaction (NOT auto-played yet!)
+  // ---------------------------------------------------------------------------
+  function drawMatinAmirbiki(ctx, cx, by, tick = 0, state = null) {
+    const st = state || {};
+    const isStudying = Boolean(st.isStudying);
+    const pose = st.pose || (isStudying ? 'study_focus' : 'pen_spin');
+    const sub = typeof st.sub === 'number' ? st.sub : (tick % 48);
+    const seated = st.seated !== false;
+    const facing = typeof st.facing === 'number' ? (st.facing >= 0 ? 1 : -1) : -1;
+    const breath = Math.sin(tick * 0.19);
+
+    const isFlinch = pose === 'panic_flinch';
+    const isLook = pose === 'look_abadi';
+    const isStudy = pose === 'study_focus' || pose === 'check_notes' || pose === 'headphone_jam' || pose === 'eureka_idea';
+    const isJam = pose === 'headphone_jam';
+    const isEureka = pose === 'eureka_idea';
+    const isBook = pose === 'check_notes';
+    const isSpin = pose === 'pen_spin';
+    const isMug = pose === 'coffee_sip';
+    const blink = !isFlinch && !isJam && !(isEureka && sub >= 12 && sub <= 34) && !(isMug && sub >= 14 && sub <= 28) && ((tick + 19) % 48 < 2);
+
+    let leanX = 0;
+    let bobY = Math.round(breath * 0.6);
+    if (isFlinch) { leanX = 3; bobY = 2; }
+    else if (isLook) { leanX = sub >= 10 && sub <= 28 ? -1 : 0; bobY = sub >= 10 && sub <= 16 ? -1 : 0; }
+    else if (isJam) { bobY = (sub % 8 < 4) ? 0 : 1; leanX = (sub % 16 < 8) ? -1 : 1; }
+    else if (isBook) { bobY = (sub % 14 < 7) ? 0 : 1; }
+    else if (isEureka && sub >= 12 && sub <= 20) { bobY = -1; }
+
+    const bx = Math.round(cx + leanX);
+    const x = bx - 9;
+    const y = Math.round(by - 28 + bobY);
+
+    // 1. Dynamic Hero Aura matching current state!
+    const auraColor = isFlinch
+      ? 'rgba(251,191,36,0.36)'
+      : isEureka && sub >= 12 && sub <= 34
+      ? 'rgba(253,224,71,0.34)'
+      : isJam
+      ? 'rgba(167,139,250,0.28)'
+      : (isStudying || isStudy)
+      ? `rgba(56,189,248,${(0.22 + Math.sin(tick * 0.22) * 0.05).toFixed(2)})`
+      : 'rgba(99,102,241,0.16)';
+    drawGlow(ctx, bx, y + 12, 20, auraColor);
+    if (isStudying || isStudy) drawGlow(ctx, bx, y + 16, 12, 'rgba(251,191,36,0.12)');
+
+    if (!seated) {
+      px(ctx, cx - 8, by - 1, 16, 3, 'rgba(0,0,0,0.44)');
+      // Standing cargo joggers + crisp cobalt/ivory high-top sneakers!
+      px(ctx, x + 4, y + 21 - bobY, 4, 7, '#070a12');
+      px(ctx, x + 10, y + 21 - bobY, 4, 7, '#070a12');
+      px(ctx, x + 5, y + 21 - bobY, 2, 5, '#1e293b');
+      px(ctx, x + 11, y + 21 - bobY, 2, 5, '#1e293b');
+      px(ctx, x + 5, y + 23 - bobY, 1, 2, '#334155');
+      px(ctx, x + 11, y + 23 - bobY, 1, 2, '#334155');
+      px(ctx, x + 3, y + 26 - bobY, 5, 3, '#070a12');
+      px(ctx, x + 4, y + 27 - bobY, 3, 1, '#2563eb');
+      px(ctx, x + 4, y + 28 - bobY, 3, 1, '#f8fafc');
+      px(ctx, x + 10, y + 26 - bobY, 5, 3, '#070a12');
+      px(ctx, x + 11, y + 27 - bobY, 3, 1, '#2563eb');
+      px(ctx, x + 11, y + 28 - bobY, 3, 1, '#f8fafc');
+    }
+
+    // 2. Sculpted Cobalt-Sapphire & Ivory Varsity Bomber Hoodie Jacket
+    px(ctx, x + 1, y + 11, 16, 11, '#070a12');
+    // Ivory leather sleeves with cobalt crease + striped cuffs
+    px(ctx, x + 2, y + 12, 3, 9, '#e2e8f0');
+    px(ctx, x + 2, y + 12, 1, 8, '#cbd5e1');
+    px(ctx, x + 2, y + 19, 3, 1, '#1e3a8a');
+    px(ctx, x + 13, y + 12, 3, 9, '#e2e8f0');
+    px(ctx, x + 15, y + 12, 1, 8, '#cbd5e1');
+    px(ctx, x + 13, y + 19, 3, 1, '#1e3a8a');
+    // Cobalt wool torso + rim highlight + subtle shade
+    px(ctx, x + 4, y + 12, 10, 9, '#1e3a8a');
+    px(ctx, x + 5, y + 12, 8, 8, '#2563eb');
+    px(ctx, x + 5, y + 12, 8, 1, '#60a5fa');
+    px(ctx, x + 5, y + 18, 8, 1, '#1d4ed8');
+    // Inner dark hoodie tee + swinging drawstrings
+    const ds = Math.round(Math.sin(tick * 0.28) * 0.6);
+    px(ctx, x + 7, y + 12, 4, 8, '#0f172a');
+    px(ctx, x + 8, y + 13, 1, 3, '#f1f5f9');
+    px(ctx, x + 10 + (ds > 0 ? 0 : 0), y + 13, 1, 3, '#f1f5f9');
+    // Gold varsity collar stripe + gleaming "M" chest crest + snap buttons
+    px(ctx, x + 5, y + 11, 8, 1, '#0f172a');
+    px(ctx, x + 6, y + 11, 6, 1, '#fbbf24');
+    px(ctx, x + 11, y + 14, 2, 2, '#fbbf24');
+    px(ctx, x + 11, y + 14, 1, 1, '#fef08a');
+    px(ctx, x + 6, y + 16, 1, 1, '#e2e8f0');
+    px(ctx, x + 6, y + 18, 1, 1, '#e2e8f0');
+    px(ctx, x + 5, y + 20, 8, 1, '#0f172a');
+    px(ctx, x + 6, y + 20, 6, 1, '#e2e8f0');
+
+    // Headphones resting stylishly around neck when NOT on ears
+    if (!isStudy) {
+      px(ctx, x + 4, y + 10, 10, 2, '#070a12');
+      px(ctx, x + 4, y + 10, 3, 2, '#1e293b');
+      px(ctx, x + 11, y + 10, 3, 2, '#1e293b');
+      px(ctx, x + 5, y + 11, 1, 1, '#38bdf8');
+      px(ctx, x + 12, y + 11, 1, 1, '#38bdf8');
+    }
+
+    // 3. Sculpted Head & Expressive Anime Face
+    const hy = y + (isFlinch ? -1 : 0);
+    px(ctx, x + 7, hy + 10, 4, 2, '#c98f69');
+    px(ctx, x + 2, hy + 2, 14, 8, '#070a12');
+    px(ctx, x + 3, hy + 10, 12, 1, '#070a12'); // Crisp rounded chin!
+    px(ctx, x + 3, hy + 3, 12, 7, '#f1c29b');
+    px(ctx, x + 4, hy + 3, 10, 1, '#fde2c8');
+    px(ctx, x + 3, hy + 8, 12, 2, '#e2ac82');
+    px(ctx, x + 3, hy + 7, 2, 1, 'rgba(244,114,182,0.34)');
+    px(ctx, x + 13, hy + 7, 2, 1, 'rgba(244,114,182,0.34)');
+
+    // Fluffy layered dark-chestnut anime hair with sculpted strand texture!
+    px(ctx, x + 2, hy - 1, 14, 4, '#070a12');
+    px(ctx, x + 4, hy - 2, 10, 2, '#070a12');
+    px(ctx, x + 1, hy + 1, 2, 5, '#070a12');
+    px(ctx, x + 15, hy + 1, 2, 5, '#070a12');
+    px(ctx, x + 3, hy + 0, 12, 3, '#1f1b24');
+    px(ctx, x + 4, hy - 1, 10, 2, '#2d2430');
+    px(ctx, x + 5, hy - 1, 5, 1, '#6b5360');
+    px(ctx, x + 11, hy + 0, 3, 1, '#4f3d47');
+    px(ctx, x + 3, hy + 2, 4, 2, '#1f1b24');
+    px(ctx, x + 7, hy + 2, 2, 1, '#2d2430');
+    px(ctx, x + 12, hy + 2, 3, 2, '#1f1b24');
+    px(ctx, x + 2, hy + 2, 1, 3, '#2d2430');
+    px(ctx, x + 15, hy + 2, 1, 3, '#2d2430');
+
+    // Headphones OVER ears with pulsing cyan/violet EQ LEDs when studying/jamming!
+    if (isStudy) {
+      const glowOn = isJam ? (sub % 6 < 4) : (tick % 16 < 10);
+      const ledCol = isJam ? ((sub % 8 < 4) ? '#38bdf8' : '#a78bfa') : (glowOn ? '#38bdf8' : '#0284c7');
+      px(ctx, x + 3, hy - 2, 12, 1, '#0f172a');
+      px(ctx, x + 5, hy - 2, 8, 1, '#334155');
+      px(ctx, x + 0, hy + 3, 3, 6, '#070a12');
+      px(ctx, x + 1, hy + 4, 2, 4, '#1e293b');
+      px(ctx, x + 1, hy + 5, 1, 2, ledCol);
+      px(ctx, x + 15, hy + 3, 3, 6, '#070a12');
+      px(ctx, x + 15, hy + 4, 2, 4, '#1e293b');
+      px(ctx, x + 16, hy + 5, 1, 2, ledCol);
+      if (glowOn) {
+        drawGlow(ctx, x + 1, hy + 6, 5, isJam ? 'rgba(167,139,250,0.34)' : 'rgba(56,189,248,0.28)');
+        drawGlow(ctx, x + 17, hy + 6, 5, isJam ? 'rgba(56,189,248,0.34)' : 'rgba(56,189,248,0.28)');
+      }
+    }
+
+    // Expressive eyebrows + anime eyes across ALL states!
+    const lookingDown = isLook && sub >= 30;
+    const eyeShift = (isLook && sub >= 10 && sub <= 28) ? -1 : (isStudy ? 0 : (facing < 0 ? -1 : 0));
+    if (isFlinch) {
+      px(ctx, x + 4, hy + 5, 1, 1, '#0f172a'); px(ctx, x + 5, hy + 6, 1, 1, '#0f172a'); px(ctx, x + 4, hy + 7, 1, 1, '#0f172a');
+      px(ctx, x + 13, hy + 5, 1, 1, '#0f172a'); px(ctx, x + 12, hy + 6, 1, 1, '#0f172a'); px(ctx, x + 13, hy + 7, 1, 1, '#0f172a');
+      px(ctx, x + 7, hy + 8, 4, 2, '#7f1d1d');
+      px(ctx, x + 8, hy + 8, 2, 1, '#fca5a5');
+      px(ctx, x + 15, hy + 1 - (tick % 4), 2, 2, '#38bdf8');
+      px(ctx, x + 15, hy + 0 - (tick % 4), 1, 1, '#e0f2fe');
+    } else if (isJam || (isMug && sub >= 14 && sub <= 28)) {
+      // Blissful happy ^ ^ closed eyes!
+      px(ctx, x + 4, hy + 6, 1, 1, '#1e1b26'); px(ctx, x + 5, hy + 5, 1, 1, '#1e1b26'); px(ctx, x + 6, hy + 6, 1, 1, '#1e1b26');
+      px(ctx, x + 11, hy + 6, 1, 1, '#1e1b26'); px(ctx, x + 12, hy + 5, 1, 1, '#1e1b26'); px(ctx, x + 13, hy + 6, 1, 1, '#1e1b26');
+      px(ctx, x + 7, hy + 8, 4, 1, '#be123c');
+      px(ctx, x + 8, hy + 8, 2, 1, '#fda4af');
+    } else if (isEureka && sub >= 12 && sub <= 34) {
+      // Wide sparkling star-eyes on solving the hardest Konkoor test!
+      px(ctx, x + 4, hy + 3, 3, 1, '#1e1b26');
+      px(ctx, x + 11, hy + 3, 3, 1, '#1e1b26');
+      px(ctx, x + 4, hy + 5, 3, 2, '#f8fafc');
+      px(ctx, x + 11, hy + 5, 3, 2, '#f8fafc');
+      px(ctx, x + 5, hy + 5, 2, 2, '#2563eb');
+      px(ctx, x + 12, hy + 5, 2, 2, '#2563eb');
+      px(ctx, x + 5, hy + 5, 1, 1, '#fef08a');
+      px(ctx, x + 12, hy + 5, 1, 1, '#fef08a');
+      px(ctx, x + 7, hy + 8, 4, 2, '#7f1d1d');
+      px(ctx, x + 8, hy + 8, 2, 1, '#fca5a5');
+    } else {
+      const browUp = (isLook && sub >= 10 && sub <= 28) ? -1 : 0;
+      px(ctx, x + 4, hy + 4 + browUp, 3, 1, '#1e1b26');
+      px(ctx, x + 11, hy + 4 + browUp, 3, 1, '#1e1b26');
+      if (blink || lookingDown) {
+        px(ctx, x + 4, hy + 6, 3, 1, '#1e1b26');
+        px(ctx, x + 11, hy + 6, 3, 1, '#1e1b26');
+      } else {
+        px(ctx, x + 4, hy + 5, 3, 2, '#f8fafc');
+        px(ctx, x + 11, hy + 5, 3, 2, '#f8fafc');
+        px(ctx, x + 5 + eyeShift, hy + 5, 2, 2, '#1e3a8a');
+        px(ctx, x + 12 + eyeShift, hy + 5, 2, 2, '#1e3a8a');
+        px(ctx, x + 5 + eyeShift, hy + 6, 1, 1, '#020617');
+        px(ctx, x + 12 + eyeShift, hy + 6, 1, 1, '#020617');
+        px(ctx, x + 5, hy + 5, 1, 1, '#ffffff');
+        px(ctx, x + 12, hy + 5, 1, 1, '#ffffff');
+      }
+      if (isLook && sub >= 10 && sub <= 28) {
+        // Nervous side-smile toward Mr. Abadi!
+        px(ctx, x + 7, hy + 8, 3, 1, '#7f1d1d');
+        px(ctx, x + 10, hy + 8, 1, 1, '#d49a73');
+      } else if (isStudy) {
+        px(ctx, x + 7, hy + 8, 4, 1, '#b47d5a');
+      } else {
+        px(ctx, x + 7, hy + 8, 4, 1, '#c98f69');
+        px(ctx, x + 10, hy + 8, 1, 1, '#f8fafc');
+      }
+    }
+
+    // 4. Floating Mini-Vignettes & Multi-Beat Action Props (kept clear of top chip!)
+    if (isFlinch) {
+      px(ctx, x - 1, hy + 5, 4, 7, '#070a12');
+      px(ctx, x, hy + 6, 2, 5, '#e2e8f0');
+      px(ctx, x + 15, hy + 5, 4, 7, '#070a12');
+      px(ctx, x + 16, hy + 6, 2, 5, '#e2e8f0');
+    } else if (isJam) {
+      // Floating glowing pixel music notes ♪ ♫ rising off BOTH cyan headphones!
+      const n1 = (sub % 18) >> 1;
+      const n2 = ((sub + 9) % 18) >> 1;
+      const nx1 = x - 5, ny1 = hy + 3 - Math.min(7, n1);
+      px(ctx, nx1, ny1, 1, 4, '#38bdf8'); px(ctx, nx1 + 1, ny1, 2, 1, '#a78bfa'); px(ctx, nx1 - 1, ny1 + 3, 2, 2, '#38bdf8');
+      const nx2 = x + 20, ny2 = hy + 3 - Math.min(7, n2);
+      px(ctx, nx2, ny2, 1, 4, '#fde047'); px(ctx, nx2 + 1, ny2, 2, 1, '#fbbf24'); px(ctx, nx2 - 1, ny2 + 3, 2, 2, '#fde047');
+    } else if (isEureka) {
+      if (sub < 12) {
+        // Beat 1: deep thinking hand on chin + animated "..." dots!
+        px(ctx, x + 7, hy + 10, 3, 2, '#fde2c8');
+        const dt = (Math.floor(sub / 3) % 3) + 1;
+        for (let d = 0; d < dt; d++) px(ctx, x + 15 + d * 2, hy + 1, 1, 1, '#e0f2fe');
+      } else if (sub <= 34) {
+        // Beat 2: Bright glowing golden lightbulb 💡 popping beside head + triumphant pen fist-pump!
+        const lx = x + 19, ly = hy - 2;
+        drawGlow(ctx, lx + 1, ly + 1, 9, 'rgba(253,224,71,0.52)');
+        px(ctx, lx - 1, ly - 1, 5, 5, '#070a12');
+        px(ctx, lx, ly, 3, 3, '#fde047');
+        px(ctx, lx + 1, ly, 1, 1, '#ffffff');
+        px(ctx, lx, ly + 3, 3, 1, '#94a3b8');
+        // 4-ray radial eureka burst!
+        px(ctx, lx + 1, ly - 3, 1, 1, '#fef08a');
+        px(ctx, lx - 3, ly + 1, 1, 1, '#fef08a');
+        px(ctx, lx + 5, ly + 1, 1, 1, '#fef08a');
+        // Fist-pump pen arm connected cleanly to left ivory sleeve!
+        px(ctx, x - 1, y + 10, 3, 6, '#070a12');
+        px(ctx, x, y + 11, 2, 4, '#e2e8f0');
+        px(ctx, x, y + 9, 2, 2, '#fde2c8');
+        px(ctx, x - 1, y + 6, 1, 4, '#38bdf8');
+      } else {
+        // Beat 3: proud writing settle
+        px(ctx, x + 12, y + 17, 3, 2, '#fde2c8');
+        px(ctx, x + 14, y + 15, 1, 3, '#38bdf8');
+      }
+    } else if (isBook) {
+      // Open sapphire-ivory textbook / flashcard visibly flipping pages!
+      const lx = x + 2, ly = y + 14;
+      px(ctx, lx - 1, ly - 1, 11, 7, '#070a12');
+      px(ctx, lx, ly, 9, 5, '#1d4ed8');
+      px(ctx, lx + 1, ly, 3, 4, '#f8fafc');
+      px(ctx, lx + 5, ly, 3, 4, '#fef9c3');
+      px(ctx, lx + 4, ly, 1, 5, '#0f172a');
+      // Animated flipping white page arc
+      if (sub % 18 < 6) {
+        const fx = lx + 4 + (sub % 6 < 3 ? -1 : 1);
+        px(ctx, fx, ly - 1, 2, 4, '#ffffff');
+        px(ctx, fx, ly - 2, 1, 1, '#fde047');
+      }
+    } else if (isSpin) {
+      // Classic cool 360° pen-spin orbit right beside right hand w/ cyan motion trail!
+      const ang = sub * 0.65;
+      const ox = x + 17, oy = y + 15;
+      px(ctx, x + 14, y + 15, 3, 2, '#fde2c8');
+      const cx1 = Math.round(ox + Math.cos(ang) * 4);
+      const cy1 = Math.round(oy + Math.sin(ang) * 3);
+      const cx2 = Math.round(ox - Math.cos(ang) * 4);
+      const cy2 = Math.round(oy - Math.sin(ang) * 3);
+      // Faint trail arc
+      px(ctx, Math.round(ox + Math.cos(ang - 0.8) * 3), Math.round(oy + Math.sin(ang - 0.8) * 2), 2, 1, 'rgba(56,189,248,0.45)');
+      // Pen shaft line pixels
+      px(ctx, cx1, cy1, 1, 1, '#fef08a');
+      px(ctx, Math.round((cx1 + ox) / 2), Math.round((cy1 + oy) / 2), 1, 1, '#38bdf8');
+      px(ctx, ox, oy, 1, 1, '#e2e8f0');
+      px(ctx, Math.round((cx2 + ox) / 2), Math.round((cy2 + oy) / 2), 1, 1, '#38bdf8');
+      px(ctx, cx2, cy2, 1, 1, '#0284c7');
+    } else if (isMug) {
+      // Cute cobalt-ivory "#1" ceramic study mug held cleanly by left ivory arm w/ curling white steam!
+      const raise = (sub >= 10 && sub <= 30) ? Math.min(1, Math.min(sub - 9, 31 - sub) / 5) : 0;
+      const mx = x - 3, my = Math.round(y + 15 - raise * 5);
+      // Connecting left arm sleeve reaching smoothly to mug
+      px(ctx, x - 1, my + 2, 3, 3, '#070a12');
+      px(ctx, x, my + 3, 2, 2, '#e2e8f0');
+      px(ctx, mx - 1, my - 1, 6, 6, '#070a12');
+      px(ctx, mx, my, 4, 4, '#f8fafc');
+      px(ctx, mx, my + 1, 4, 2, '#2563eb');
+      px(ctx, mx + 1, my + 1, 1, 2, '#fbbf24');
+      px(ctx, mx - 2, my + 1, 1, 2, '#e2e8f0'); // Handle
+      px(ctx, mx + 3, my + 2, 2, 2, '#fde2c8');
+      const stp = sub % 12;
+      px(ctx, mx + 1 + (stp % 2), my - 3 - (stp >> 2), 1, 2, 'rgba(248,250,252,0.82)');
+      px(ctx, mx + 2 - (stp % 2), my - 5 - (stp >> 2), 1, 2, 'rgba(226,232,240,0.45)');
+    } else if (isLook) {
+      if (sub >= 10 && sub <= 28) {
+        // Giant nervous anime sweat drop + tiny red/gold surprise "!" pip!
+        px(ctx, x - 3, hy + 0, 1, 3, '#ef4444');
+        px(ctx, x - 3, hy + 4, 1, 1, '#fef08a');
+        px(ctx, x + 15, hy + 1 + (sub % 3), 2, 2, '#38bdf8');
+        px(ctx, x + 15, hy + 0 + (sub % 3), 1, 1, '#e0f2fe');
+      } else if (sub >= 30) {
+        // Pretends to write furiously!
+        const fw = (sub % 4 < 2) ? -1 : 2;
+        px(ctx, x + 12 + fw, y + 17, 3, 2, '#fde2c8');
+        px(ctx, x + 14 + fw, y + 15, 1, 3, '#38bdf8');
+      }
+    } else if (isStudy) {
+      // Steady flow-state writing stylus + floating cyan/gold focus pips!
+      const penMove = Math.round(Math.sin(tick * 0.45) * 1.4);
+      px(ctx, x + 12 + penMove, y + 17, 3, 2, '#fde2c8');
+      px(ctx, x + 14 + penMove, y + 15, 1, 3, '#38bdf8');
+      px(ctx, x + 14 + penMove, y + 14, 1, 1, '#fef08a');
+      const sp = tick % 20;
+      if (sp < 14) {
+        px(ctx, bx - 9 + (sp % 3), y + 10 - (sp >> 1), 1, 1, '#38bdf8');
+        px(ctx, bx + 9 - (sp % 2), y + 8 - ((sp + 5) % 10 >> 1), 1, 1, '#fde047');
+      }
+    }
+  }
+
   // Stationary Corner Motivational NPC: Mobin Piri beside the growing seed
   function drawMobinPiri(ctx, cx, by, frame = 0) {
     const wave = Math.floor(frame / 6) % 2;
@@ -1845,7 +2803,18 @@
       this.onSelectSeat = opts.onSelectSeat || (() => {});
       this.onWhipSfx = typeof opts.onWhipSfx === 'function' ? opts.onWhipSfx : null;
 
-      this.abadi = { x: 204, y: 148, targetIdx: 0, pauseFrames: 0, facing: 1, line: '', crack: false };
+      this.abadi = {
+        x: ABADI_VIP_POS.x, y: ABADI_VIP_POS.y,
+        targetIdx: 0, pauseFrames: 0, facing: 1,
+        line: '', crack: false, stationary: true, talkTick: 0,
+        mode: 'mentor_idle', sub: 0, cycleIdx: 0, tick: 0, isSpeaking: false,
+        dialogIdx: ABADI_MATIN_DIALOGUES.length ? Math.floor(Math.random() * ABADI_MATIN_DIALOGUES.length) : 0,
+        order: Array.from({ length: ABADI_MATIN_DIALOGUES.length }, (_, i) => i).sort(() => Math.random() - 0.5),
+        orderPos: 0,
+        dialogTick: 0,
+        qLine: '', mLine: '', ch: '', isFun: false, isExam: false,
+      };
+      this.matin = { pose: 'idle_chill', tick: 0, cycleIdx: 0, sub: 0 };
       this.hosseinkhani = {
         x: 354, y: 126, facing: 1, visible: false,
         mode: 'whip_combo', sub: 0, cycleIdx: 0, impact: 0, lastSfxKey: '',
@@ -1990,7 +2959,7 @@
       const placedMap = new Map();
       const isAbadi = this.parkId === 'abadi';
 
-      // Pass 0: Permanently lock Hadi Kargar to Seat 3 in Mr. Abadi's Park (overrides any saved seat!).
+      // Pass 0a: Permanently lock Hadi Kargar to Seat 3 in Mr. Abadi's Park (overrides any saved seat!).
       if (isAbadi && KARGAR_LOCKED_SEAT < seats.length) {
         const kargarUser = capped.find((u) => /کارگر|kargar/i.test(String(u.name || '')))
           || capped.find((u) => /هادی|hadi/i.test(String(u.name || '')));
@@ -2002,25 +2971,36 @@
         }
       }
 
+      // Pass 0b: Permanently lock Mohammad Matin Amirbiki to Seat 0 beside Mr. Abadi!
+      if (isAbadi && MATIN_LOCKED_SEAT < seats.length) {
+        const matinUser = capped.find((u) => !placedMap.has(u) && isMatinName(u.name));
+        if (matinUser) {
+          used.add(MATIN_LOCKED_SEAT);
+          matinUser.assignedSeat = MATIN_LOCKED_SEAT;
+          matinUser.seatLocked = true;
+          placedMap.set(matinUser, seats[MATIN_LOCKED_SEAT]);
+        }
+      }
+
       // Pass 1: Honored explicit chosen seats FIRST so nobody kicks someone off their chosen desk!
-      // Reserve KARGAR_LOCKED_SEAT strictly for Kargar in Abadi Park.
+      // Reserve KARGAR_LOCKED_SEAT & MATIN_LOCKED_SEAT strictly for their owners in Abadi Park.
       for (const u of capped) {
         if (placedMap.has(u)) continue;
         const pref = this.parkId === 'public'
           ? (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1)
           : (u.isMe ? this.mySeat : (typeof u.parkSeat === 'number' && u.parkSeat >= 0 ? u.parkSeat : -1));
-        if (isAbadi && pref === KARGAR_LOCKED_SEAT) continue;
+        if (isAbadi && (pref === KARGAR_LOCKED_SEAT || pref === MATIN_LOCKED_SEAT)) continue;
         if (pref >= 0 && pref < seats.length && !used.has(pref)) {
           used.add(pref);
           u.assignedSeat = pref;
           placedMap.set(u, seats[pref]);
         }
       }
-      // Pass 2: Place remaining users into first free desk deterministically (leaving Seat 3 reserved until last!).
+      // Pass 2: Place remaining users into first free desk deterministically (leaving BOTH VIP seats reserved!).
       for (const u of capped) {
         if (placedMap.has(u)) continue;
         for (let i = 0; i < seats.length; i++) {
-          if (isAbadi && i === KARGAR_LOCKED_SEAT) continue;
+          if (isAbadi && (i === KARGAR_LOCKED_SEAT || i === MATIN_LOCKED_SEAT)) continue;
           if (!used.has(i)) {
             used.add(i);
             u.assignedSeat = i;
@@ -2046,38 +3026,98 @@
     }
 
     _stepAbadi(placed) {
-      if (this.parkId !== 'abadi' || !placed.length) { this.abadi.line = ''; this.abadi.crack = false; return; }
-      // Keep Mr. Abadi strolling the central garden plaza, well clear of the locked VIP right terrace!
-      const patrolPool = placed.filter((p) => !isKargarName(p.user?.name) && p.seat.x < 310);
-      const list = patrolPool.length ? patrolPool : placed.filter((p) => !isKargarName(p.user?.name));
-      const poolList = list.length ? list : placed;
-      const target = poolList[this.abadi.targetIdx % poolList.length];
-      const maxTx = this.farhangian.visible ? 298 : (VW - 30);
-      const tx = Math.max(52, Math.min(maxTx, target.seat.x + (target.seat.x >= 216 ? -36 : 36)));
-      const ty = Math.max(106, Math.min(198, target.seat.y + 4));
-      if (this.abadi.pauseFrames > 0) {
-        this.abadi.pauseFrames--;
-        this.abadi.facing = target.seat.x >= this.abadi.x ? 1 : -1;
-        this.abadi.crack = (this.abadi.pauseFrames > 14 && this.abadi.pauseFrames % 6 < 3);
-        if (this.abadi.pauseFrames === 0) {
-          this.abadi.targetIdx = (this.abadi.targetIdx + 1) % poolList.length;
-          this.abadi.line = ''; this.abadi.crack = false;
-        }
-        return;
+      if (this.parkId !== 'abadi') { this.abadi.line = ''; this.abadi.crack = false; return; }
+      const ab = this.abadi;
+      // Permanently stationed next to Mohammad Matin Amirbiki on the Left VIP Stone Terrace (no patrolling!)
+      ab.stationary = true;
+      ab.x = ABADI_VIP_POS.x;
+      ab.y = ABADI_VIP_POS.y;
+      ab.facing = 1;
+      ab.tick = (ab.tick || 0) + 1;
+      const matin = placed.find((p) => isMatinName(p.user?.name));
+      const studying = Boolean(matin?.user?.isStudying);
+
+      // 16-FPS fluid Grand Mentor playlist: Counselor • English Teacher • Computer Teacher • Persian Tea!
+      const PLAYLIST = studying
+        ? [
+          { mode: 'english_chalk', len: 56 },
+          { mode: 'code_terminal', len: 60 },
+          { mode: 'konkoor_strategy', len: 54 },
+          { mode: 'coffee_tea_sip', len: 48 },
+          { mode: 'glasses_push', len: 42 },
+          { mode: 'motivational_salute', len: 44 },
+          { mode: 'mentor_idle', len: 36 },
+        ]
+        : [
+          { mode: 'code_terminal', len: 60 },
+          { mode: 'english_chalk', len: 56 },
+          { mode: 'whip_flourish', len: 52 },
+          { mode: 'konkoor_strategy', len: 54 },
+          { mode: 'coffee_tea_sip', len: 48 },
+          { mode: 'glasses_push', len: 42 },
+          { mode: 'motivational_salute', len: 44 },
+        ];
+      const cur = PLAYLIST[ab.cycleIdx % PLAYLIST.length];
+      ab.mode = cur.mode;
+      ab.sub++;
+      if (ab.sub >= cur.len) {
+        ab.sub = 0;
+        ab.cycleIdx = (ab.cycleIdx + 1) % PLAYLIST.length;
       }
-      const dx = tx - this.abadi.x, dy = ty - this.abadi.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= 4) {
-        this.abadi.x = tx; this.abadi.y = ty;
-        this.abadi.facing = target.seat.x >= tx ? 1 : -1;
-        this.abadi.pauseFrames = 32;
-        const pool = target.user.isStudying ? ABADI_LINES_STUDY : ABADI_LINES_LAZY;
-        this.abadi.line = pool[(this.frame + this.abadi.targetIdx) % pool.length];
+
+      // Module 3 English→Persian dialogues (690 pairs!) in the reserved open top-left sky stage
+      ab.talkTick = (ab.talkTick || 0) + 1;
+      if (ABADI_MATIN_DIALOGUES.length > 0 && matin) {
+        const rawIdx = (ab.order && ab.order.length === ABADI_MATIN_DIALOGUES.length)
+          ? ab.order[ab.orderPos % ab.order.length]
+          : (ab.dialogIdx % ABADI_MATIN_DIALOGUES.length);
+        const pair = ABADI_MATIN_DIALOGUES[rawIdx];
+        const isLongPair = pair.q.length > 90 || pair.a.length > 90;
+        const qEnd = isLongPair ? 60 : 46;
+        const aEnd = isLongPair ? 120 : 88;
+        const pairLen = isLongPair ? 132 : 100;
+        const phase = ab.dialogTick % pairLen;
+        ab.ch = pair.ch || 'پودمان ۳';
+        ab.isFun = Boolean(pair.fun);
+        ab.isExam = Boolean(pair.e);
+        ab.line = '';
+        ab.crack = false;
+        if (phase < qEnd) {
+          ab.qLine = pair.q;
+          ab.mLine = '';
+          ab.isSpeaking = true;
+        } else if (phase < aEnd) {
+          ab.qLine = '';
+          ab.mLine = pair.a;
+          ab.isSpeaking = false;
+        } else {
+          ab.qLine = '';
+          ab.mLine = '';
+          ab.isSpeaking = false;
+        }
+        ab.dialogTick++;
+        if (ab.dialogTick >= pairLen) {
+          ab.dialogTick = 0;
+          ab.orderPos = (ab.orderPos + 1) % ABADI_MATIN_DIALOGUES.length;
+          ab.dialogIdx = (ab.dialogIdx + 1) % ABADI_MATIN_DIALOGUES.length;
+        }
       } else {
-        this.abadi.facing = dx >= 0 ? 1 : -1;
-        this.abadi.x += (dx / dist) * 4.5;
-        this.abadi.y += (dy / dist) * 4.5;
-        this.abadi.crack = false;
+        ab.qLine = '';
+        ab.mLine = '';
+        ab.ch = '';
+        ab.isFun = false;
+        ab.isExam = false;
+        const phase = ab.talkTick % 192;
+        if (matin && phase < 72) {
+          const pool = studying ? ABADI_LINES_STUDY : ABADI_LINES_LAZY;
+          ab.line = pool[Math.floor(ab.talkTick / 192) % pool.length];
+          ab.isSpeaking = true;
+          ab.crack = !studying && ab.mode === 'whip_flourish' && ab.sub >= 14 && ab.sub <= 22;
+        } else {
+          ab.line = '';
+          ab.isSpeaking = false;
+          ab.crack = ab.mode === 'whip_flourish' && ab.sub >= 14 && ab.sub <= 22;
+        }
       }
     }
 
@@ -2213,27 +3253,29 @@
             px(ctx, s.x, s.y + 1, 1, 1, 'rgba(255,255,255,0.45)');
           } else px(ctx, s.x, s.y, 1, 1, on ? '#f8fafc' : 'rgba(255,255,255,0.38)');
         }
-        // Occasional shooting star in left-center open sky!
+        // Occasional shooting star centered nicely in open sky!
         const shT = f % 64;
         if (shT < 10) {
-          const sx = 54 + shT * 12, sy = 8 + shT * 3;
+          const sx = 160 + shT * 10, sy = 8 + shT * 3;
           px(ctx, sx, sy, 2, 1, '#ffffff');
           px(ctx, sx - 3, sy - 1, 3, 1, 'rgba(255,255,255,0.5)');
           px(ctx, sx - 6, sy - 2, 3, 1, 'rgba(255,255,255,0.22)');
         }
-        // Smooth soft halo + detailed crescent moon (left-mid sky clear of right comic stage!)
-        drawGlow(ctx, 138, 22, 24, pal.halo);
+        // Center moon right over the pergola archway in Abadi park so BOTH top-left & top-right skies stay open for dialogues!
+        const moonX = this.parkId === 'abadi' ? 217 : 138;
+        drawGlow(ctx, moonX, 22, 24, pal.halo);
         const moonRows = [
           '   #####  ', '  ######  ', ' ######   ', ' #####    ', ' #####    ',
           ' #####    ', ' ######   ', ' #######  ', '  ######  ', '   ####   ',
         ];
         moonRows.forEach((row, ry) => {
-          for (let rx = 0; rx < row.length; rx++) if (row[rx] === '#') px(ctx, 133 + rx, 17 + ry, 1, 1, ry < 2 ? '#ffffff' : pal.celestial);
+          for (let rx = 0; rx < row.length; rx++) if (row[rx] === '#') px(ctx, moonX - 5 + rx, 17 + ry, 1, 1, ry < 2 ? '#ffffff' : pal.celestial);
         });
       } else {
-        // Sun (left-mid open sky so right comic stage stays airy!) + smooth glow + 3 parallax clouds
-        drawGlow(ctx, 138, 24, 30, pal.halo);
-        drawSoftDisc(ctx, 138, 24, 9, pal.celestial);
+        // Center sun right over the pergola archway in Abadi park so BOTH dialogue skies stay wide open!
+        const sunX = this.parkId === 'abadi' ? 217 : 138;
+        drawGlow(ctx, sunX, 24, 30, pal.halo);
+        drawSoftDisc(ctx, sunX, 24, 9, pal.celestial);
         const c1 = ((40 + Math.floor(f / 5)) % (VW + 60)) - 30;
         const c2 = ((220 + Math.floor(f / 9)) % (VW + 60)) - 30;
         const c3 = ((340 + Math.floor(f / 12)) % (VW + 60)) - 30;
@@ -2289,11 +3331,13 @@
         px(ctx, 198, 74, 38, VH - 74, pal.path);
         px(ctx, 168, 118, 98, 36, pal.pathEdge);
         px(ctx, 170, 120, 94, 32, pal.path);
-        // Connecting horizontal cobblestone walkway into the VIP Trio Terrace!
+        // Connecting horizontal cobblestone walkways into BOTH VIP Terraces!
+        px(ctx, 132, 124, 38, 16, pal.pathEdge);
+        px(ctx, 132, 126, 38, 12, pal.path);
         px(ctx, 266, 124, 62, 16, pal.pathEdge);
         px(ctx, 266, 126, 62, 12, pal.path);
-        // Stepping stones toward Mobin Piri's left seed garden!
-        for (const [sx, sy] of [[156, 134], [140, 138], [122, 146], [62, 174], [46, 178]]) {
+        // Stepping stones toward Mobin Piri's lower-left seed garden!
+        for (const [sx, sy] of [[116, 162], [102, 172], [86, 184], [68, 196], [56, 204]]) {
           px(ctx, sx, sy, 8, 5, pal.pathEdge);
           px(ctx, sx + 1, sy + 1, 6, 3, pal.pathHi);
         }
@@ -2307,6 +3351,39 @@
             px(ctx, sx, sy, 7, 4, pal.pathHi);
           }
         }
+
+        // Dedicated Raised LEFT VIP Stone Terrace for [آقای ابدی (40,124)] ↔ [🔒 Matin @ Seat 0 (96,124)]!
+        // Generous open space left inside & directly above in top-left sky for future custom dialogues!
+        px(ctx, 12, 100, 120, 50, '#2a2232');
+        px(ctx, 14, 102, 116, 44, pal.pathEdge);
+        px(ctx, 16, 103, 112, 41, pal.path);
+        for (let sy = 105; sy < 143; sy += 7) {
+          for (let sx = 18 + ((sy / 7) % 2) * 6; sx < 120; sx += 13) {
+            px(ctx, sx, sy, 10, 5, pal.pathHi);
+          }
+        }
+        // Subtle royal crimson-and-gold Persian runner mat beneath Abadi & Matin's private corner!
+        px(ctx, 24, 117, 94, 16, '#450a0a');
+        px(ctx, 25, 118, 92, 14, '#7f1d1d');
+        px(ctx, 27, 119, 88, 1, 'rgba(251,191,36,0.55)');
+        px(ctx, 27, 130, 88, 1, 'rgba(251,191,36,0.55)');
+        for (let rx = 31; rx < 110; rx += 9) px(ctx, rx, 124, 3, 2, 'rgba(251,191,36,0.35)');
+        // Drop shadow + crimson-gold trim echoing the right VIP terrace
+        px(ctx, 12, 148, 120, 3, '#1e1b2e');
+        px(ctx, 14, 146, 116, 2, '#991b1b');
+        px(ctx, 16, 146, 112, 1, '#fbbf24');
+        // Twin warm stone lanterns flanking the Left VIP Terrace!
+        for (const [tx, ty] of [[20, 106], [124, 106]]) {
+          px(ctx, tx - 2, ty - 7, 5, 8, '#334155');
+          px(ctx, tx - 4, ty - 9, 9, 2, '#475569');
+          px(ctx, tx - 1, ty - 6, 3, 3, '#fef08a');
+          if (pal.isNight) drawGlow(ctx, tx, ty - 5, 12, 'rgba(253,224,71,0.28)');
+          px(ctx, tx - 3, ty + 1, 7, 2, '#1e293b');
+        }
+        // Golden VIP border halo beneath Matin's locked Seat 0!
+        px(ctx, 76, 116, 40, 16, 'rgba(245,158,11,0.22)');
+        px(ctx, 76, 116, 40, 1, 'rgba(251,191,36,0.62)');
+        px(ctx, 76, 131, 40, 1, 'rgba(251,191,36,0.62)');
 
         // Dedicated Raised VIP Stone Terrace on the right corner for [Hosseinkhani] → [🔒 Kargar] ← [Ostade Farhangian]!
         px(ctx, 326, 102, 146, 52, '#2a2232');
@@ -2359,9 +3436,9 @@
           px(ctx, lx, 61 + sag, 2, 2, lc);
         }
 
-        // Storytelling Props: Bulletin board + cozy wooden bench!
-        drawBulletinBoard(ctx, 114, 86);
-        drawBench(ctx, 316, 86);
+        // Storytelling Props: Bulletin board + cozy wooden bench clear of Seat 2 & BOTH VIP terraces!
+        drawBulletinBoard(ctx, 310, 86);
+        drawBench(ctx, 344, 86);
 
         // Grand Stone-Ring Campfire in the central plaza
         const fx = 217, fy = 136;
@@ -2420,14 +3497,18 @@
         drawBench(ctx, 356, 86);
       }
 
-      // 5. Lush Pine + Blossom Corner Framing Trees across 480×236
+      // 5. Lush Pine + Blossom Corner Framing Trees across 480×236 (clear of Left VIP Terrace in Abadi Park!)
       drawCherryTree(ctx, 22, 86, pal, sway);
       drawPine(ctx, 46, 82, pal, 0, 0.95);
       drawPine(ctx, 456, 86, pal, sway, 0.95);
       drawCherryTree(ctx, 468, 98, pal, sway);
-      drawPine(ctx, 16, 128, pal, sway, 0.85);
+      if (this.parkId === 'public') {
+        drawPine(ctx, 16, 128, pal, sway, 0.85);
+        drawCherryTree(ctx, 26, 224, pal, sway);
+      } else {
+        drawCherryTree(ctx, 16, 226, pal, sway);
+      }
       drawPine(ctx, 466, 198, pal, sway, 0.9);
-      drawCherryTree(ctx, 26, 224, pal, sway);
 
       // Scattered cozy wildflowers across the expanded meadow
       for (const [fx, fy, fc] of [[104, 86, '#fde047'], [304, 88, '#f472b6'], [246, 192, '#f8fafc'], [68, 220, '#fde047'], [326, 224, '#a78bfa'], [162, 224, '#fb7185'], [314, 186, '#fde047'], [438, 174, '#f472b6'], [138, 192, '#bae6fd']]) {
@@ -2440,9 +3521,9 @@
       const { placed } = this._assignSeats(seats);
       if (this._lastLogicFrame !== this.frame) {
         this._lastLogicFrame = this.frame;
-        this._stepAbadi(placed);
         this._stepFarhangian(placed);
       }
+      this._stepAbadi(placed);
       this._stepHosseinkhani(placed);
       const seatToUser = new Map(placed.map((p) => [p.seat.id, p.user]));
       const orderedSeats = seats.slice().sort((a, b) => a.y - b.y);
@@ -2463,11 +3544,47 @@
         }
         const userAllowPet = Number(user.allowedPetId) || 0;
         const resolvedAvatar = user.avatar || defaultAvatarFor(user.name);
-        drawCharacter(ctx, seat.x, seat.y + 4, resolvedAvatar, {
-          frame: f, seed: seat.id, seated: true, isStudying: Boolean(user.isStudying), dim: !user.isStudying,
-          isKing: user.rank === 1 && (user.todayMinutes || 0) > 0, isRival: Boolean(user.isRival), outline: pal.outline,
-          allowPetId: userAllowPet, hidePet: true,
-        });
+        const isMatinHero = this.parkId === 'abadi' && seat.id === MATIN_LOCKED_SEAT && isMatinName(user.name);
+        if (isMatinHero) {
+          // 16-FPS Master v2 hero playlist (NO Abadi whip-hit animation yet!)
+          this.matin.tick = (this.matin.tick || 0) + 1;
+          const mStudy = Boolean(user.isStudying);
+          const mList = mStudy
+            ? [
+              { pose: 'study_focus', len: 52 },
+              { pose: 'headphone_jam', len: 46 },
+              { pose: 'eureka_idea', len: 44 },
+              { pose: 'check_notes', len: 44 },
+              { pose: 'coffee_sip', len: 44 },
+            ]
+            : [
+              { pose: 'pen_spin', len: 46 },
+              { pose: 'look_abadi', len: 44 },
+              { pose: 'coffee_sip', len: 44 },
+              { pose: 'headphone_jam', len: 42 },
+              { pose: 'check_notes', len: 40 },
+            ];
+          const mCur = mList[this.matin.cycleIdx % mList.length];
+          this.matin.pose = mCur.pose;
+          this.matin.sub++;
+          if (this.matin.sub >= mCur.len) {
+            this.matin.sub = 0;
+            this.matin.cycleIdx = (this.matin.cycleIdx + 1) % mList.length;
+          }
+          drawMatinAmirbiki(ctx, seat.x, seat.y + 4, this.animTick, {
+            isStudying: mStudy,
+            pose: this.matin.pose,
+            sub: this.matin.sub,
+            seated: true,
+            facing: -1,
+          });
+        } else {
+          drawCharacter(ctx, seat.x, seat.y + 4, resolvedAvatar, {
+            frame: f, seed: seat.id, seated: true, isStudying: Boolean(user.isStudying), dim: !user.isStudying,
+            isKing: user.rank === 1 && (user.todayMinutes || 0) > 0, isRival: Boolean(user.isRival), outline: pal.outline,
+            allowPetId: userAllowPet, hidePet: true,
+          });
+        }
         drawDesk(ctx, seat.x, seat.y, { pal, empty: false, rank: user.rank || 0, isStudying: Boolean(user.isStudying), isMe: Boolean(user.isMe), goalPct: this.goalPct, frame: f });
         const safeUserAvatar = clampAvatar(resolvedAvatar, userAllowPet);
         if (safeUserAvatar.pet > 0) {
@@ -2485,11 +3602,11 @@
 
       // Boss NPC Mr. Abadi & lovable Dini teacher Ostade Farhangian (Abadi Park ONLY!)
       if (this.parkId === 'abadi') {
-        drawMrAbadi(ctx, this.abadi.x, this.abadi.y, f, this.abadi.crack, this.abadi.facing);
+        drawMrAbadi(ctx, this.abadi.x, this.abadi.y, f, this.abadi.crack, this.abadi.facing, this.abadi.stationary, this.abadi);
         this.hitBoxes.push({
           kind: 'user',
-          user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'ناظر پارک با شلاق!', todayMinutes: 0, lessonsText: 'حواسش به همه دانش‌آموزای کلاس هست 😄', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
-          x: this.abadi.x - 10, y: this.abadi.y - 24, w: 20, h: 26,
+          user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'مشاور کنکور • دبیر انگلیسی و کامپیوتر', todayMinutes: 0, lessonsText: 'ثابت در جایگاه ویژه کنار محمد متین امیربیکی — مشاور، معلم انگلیسی و کامپیوتر کلاس! 💻🇬🇧🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
+          x: this.abadi.x - 12, y: this.abadi.y - 30, w: 24, h: 32,
         });
         if (this.hosseinkhani.visible) {
           drawMrHosseinkhani(ctx, this.hosseinkhani.x, this.hosseinkhani.y, this.animTick, this.hosseinkhani.facing, this.hosseinkhani);
@@ -2516,8 +3633,8 @@
             x: this.farhangian.x - 10, y: this.farhangian.y - 25, w: 20, h: 27,
           });
         }
-        // Stationary corner motivational NPC: Mobin Piri next to the growing seed (far-left clearing!)
-        const mx = 28, my = 182;
+        // Stationary corner motivational NPC: Mobin Piri next to the growing seed (lower-left clearing below VIP Terrace!)
+        const mx = 42, my = 208;
         drawMobinPiri(ctx, mx, my, f);
         this.hitBoxes.push({
           kind: 'user',
@@ -2595,6 +3712,8 @@
         if (hs) {
           const hLabel = (this.parkId === 'abadi' && hs.id === KARGAR_LOCKED_SEAT)
             ? 'میز ۴ • رزرو کارگر و استاد'
+            : (this.parkId === 'abadi' && hs.id === MATIN_LOCKED_SEAT)
+            ? 'میز ۱ • رزرو آقای ابدی و امیربیکی'
             : `بشین • میز ${fa(hs.id + 1)}`;
           parts.push(`<div class="pk-ov-hover" style="left:${clampPct((hs.x / VW) * 100, 10, 90).toFixed(2)}%;top:${pctY(hs.y - 16)}%;">${hLabel}</div>`);
         }
@@ -2607,10 +3726,12 @@
           Math.abs(seat.x - this.farhangian.kargarX) < 1 &&
           Math.abs(seat.y - this.farhangian.kargarY) < 1
         );
+        const isMatinSeat = Boolean(this.parkId === 'abadi' && seat.id === MATIN_LOCKED_SEAT && isMatinName(user.name));
+        const isVipSeat = isKargarSeat || isMatinSeat;
         const nameCls = `pk-ov-badge${user.isStudying ? ' is-studying' : ''}${user.isMe || this.selectedName === user.name ? ' is-me' : ''}`;
-        const nameLeft = clampPct((seat.x / VW) * 100, 8, 92).toFixed(2);
-        const nameTop = pctY(isKargarSeat ? seat.y + 13 : Math.min(VH - 7, seat.y + 11.5));
-        const displayLabel = isKargarSeat ? `🔒 ${String(user.name || '').trim()}` : String(user.name || '').trim();
+        const nameLeft = clampPct((seat.x / VW) * 100, isMatinSeat ? 14 : 8, 92).toFixed(2);
+        const nameTop = pctY(isVipSeat ? seat.y + 13 : Math.min(VH - 12, seat.y + 10.5));
+        const displayLabel = isVipSeat ? `🔒 ${String(user.name || '').trim()}` : String(user.name || '').trim();
         parts.push(`<div class="${nameCls}" data-ov="badge" style="left:${nameLeft}%;top:${nameTop}%;">${esc(displayLabel)}</div>`);
 
         const faTime = user.isStudying
@@ -2624,13 +3745,31 @@
           ? ['مکث', user.activeLesson, faTime].filter(Boolean).join(' • ')
           : faTime;
         if (topLabel) {
-          const topY = isKargarSeat ? seat.y - 40 : seat.y - 29;
+          const topY = isVipSeat ? seat.y - 40 : seat.y - 29;
           const topCls = `pk-ov-top${user.isStudying ? ' is-studying' : ''}`;
           parts.push(`<div class="${topCls}" data-ov="top" style="left:${clampPct((seat.x / VW) * 100, 9, 91).toFixed(2)}%;top:${pctY(topY)}%;">${esc(topLabel)}</div>`);
         }
       }
 
-      const placeBubble = ({ cls, text, speaker = '', anchorVx, bottomVy, topVy = null, lockRight = false, lockLeft = false }) => {
+      const fmtRichText = (raw) => {
+        const s = String(raw || '').trim();
+        const pureEn = s.match(/^`([^`]+)`([؟?!]?)$/);
+        if (pureEn) {
+          const en = pureEn[1];
+          const punc = pureEn[2] === '؟' ? '?' : pureEn[2];
+          return `<span dir="ltr" class="pk-en pk-en-full">${esc(en.replace(/\.$/, '') + (punc || (en.endsWith('.') ? '.' : '')))}</span>`;
+        }
+        const cleaned = s.replace(/\.`([؟?!])/g, '`$1');
+        const parts = cleaned.split(/(`[^`]+`)/g);
+        return parts.map((seg) => {
+          if (seg.length >= 2 && seg.startsWith('`') && seg.endsWith('`')) {
+            return `<bdi dir="ltr" class="pk-en">${esc(seg.slice(1, -1))}</bdi>`;
+          }
+          return esc(seg);
+        }).join('');
+      };
+
+      const placeBubble = ({ cls, text, speaker = '', anchorVx, bottomVy, topVy = null, lockRight = false, lockLeft = false, rich = false, extraCls = '' }) => {
         const axPct = (anchorVx / VW) * 100;
         const below = topVy !== null;
         const vStyle = below
@@ -2655,27 +3794,57 @@
           tailLeft = '50%';
         }
         const pillHtml = speaker ? `<span class="pk-ov-pill">${esc(speaker)}</span>` : '';
+        const bodyHtml = rich ? fmtRichText(text) : esc(text);
         parts.push(
-          `<div class="pk-ov-bubble ${cls}${speaker ? ' with-pill' : ''}${below ? ' is-below' : ''}" data-ov="bubble" style="${posStyle}">` +
-          `${pillHtml}${esc(text)}` +
+          `<div class="pk-ov-bubble ${cls}${extraCls ? ' ' + extraCls : ''}${speaker ? ' with-pill' : ''}${below ? ' is-below' : ''}" data-ov="bubble" style="${posStyle}">` +
+          `${pillHtml}${bodyHtml}` +
           `<span class="pk-ov-tail" style="left:${tailLeft};"></span></div>`
         );
       };
 
       if (this.parkId === 'abadi') {
-        // Mr. Abadi crisp badge & smart non-clashing bubble (kept inside left-center plaza!)
+        // Left VIP Terrace Duo: [آقای ابدی (40,124)] ↔ [🔒 Matin (96,124)] — 690 Module 3 EN→FA dialogues in top-left sky!
         const ax = Math.round(this.abadi.x);
         const ay = Math.round(this.abadi.y);
-        parts.push(`<div class="pk-ov-npc abadi" data-ov="npc" style="left:${clampPct((ax / VW) * 100, 7, 65).toFixed(2)}%;top:${pctY(ay + 9)}%;">آقای ابدی</div>`);
-        if (this.abadi.line) {
-          const abBelow = ay < 126;
-          const abAnchorVx = this.farhangian.visible ? Math.min(242, ax) : ax;
+        const matinSeat = (this.parkId === 'abadi') ? SEATS_ABADI[MATIN_LOCKED_SEAT] : null;
+        const mxAnchor = matinSeat ? Math.round(matinSeat.x) : 96;
+        parts.push(`<div class="pk-ov-npc abadi" data-ov="npc" style="left:${clampPct((ax / VW) * 100, 6.2, 16).toFixed(2)}%;top:${pctY(ay + 13)}%;">آقای ابدی</div>`);
+        const leftSkyBottomVy = 62;
+        if (this.abadi.qLine) {
+          const qLen = this.abadi.qLine.length;
+          const qCls = qLen > 125 ? 'is-xlong' : (qLen > 75 ? 'is-long' : '');
+          const tagSuffix = this.abadi.isFun ? ' 😄' : '';
           placeBubble({
-            cls: 'abadi',
+            cls: 'abadi-sky',
+            text: this.abadi.qLine,
+            speaker: `آقای ابدی • ${this.abadi.ch}${tagSuffix}`,
+            anchorVx: ax,
+            bottomVy: leftSkyBottomVy,
+            lockLeft: true,
+            rich: true,
+            extraCls: qCls,
+          });
+        } else if (this.abadi.mLine) {
+          const mLen = this.abadi.mLine.length;
+          const mCls = mLen > 125 ? 'is-xlong' : (mLen > 75 ? 'is-long' : '');
+          placeBubble({
+            cls: 'matin-sky',
+            text: this.abadi.mLine,
+            speaker: `محمد متین امیربیکی • ${this.abadi.ch}`,
+            anchorVx: mxAnchor,
+            bottomVy: leftSkyBottomVy,
+            lockLeft: true,
+            rich: true,
+            extraCls: mCls,
+          });
+        } else if (this.abadi.line) {
+          placeBubble({
+            cls: 'abadi-sky',
             text: this.abadi.line,
-            anchorVx: abAnchorVx,
-            bottomVy: Math.max(46, ay - 26),
-            topVy: abBelow ? Math.min(182, ay + 19) : null,
+            speaker: 'آقای ابدی',
+            anchorVx: ax,
+            bottomVy: leftSkyBottomVy,
+            lockLeft: true,
           });
         }
 
@@ -2725,9 +3894,9 @@
           }
         }
 
-        // 3) Mobin Piri far-left corner badge & bubble
-        const mx = 28;
-        const my = 182;
+        // 3) Mobin Piri lower-left corner badge & bubble (below Left VIP Terrace, well clear of Seat 4 & Seat 6!)
+        const mx = 42;
+        const my = 208;
         parts.push(`<div class="pk-ov-npc mobin" data-ov="npc" style="left:${clampPct((mx / VW) * 100, 6, 90).toFixed(2)}%;top:${pctY(my + 9)}%;">مبین پیری</div>`);
         const mobinPhase = f % 48;
         if (mobinPhase < 34) {
@@ -2818,7 +3987,8 @@
 
   window.PixelPark = {
     PixelPark, renderAvatarPreview, renderPetPreview, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
-    KARGAR_LOCKED_SEAT, isKargarName, drawMrHosseinkhani, HOSSEINKHANI_FIXED_TEXT,
+    KARGAR_LOCKED_SEAT, isKargarName, MATIN_LOCKED_SEAT, isMatinName, ABADI_MATIN_DIALOGUES,
+    drawMrAbadi, drawMatinAmirbiki, drawMrHosseinkhani, HOSSEINKHANI_FIXED_TEXT,
     SKINS, SKIN_LABELS, HAIR_STYLES, HAIR_COLORS, HAIR_COLOR_LABELS,
     OUTFITS, OUTFIT_LABELS, OUTFIT_STYLES, EYE_STYLES, ACCESSORIES, PETS, PETS_LOCKED,
   };

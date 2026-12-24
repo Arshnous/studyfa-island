@@ -1418,7 +1418,26 @@ kbd {
   white-space: nowrap;
 }
 .pk-ov-bubble.abadi { background: rgba(254, 243, 199, 0.97); border: 1.4px solid #92400e; color: #451a03; font-size: 9.2px; line-height: 1.32; padding: 3.5px 7px; max-width: 28%; z-index: 11; }
-.pk-ov-bubble.mobin { background: rgba(4, 47, 46, 0.96); border: 1.2px solid #2dd4bf; color: #ccfbf1; font-size: 9.2px; padding: 2.5px 7px; max-width: 22%; }
+.pk-ov-bubble.abadi-sky { background: rgba(255, 250, 235, 0.98); border: 1.4px solid #991b1b; color: #450a0a; max-width: 41%; z-index: 14; }
+.pk-ov-bubble.abadi-sky .pk-ov-pill { background: #7f1d1d; border: 1px solid #fbbf24; color: #fef08a; }
+.pk-ov-bubble.matin-sky { background: rgba(239, 246, 255, 0.98); border: 1.4px solid #1d4ed8; color: #172554; max-width: 41%; z-index: 14; }
+.pk-ov-bubble.matin-sky .pk-ov-pill { background: #1e3a8a; border: 1px solid #38bdf8; color: #e0f2fe; }
+.pk-ov-bubble.is-long { font-size: 8.6px; line-height: 1.28; padding: 3.5px 7px; padding-top: 7.5px; max-width: 42%; }
+.pk-ov-bubble.is-xlong { font-size: 7.6px; line-height: 1.22; padding: 3px 6.5px; padding-top: 7px; max-width: 43%; }
+.pk-ov-bubble .pk-en {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-weight: 800;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 0.95em;
+}
+.pk-ov-bubble.abadi-sky .pk-en { background: rgba(153, 27, 27, 0.11); color: #7f1d1d; }
+.pk-ov-bubble.matin-sky .pk-en { background: rgba(29, 78, 216, 0.11); color: #1e3a8a; }
+.pk-ov-bubble.is-xlong .pk-en { background: rgba(153, 27, 27, 0.06); padding: 0 2px; }
+.pk-ov-bubble .pk-en-full { display: block; text-align: left; background: transparent !important; padding: 0; }
+.pk-ov-bubble.mobin { background: rgba(4, 47, 46, 0.96); border: 1.2px solid #2dd4bf; color: #ccfbf1; font-size: 8.8px; padding: 2.5px 6px; max-width: 19%; }
 .pk-ov-bubble.farh { background: rgba(255, 253, 245, 0.98); border: 1.4px solid #0f766e; color: #064e3b; max-width: 44%; z-index: 14; }
 .pk-ov-bubble.farh .pk-ov-pill { background: #065f46; border: 1px solid #0f766e; color: #fef08a; }
 .pk-ov-bubble.kargar { background: rgba(240, 249, 255, 0.98); border: 1.4px solid #0284c7; color: #0c4a6e; max-width: 44%; z-index: 14; }

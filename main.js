@@ -102,7 +102,65 @@ let socialCache = {
   lastSocialSyncAt: 0,
 };
 
-let pendingFinishedSession = null; // { lesson, seconds, finishedAt }
+const TEHRAN_OFFSET_MS = 3.5 * 3600 * 1000; // Iran Standard Time (UTC+03:30, no DST since 2022)
+
+function getTehranNow(nowMs = Date.now(), offsetDays = 0) {
+  return new Date(Number(nowMs) + TEHRAN_OFFSET_MS + offsetDays * 86400000);
+}
+
+function maxPossibleSecToday(nowMs = Date.now()) {
+  const t = getTehranNow(nowMs);
+  return Math.min(86400, t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds() + 60);
+}
+
+function parseRowTimestampMs(raw) {
+  if (!raw) return NaN;
+  if (raw instanceof Date) return raw.getTime();
+  const s = String(raw).trim();
+  if (!s) return NaN;
+  if (/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}/.test(s)) {
+    const iso = s.replace(' ', 'T') + (s.length <= 16 ? ':00' : '') + '+03:30';
+    const ms = Date.parse(iso);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? NaN : ms;
+}
+
+function isImpossibleTodayRow(row, refNowMs = Date.now()) {
+  const mins = Number(row?.todayMinutes) || 0;
+  if (mins <= 0) return false;
+  if (mins > 1440) return true;
+  const rowMs = parseRowTimestampMs(row?.updatedAt);
+  if (!Number.isNaN(rowMs)) {
+    const rowT = getTehranNow(rowMs);
+    const refT = getTehranNow(refNowMs);
+    const sameTehranDay =
+      rowT.getUTCFullYear() === refT.getUTCFullYear() &&
+      rowT.getUTCMonth() === refT.getUTCMonth() &&
+      rowT.getUTCDate() === refT.getUTCDate();
+    if (sameTehranDay) {
+      const rowElapsedMin = rowT.getUTCHours() * 60 + rowT.getUTCMinutes() + 2;
+      if (mins > rowElapsedMin) return true;
+    }
+  }
+  const nowMaxMin = Math.ceil(maxPossibleSecToday(refNowMs) / 60) + 1;
+  return mins > nowMaxMin;
+}
+
+function normLessonKey(name) {
+  return String(name || '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+    .replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+let activeSessionTrack = null; // { key, lessonNorm, baseServerSec, baseLessonSec, hadFreshStats, hadServerSec, lastSec, coldStarted }
+let pendingFinishedSession = null; // { lesson, lessonNorm, seconds, finishedAt, baseServerSec, baseLessonSec }
 
 function parseTimerClockSeconds(timerText) {
   const s = String(timerText || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
@@ -342,9 +400,210 @@ function loadConfig() {
 }
 
 function todayKey(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const t = getTehranNow(Date.now(), offsetDays);
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+function capLessonsMap(mapObj, maxTotalSec) {
+  const cap = Math.max(0, Math.round(Number(maxTotalSec) || 0));
+  if (cap === 0) return {};
+  const clean = {};
+  for (const [k, v] of Object.entries(mapObj || {})) {
+    const sec = Math.max(0, Math.round(Number(v) || 0));
+    if (isCleanLesson(k) && sec > 0) clean[k] = Math.min(sec, cap);
+  }
+  const sum = Object.values(clean).reduce((s, v) => s + v, 0);
+  if (sum > cap + 60) {
+    const ratio = cap / sum;
+    for (const k of Object.keys(clean)) {
+      clean[k] = Math.floor(clean[k] * ratio);
+    }
+  }
+  return clean;
+}
+
+function ensureTehranCacheFresh(tk) {
+  if (socialCache.todayDateKey && socialCache.todayDateKey !== tk) {
+    socialCache.todayDateKey = tk;
+    socialCache.todaySeconds = 0;
+    socialCache.todayText = '';
+    socialCache.todayByLesson = {};
+    socialCache.statsTodaySyncedAt = 0;
+    pendingFinishedSession = null;
+    activeSessionTrack = null;
+  }
+}
+
+function lookupServerLessonSec(byLessonObj, lessonName) {
+  const target = normLessonKey(lessonName);
+  if (!target || !byLessonObj || typeof byLessonObj !== 'object') return 0;
+  let total = 0;
+  for (const [k, v] of Object.entries(byLessonObj)) {
+    if (isCleanLesson(k) && normLessonKey(k) === target) {
+      total += Math.max(0, Number(v) || 0);
+    }
+  }
+  return total;
+}
+
+function computeUncountedLiveSession(key, serverTodaySec, maxSecToday, hasFreshServerStats) {
+  const liveActiveSec = (liveState.timerRunning || liveState.timerPaused)
+    ? Math.min(maxSecToday, parseTimerClockSeconds(liveState.timerText))
+    : 0;
+  const liveActiveLesson = isCleanLesson(liveState.activeLesson) ? String(liveState.activeLesson).trim() : '';
+  const liveNorm = normLessonKey(liveActiveLesson);
+
+  if (liveActiveSec <= 0) {
+    activeSessionTrack = null;
+    return { uncountedSec: 0, liveActiveLesson, rawLiveSec: 0 };
+  }
+
+  const serverLessonSec = hasFreshServerStats ? lookupServerLessonSec(socialCache.todayByLesson, liveActiveLesson) : 0;
+  const isNewSession =
+    !activeSessionTrack ||
+    activeSessionTrack.key !== key ||
+    (liveNorm && activeSessionTrack.lessonNorm && liveNorm !== activeSessionTrack.lessonNorm) ||
+    liveActiveSec + 30 < activeSessionTrack.lastSec;
+
+  if (isNewSession) {
+    activeSessionTrack = {
+      key,
+      lessonNorm: liveNorm,
+      baseServerSec: serverTodaySec,
+      baseLessonSec: serverLessonSec,
+      hadFreshStats: hasFreshServerStats,
+      hadServerSec: serverTodaySec > 0,
+      lastSec: liveActiveSec,
+      coldStarted: liveActiveSec >= 120,
+    };
+  } else {
+    if (!activeSessionTrack.lessonNorm && liveNorm) activeSessionTrack.lessonNorm = liveNorm;
+    if (!activeSessionTrack.hadFreshStats && hasFreshServerStats) {
+      activeSessionTrack.hadFreshStats = true;
+      activeSessionTrack.hadServerSec = serverTodaySec > 0;
+      activeSessionTrack.baseServerSec = serverTodaySec;
+      activeSessionTrack.baseLessonSec = serverLessonSec;
+    } else if (!activeSessionTrack.hadServerSec && serverTodaySec > 0) {
+      activeSessionTrack.hadServerSec = true;
+      activeSessionTrack.baseServerSec = serverTodaySec;
+    }
+    activeSessionTrack.lastSec = Math.max(activeSessionTrack.lastSec, liveActiveSec);
+  }
+
+  const baseSrv = Math.max(0, Number(activeSessionTrack.baseServerSec) || 0);
+  const baseLsn = Math.max(0, Number(activeSessionTrack.baseLessonSec) || 0);
+  const serverDelta = Math.max(0, serverTodaySec - baseSrv);
+  const lessonDelta = hasFreshServerStats ? Math.max(0, serverLessonSec - baseLsn) : 0;
+  const absorbThreshold = Math.max(30, liveActiveSec - 90);
+  const hasLessonRows = hasFreshServerStats && Object.keys(socialCache.todayByLesson || {}).length > 0;
+
+  // If Studyfa already absorbed this live session, NEVER add it a second time!
+  if (hasLessonRows && liveNorm) {
+    if (lessonDelta >= absorbThreshold && serverTodaySec >= Math.max(0, liveActiveSec - 90)) {
+      return { uncountedSec: 0, liveActiveLesson, rawLiveSec: liveActiveSec };
+    }
+  } else if (serverDelta >= absorbThreshold && serverTodaySec >= Math.max(0, liveActiveSec - 90)) {
+    return { uncountedSec: 0, liveActiveLesson, rawLiveSec: liveActiveSec };
+  }
+
+  // Cold-start protection: app opened mid-session/paused after Studyfa already recorded this exact lesson block.
+  if (activeSessionTrack.coldStarted && hasFreshServerStats && liveNorm && serverLessonSec > 0) {
+    const exactMatch = Math.abs(serverLessonSec - liveActiveSec) <= 90;
+    const exceedsDay = serverTodaySec + liveActiveSec > maxSecToday;
+    if (exceedsDay && serverLessonSec >= Math.max(60, liveActiveSec - 120)) {
+      return { uncountedSec: 0, liveActiveLesson, rawLiveSec: liveActiveSec };
+    }
+    if (exactMatch && !liveState.timerRunning && liveState.timerPaused) {
+      return { uncountedSec: 0, liveActiveLesson, rawLiveSec: liveActiveSec };
+    }
+  }
+
+  const cappedUncounted = Math.min(liveActiveSec, Math.max(0, maxSecToday - serverTodaySec));
+  return { uncountedSec: cappedUncounted, liveActiveLesson, rawLiveSec: liveActiveSec };
+}
+
+function computeMergedToday(st) {
+  const key = todayKey();
+  ensureTehranCacheFresh(key);
+  const maxSec = maxPossibleSecToday();
+  const today = st.daily[key] || { totalSeconds: 0, byLesson: {}, sessions: 0 };
+  const hasFreshServerStats = socialCache.todayDateKey === key && Number(socialCache.statsTodaySyncedAt || 0) > 0;
+  const serverIsToday = socialCache.todayDateKey === key;
+  const rawServerLessonsSum = serverIsToday
+    ? Object.entries(socialCache.todayByLesson || {})
+      .filter(([k, v]) => isCleanLesson(k) && Number(v) > 0)
+      .reduce((s, [, v]) => s + Number(v), 0)
+    : 0;
+  const rawSrvToday = serverIsToday
+    ? (Number(socialCache.todaySeconds || 0) > 0 ? Number(socialCache.todaySeconds || 0) : rawServerLessonsSum)
+    : 0;
+  const serverTodaySec = Math.min(maxSec, Math.max(0, rawSrvToday));
+
+  const { uncountedSec: liveActiveSec, liveActiveLesson } = computeUncountedLiveSession(
+    key,
+    serverTodaySec,
+    maxSec,
+    hasFreshServerStats
+  );
+
+  // Brief bridge right after clicking "پایان" until Studyfa /app or /statistics absorbs the session
+  let pendingSec = 0;
+  let pendingLesson = '';
+  if (pendingFinishedSession) {
+    const age = Date.now() - pendingFinishedSession.finishedAt;
+    const statsRefreshed = Number(socialCache.statsTodaySyncedAt || 0) > pendingFinishedSession.finishedAt;
+    const pendRaw = Math.max(0, Number(pendingFinishedSession.seconds || 0));
+    const pendLessonName = isCleanLesson(pendingFinishedSession.lesson) ? String(pendingFinishedSession.lesson).trim() : '';
+    const baseSrv = Math.max(0, Number(pendingFinishedSession.baseServerSec) || 0);
+    const baseLsn = Math.max(0, Number(pendingFinishedSession.baseLessonSec) || 0);
+    const srvLessonNow = hasFreshServerStats ? lookupServerLessonSec(socialCache.todayByLesson, pendLessonName) : 0;
+    const absorbThresh = Math.max(30, pendRaw - 90);
+    const absorbedByApp = serverTodaySec - baseSrv >= absorbThresh;
+    const absorbedByLesson = hasFreshServerStats && pendLessonName && (srvLessonNow - baseLsn >= absorbThresh);
+    if (age < 25000 && !statsRefreshed && !absorbedByApp && !absorbedByLesson && pendRaw > 0) {
+      pendingSec = Math.min(pendRaw, Math.max(0, maxSec - serverTodaySec));
+      pendingLesson = pendLessonName;
+    } else {
+      pendingFinishedSession = null;
+    }
+  }
+
+  let mergedByLesson = {};
+  let effectiveToday = 0;
+
+  if (hasFreshServerStats) {
+    // Single source of truth from Studyfa /statistics ("امروز") + genuinely uncounted active session
+    for (const [k, v] of Object.entries(socialCache.todayByLesson || {})) {
+      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+    }
+    const addSec = liveActiveSec > 0 ? liveActiveSec : pendingSec;
+    const addLesson = liveActiveSec > 0 ? liveActiveLesson : pendingLesson;
+    if (addSec > 0 && addLesson) {
+      mergedByLesson[addLesson] = (mergedByLesson[addLesson] || 0) + addSec;
+    }
+    effectiveToday = Math.min(maxSec, serverTodaySec + addSec);
+    mergedByLesson = capLessonsMap(mergedByLesson, effectiveToday);
+  } else {
+    // Fallback before first /statistics sync today (e.g. offline / Chrome mode)
+    for (const [k, v] of Object.entries(today.byLesson || {})) {
+      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
+    }
+    if (serverIsToday && socialCache.todayByLesson && typeof socialCache.todayByLesson === 'object') {
+      for (const [k, v] of Object.entries(socialCache.todayByLesson)) {
+        if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Math.max(mergedByLesson[k] || 0, Number(v));
+      }
+    }
+    const addSec = liveActiveSec > 0 ? liveActiveSec : pendingSec;
+    const addLesson = liveActiveSec > 0 ? liveActiveLesson : pendingLesson;
+    if (addSec > 0 && addLesson) {
+      mergedByLesson[addLesson] = Math.max(mergedByLesson[addLesson] || 0, addSec);
+    }
+    const localSafe = Math.min(maxSec, Math.max(0, Number(today.totalSeconds) || 0));
+    effectiveToday = Math.min(maxSec, Math.max(localSafe, serverTodaySec + addSec));
+    mergedByLesson = capLessonsMap(mergedByLesson, effectiveToday);
+  }
+
+  return { key, today, maxSec, hasFreshServerStats, serverTodaySec, effectiveToday, mergedByLesson };
 }
 
 function loadStats() {
@@ -461,61 +720,17 @@ function buildBadges(summary) {
 
 function getStatsSummary() {
   const st = loadStats();
-  const key = todayKey();
-  const today = st.daily[key] || { totalSeconds: 0, byLesson: {}, sessions: 0 };
-  const hasFreshServerStats = socialCache.todayDateKey === key && Number(socialCache.statsTodaySyncedAt || 0) > 0;
-  const serverIsToday = socialCache.todayDateKey === key;
-  const serverTodaySec = serverIsToday ? Math.max(0, Number(socialCache.todaySeconds || 0)) : 0;
+  const { key, today, maxSec, hasFreshServerStats, effectiveToday, mergedByLesson } = computeMergedToday(st);
 
-  // Authoritative Studyfa live clock for the currently active (unsaved) session
-  const liveActiveSec = (liveState.timerRunning || liveState.timerPaused)
-    ? parseTimerClockSeconds(liveState.timerText)
-    : 0;
-  const liveActiveLesson = isCleanLesson(liveState.activeLesson) ? String(liveState.activeLesson).trim() : '';
-
-  // Brief bridge right after clicking "پایان" until Studyfa /statistics refreshes (prevents 2s dip!)
-  let pendingSec = 0;
-  let pendingLesson = '';
-  if (pendingFinishedSession) {
-    const age = Date.now() - pendingFinishedSession.finishedAt;
-    if (age < 25000 && Number(socialCache.statsTodaySyncedAt || 0) <= pendingFinishedSession.finishedAt) {
-      pendingSec = Math.max(0, Number(pendingFinishedSession.seconds || 0));
-      pendingLesson = isCleanLesson(pendingFinishedSession.lesson) ? String(pendingFinishedSession.lesson).trim() : '';
-    } else {
-      pendingFinishedSession = null;
-    }
-  }
-
-  let mergedByLesson = {};
-  let effectiveToday = 0;
-
-  if (hasFreshServerStats) {
-    // 100% single source of truth from Studyfa /statistics ("امروز") + active unsaved Studyfa clock!
-    for (const [k, v] of Object.entries(socialCache.todayByLesson || {})) {
-      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
-    }
-    if (liveActiveSec > 0 && liveActiveLesson) {
-      mergedByLesson[liveActiveLesson] = (mergedByLesson[liveActiveLesson] || 0) + liveActiveSec;
-    } else if (pendingSec > 0 && pendingLesson) {
-      mergedByLesson[pendingLesson] = (mergedByLesson[pendingLesson] || 0) + pendingSec;
-    }
-    const lessonsSum = Object.values(mergedByLesson).reduce((s, v) => s + Number(v || 0), 0);
-    effectiveToday = Math.max(serverTodaySec + liveActiveSec + pendingSec, lessonsSum);
-  } else {
-    // Fallback before first /statistics sync today (e.g. offline / Chrome mode)
-    for (const [k, v] of Object.entries(today.byLesson || {})) {
-      if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
-    }
-    if (serverIsToday && socialCache.todayByLesson && typeof socialCache.todayByLesson === 'object') {
-      for (const [k, v] of Object.entries(socialCache.todayByLesson)) {
-        if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Math.max(mergedByLesson[k] || 0, Number(v));
-      }
-    }
-    if (liveActiveSec > 0 && liveActiveLesson) {
-      mergedByLesson[liveActiveLesson] = Math.max(mergedByLesson[liveActiveLesson] || 0, liveActiveSec);
-    }
-    const lessonsSum = Object.values(mergedByLesson).reduce((s, v) => s + Number(v || 0), 0);
-    effectiveToday = Math.max(today.totalSeconds || 0, serverTodaySec, lessonsSum);
+  // Self-heal previously double-counted or physically impossible stats.json totals
+  if (hasFreshServerStats && Number(today.totalSeconds || 0) > effectiveToday + 120) {
+    if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+    st.daily[key].totalSeconds = effectiveToday;
+    saveJson(statsPath(), st);
+  } else if (Number(today.totalSeconds || 0) > maxSec) {
+    if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+    st.daily[key].totalSeconds = maxSec;
+    saveJson(statsPath(), st);
   }
 
   // Last 7 days & last 30 days summary for charts
@@ -632,10 +847,12 @@ function handleIncomingState(next, source, opts = {}) {
     }
     if (next.appStats.todaySeconds >= 0) {
       const tk = todayKey();
+      ensureTehranCacheFresh(tk);
       const staleDate = socialCache.todayDateKey && socialCache.todayDateKey !== tk;
       const statsFresh = !staleDate && socialCache.statsTodaySyncedAt && (Date.now() - socialCache.statsTodaySyncedAt < 5 * 60 * 1000);
-      if (staleDate || (!statsFresh && next.appStats.todaySeconds > 0)) {
-        socialCache.todaySeconds = next.appStats.todaySeconds;
+      const safeAppSec = Math.min(maxPossibleSecToday(), Math.max(0, Number(next.appStats.todaySeconds) || 0));
+      if (staleDate || (!statsFresh && safeAppSec > 0)) {
+        socialCache.todaySeconds = safeAppSec;
         socialCache.todayText = next.appStats.todayText || '';
         if (staleDate) {
           socialCache.todayByLesson = {};
@@ -653,18 +870,21 @@ function handleIncomingState(next, source, opts = {}) {
   }
   if (next.statsToday && next.statsToday.isToday && (next.statsToday.totalText || Object.keys(next.statsToday.byLesson || {}).length > 0)) {
     const tk = todayKey();
+    ensureTehranCacheFresh(tk);
+    const maxSec = maxPossibleSecToday();
+    const safeSrvSec = Math.min(maxSec, Math.max(0, Number(next.statsToday.todaySeconds || 0)));
     socialCache.todayDateKey = tk;
-    socialCache.todaySeconds = Number(next.statsToday.todaySeconds || 0);
+    socialCache.todaySeconds = safeSrvSec;
     if (next.statsToday.totalText) socialCache.todayText = next.statsToday.totalText;
-    socialCache.todayByLesson = next.statsToday.byLesson && typeof next.statsToday.byLesson === 'object' ? next.statsToday.byLesson : {};
+    socialCache.todayByLesson = capLessonsMap(next.statsToday.byLesson, safeSrvSec);
     socialCache.statsTodaySyncedAt = Date.now();
-    // Keep historical stats.json synced accurately with Studyfa's verified completed total!
+    // Keep historical stats.json synced accurately using the overlap-safe merge (never server + raw liveSec!)
     const st = loadStats();
     if (!st.daily[tk]) st.daily[tk] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
-    st.daily[tk].serverSeconds = socialCache.todaySeconds;
+    st.daily[tk].serverSeconds = safeSrvSec;
     st.daily[tk].serverByLesson = { ...socialCache.todayByLesson };
-    const liveSec = (liveState.timerRunning || liveState.timerPaused) ? parseTimerClockSeconds(liveState.timerText) : 0;
-    st.daily[tk].totalSeconds = socialCache.todaySeconds + liveSec;
+    const merged = computeMergedToday(st);
+    st.daily[tk].totalSeconds = merged.effectiveToday;
     saveJson(statsPath(), st);
     const names = Object.keys(socialCache.todayByLesson).filter(isCleanLesson);
     if (names.length > 0) mergeLessons(names);
@@ -707,8 +927,9 @@ function handleIncomingState(next, source, opts = {}) {
 
   const lessonChanged = Boolean(
     next.activeLesson && liveState.activeLesson &&
-    String(next.activeLesson).trim() !== String(liveState.activeLesson).trim()
+    normLessonKey(next.activeLesson) !== normLessonKey(liveState.activeLesson)
   );
+  const timerStillActive = Boolean(next.timerRunning || next.timerPaused);
   liveState = {
     connected: Boolean(next.connected),
     source,
@@ -716,10 +937,12 @@ function handleIncomingState(next, source, opts = {}) {
     lessons: Array.isArray(next.lessons) && next.lessons.length > 0 ? next.lessons : liveState.lessons,
     timerRunning: Boolean(next.timerRunning),
     timerPaused: Boolean(next.timerPaused),
-    timerText: next.timerText && next.timerText !== '00:00:00'
-      ? next.timerText
-      : ((next.timerRunning || next.timerPaused) && !lessonChanged ? liveState.timerText : '00:00:00'),
-    activeLesson: next.activeLesson || (next.timerRunning || next.timerPaused ? liveState.activeLesson : ''),
+    timerText: !timerStillActive
+      ? '00:00:00'
+      : (next.timerText && next.timerText !== '00:00:00'
+        ? next.timerText
+        : (!lessonChanged ? liveState.timerText : '00:00:00')),
+    activeLesson: timerStillActive ? (next.activeLesson || liveState.activeLesson) : '',
     needsVerification: Boolean(next.needsVerification),
   };
 
@@ -1227,11 +1450,27 @@ async function executeStudyfaAction(action, payload = {}) {
     }
     if (res?.ok && (action === 'finish_session' || action === 'switch_lesson' || action === 'start_timer' || action === 'pause_timer' || action === 'resume_timer')) {
       if (action === 'finish_session' || action === 'switch_lesson') {
-        const finishedSec = parseTimerClockSeconds(liveState.timerText);
-        if (finishedSec > 0) {
-          pendingFinishedSession = { lesson: res.finishedLesson || liveState.activeLesson || '', seconds: finishedSec, finishedAt: Date.now() };
+        const tk = todayKey();
+        ensureTehranCacheFresh(tk);
+        const maxSec = maxPossibleSecToday();
+        const hasFreshSrv = socialCache.todayDateKey === tk && Number(socialCache.statsTodaySyncedAt || 0) > 0;
+        const srvNow = socialCache.todayDateKey === tk ? Math.min(maxSec, Math.max(0, Number(socialCache.todaySeconds || 0))) : 0;
+        const finLesson = res.finishedLesson || liveState.activeLesson || '';
+        const { uncountedSec } = computeUncountedLiveSession(tk, srvNow, maxSec, hasFreshSrv);
+        if (uncountedSec > 0) {
+          pendingFinishedSession = {
+            lesson: finLesson,
+            lessonNorm: normLessonKey(finLesson),
+            seconds: uncountedSec,
+            finishedAt: Date.now(),
+            baseServerSec: srvNow,
+            baseLessonSec: hasFreshSrv ? lookupServerLessonSec(socialCache.todayByLesson, finLesson) : 0,
+          };
+        } else {
+          pendingFinishedSession = null;
         }
-        recordStudySeconds(0, res.finishedLesson || liveState.activeLesson || '', true);
+        activeSessionTrack = null;
+        recordStudySeconds(0, finLesson, true);
         setTimeout(() => {
           runBackgroundSocialSync(['app', 'statistics']).then(() => runCommunitySync(true)).catch(() => {});
         }, 2500);
@@ -1402,7 +1641,7 @@ function registerHotkeys() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'src', 'assets', 'icons', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.3 — ساخته‌شده توسط Arshnous');
+  tray.setToolTip(IS_BETA ? 'Studyfa Island BETA (لوکال) — تست آپدیت‌ها' : 'Studyfa Island v8.4.4 — ساخته‌شده توسط Arshnous');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'باز کردن استادیفا آیلند (Alt+Space)', click: () => { islandWin.setIgnoreMouseEvents(false); islandWin.show(); islandWin.focus(); islandWin.webContents.send('island-command', { type: 'open' }); } },
     { label: 'نمایش پنجره استادیفا (Alt+S)', click: () => showStudyfaWindow() },
@@ -1542,8 +1781,10 @@ async function renderLeaguePodiumImage({ template = 'gold', ratio = '4x5', actio
   const myTight = cfg.community?.isAbadiStudent ? tightStr(cfg.community?.displayName || '') : '';
   const localPhoto = myTight ? loadProfilePhotoDataUrl() : '';
 
+  const podiumRefNowMs = Date.now();
   const abadiRows = sourceRows
     .filter((r) => r && Boolean(r.isAbadi || String(r.counselor || '').includes('ابدی')))
+    .filter((r) => r.isToday === false || !isImpossibleTodayRow(r, podiumRefNowMs))
     .map((r) => {
       const rowIsToday = r.isToday !== false;
       const mins = rowIsToday ? Math.max(0, Math.round(Number(r.todayMinutes) || 0)) : 0;
@@ -1690,27 +1931,34 @@ function fmtStampFa(raw) {
 }
 
 async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename, periodLabel = 'امروز') {
-  const totalMin = rows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
+  const isTodayPdf = periodLabel === 'امروز';
+  const refNowMs = Date.now();
+  const badSet = new Set(isTodayPdf ? rows.filter((r) => isImpossibleTodayRow(r, refNowMs)) : []);
+  const validRows = rows.filter((r) => !badSet.has(r));
+  const totalMin = validRows.reduce((s, r) => s + (Number(r.todayMinutes) || 0), 0);
   const dateFa = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
   const faNum = (x) => String(x ?? 0).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
   const fontUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Regular.ttf').replace(/\\/g, '/')}`;
   const fontBoldUrl = `file:///${path.join(__dirname, 'src', 'assets', 'fonts', 'Vazirmatn-Bold.ttf').replace(/\\/g, '/')}`;
   const colSpan = showCounselorCol ? 8 : 7;
   const trs = rows.length
-    ? rows.map((r, i) => `
-      <tr>
-        <td class="num">${faNum(i + 1)}</td>
-        <td class="name">${escHtml(r.displayName || 'کاربر')}</td>
+    ? rows.map((r, i) => {
+      const bad = badSet.has(r);
+      return `
+      <tr class="${bad ? 'row-invalid' : ''}">
+        <td class="num">${bad ? '⚠️' : faNum(i + 1)}</td>
+        <td class="name">${escHtml(r.displayName || 'کاربر')}${bad ? '<br><span class="bad-badge">⚠️ داده غیرواقعی (نسخه قدیمی)</span>' : ''}</td>
         ${showCounselorCol ? `<td class="num">${escHtml(r.isAbadi ? 'آقای ابدی' : 'سایر')}</td>` : ''}
-        <td class="time">${escHtml(fmtMinFa(r.todayMinutes))}</td>
+        <td class="time">${bad ? `<span class="bad-time">${escHtml(fmtMinFa(r.todayMinutes))}</span>` : escHtml(fmtMinFa(r.todayMinutes))}</td>
         <td class="lessons">${renderLessonsHtml(r.lessonsText, r.todayMinutes)}</td>
         <td class="num">${faNum(r.streakDays || 0)} روز</td>
         <td class="lg">${r.leagueName ? `${escHtml(r.leagueName)}${r.leagueRank ? `<br><span class="lg-rank">رتبه ${faNum(r.leagueRank)}</span>` : ''}` : (r.leagueRank ? `رتبه ${faNum(r.leagueRank)}` : '—')}</td>
         <td class="muted">${escHtml(fmtStampFa(r.updatedAt))}</td>
-      </tr>`).join('')
+      </tr>`;
+    }).join('')
     : `<tr><td colspan="${colSpan}" style="text-align:center;padding:24px;color:#64748b;">هنوز گزارشی ثبت نشده است.</td></tr>`;
 
-  const kings = computeSubjectKings(rows);
+  const kings = computeSubjectKings(validRows);
   const kingsHtml = kings.length
     ? `<div class="kings-box"><div class="kings-title">پادشاهان هر درس امروز</div><div class="kings-grid">${kings.map((k) => `<div class="king-chip"><b>${escHtml(k.lesson)}</b><span>${escHtml(k.name)}</span><em>${escHtml(fmtMinCompactFa(k.minutes))}</em></div>`).join('')}</div></div>`
     : '';
@@ -1750,6 +1998,9 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
     .lg { white-space: nowrap; font-size: 10.5px; text-align: center; }
     .lg-rank { color: #64748b; font-size: 9.5px; }
     .muted { color: #64748b; font-size: 10px; text-align: center; white-space: nowrap; }
+    .row-invalid td { background: #fff7ed !important; }
+    .bad-badge { display: inline-block; margin-top: 2px; font-size: 9px; font-weight: 700; color: #c2410c; background: #ffedd5; border: 1px solid #fdba74; border-radius: 999px; padding: 1px 6px; }
+    .bad-time { text-decoration: line-through; color: #c2410c; }
     .foot { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   </style></head><body>
     <div class="hdr">
@@ -1757,9 +2008,9 @@ async function renderSinglePdf(title, subtitle, rows, showCounselorCol, filename
       <div class="sub">Studyfa Island • @Arshnous</div>
     </div>
     <div class="kpis">
-      <div class="kpi"><span>تعداد ثبت‌شده</span><strong>${faNum(rows.length)} نفر</strong></div>
+      <div class="kpi"><span>تعداد ثبت‌شده</span><strong>${badSet.size > 0 ? `${faNum(validRows.length)} معتبر (${faNum(badSet.size)} نامعتبر)` : `${faNum(rows.length)} نفر`}</strong></div>
       <div class="kpi"><span>مجموع مطالعه (${escHtml(periodLabel)})</span><strong>${escHtml(fmtMinFa(totalMin))}</strong></div>
-      <div class="kpi"><span>نفر اول (${escHtml(periodLabel)})</span><strong>${escHtml(rows[0]?.displayName || '—')}</strong></div>
+      <div class="kpi"><span>نفر اول (${escHtml(periodLabel)})</span><strong>${escHtml(validRows[0]?.displayName || '—')}</strong></div>
     </div>
     ${kingsHtml}
     <table>

@@ -926,9 +926,15 @@
     if (isToday) {
       const headings = Array.from(document.querySelectorAll('h1,h2,h3'));
       const shareH = headings.find((h) => (h.innerText || '').includes('سهم موضوع'));
-      const sec = shareH ? (shareH.closest('section, article') || shareH.parentElement?.parentElement) : document;
-      const lis = sec ? sec.querySelectorAll('ul.distribution-list > li') : [];
+      // STRICT: never fall back to scanning entire document (could double-count duplicate/hidden lists!)
+      const sec = shareH ? (shareH.closest('section, article') || shareH.parentElement?.parentElement) : null;
+      const ul = sec
+        ? Array.from(sec.querySelectorAll('ul.distribution-list')).find((el) => isVisible(el)) || sec.querySelector('ul.distribution-list')
+        : null;
+      const lis = ul ? ul.querySelectorAll(':scope > li') : [];
+      const seenNorm = new Map();
       for (const li of lis) {
+        if (!isVisible(li)) continue;
         const nameEl = li.querySelector('.distribution-name');
         const name = clean(nameEl?.innerText || nameEl?.textContent || '');
         if (!name || !isLikelyLesson(name)) continue;
@@ -940,11 +946,25 @@
           durText = clean(clone.innerText || clone.textContent || '');
         }
         const secs = parsePersianDurationSeconds(durText);
-        if (secs > 0) byLesson[name] = (byLesson[name] || 0) + secs;
+        if (secs > 0) {
+          const nk = normalizeFa(name).replace(/\s+/g, '');
+          const prev = seenNorm.get(nk);
+          // Deduplicate responsive/clone rows cleanly instead of doubling via +=!
+          if (!prev || secs > prev.secs) seenNorm.set(nk, { name, secs });
+        }
       }
+      for (const { name, secs } of seenNorm.values()) byLesson[name] = secs;
     }
     const lessonSum = Object.values(byLesson).reduce((a, b) => a + b, 0);
-    if (lessonSum > todaySeconds) todaySeconds = lessonSum;
+    // Trust Studyfa's authoritative "مجموع مطالعه · امروز" totalText! Never let a glitched list inflate it!
+    if (todaySeconds <= 0 && lessonSum > 0) {
+      todaySeconds = lessonSum;
+    } else if (todaySeconds > 0 && lessonSum > todaySeconds + 90) {
+      const ratio = todaySeconds / lessonSum;
+      for (const k of Object.keys(byLesson)) {
+        byLesson[k] = Math.floor(byLesson[k] * ratio);
+      }
+    }
     return { isToday, todaySeconds, totalText, byLesson };
   }
 

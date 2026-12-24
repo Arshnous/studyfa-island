@@ -112,16 +112,27 @@ class CommunitySync {
 
   buildPayload({ communityCfg, settings, stats, social, liveState, appVersion, photoDataUrl, clearPhoto }) {
     const JUNK = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
+    // Hard physical ceiling in Iran Standard Time (UTC+03:30, no DST): cannot study more than elapsed minutes since 00:00!
+    const tehranShifted = new Date(Date.now() + 3.5 * 3600 * 1000);
+    const maxTehranMin = Math.min(1440, tehranShifted.getUTCHours() * 60 + tehranShifted.getUTCMinutes() + 1);
+    const rawTodayMin = Math.max(0, Math.round((Number(stats?.totalSeconds) || 0) / 60));
+    const safeTodayMin = Math.min(rawTodayMin, maxTehranMin);
+
     const byLessonMinutes = {};
     const rawBy = stats?.byLesson || {};
     for (const [k, sec] of Object.entries(rawBy)) {
       const name = String(k || '').trim();
-      const m = Math.round((Number(sec) || 0) / 60);
+      const m = Math.min(safeTodayMin, Math.round((Number(sec) || 0) / 60));
       if (!name || name.length < 2 || JUNK.has(name) || name.includes('دوستان') || name.includes('دنبال') || m <= 0) continue;
       byLessonMinutes[name.slice(0, 28)] = m;
     }
     const sortedEntries = Object.entries(byLessonMinutes).sort((a, b) => b[1] - a[1]).slice(0, 15);
-    const cleanedLessons = Object.fromEntries(sortedEntries);
+    const lessonsSum = sortedEntries.reduce((s, [, m]) => s + m, 0);
+    if (lessonsSum > safeTodayMin + 2 && safeTodayMin > 0) {
+      const ratio = safeTodayMin / lessonsSum;
+      for (const entry of sortedEntries) entry[1] = Math.floor(entry[1] * ratio);
+    }
+    const cleanedLessons = Object.fromEntries(sortedEntries.filter(([, m]) => m > 0));
     const isAbadi = Boolean(communityCfg?.isAbadiStudent);
     const name = String(communityCfg?.displayName || social?.userName || 'کاربر بدون نام').trim().slice(0, 40) || 'کاربر بدون نام';
     const isStudying = Boolean(liveState?.timerRunning && !liveState?.timerPaused);
@@ -131,7 +142,7 @@ class CommunitySync {
       displayName: name,
       isAbadiStudent: isAbadi,
       counselor: isAbadi ? 'آقای ابدی' : 'سایر',
-      todayMinutes: Math.max(0, Math.round((Number(stats?.totalSeconds) || 0) / 60)),
+      todayMinutes: safeTodayMin,
       streakDays: Math.max(0, Math.round(Number(stats?.streak) || 0)),
       leagueName: String(social?.league?.leagueName || '').slice(0, 32),
       leagueRank: Math.max(0, Math.round(Number(social?.league?.myRank) || 0)),

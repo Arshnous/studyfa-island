@@ -10,7 +10,7 @@
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
-  let appVersion = '8.4.3';
+  let appVersion = '8.4.4';
   let isBetaBuild = false;
   let adminUnlocked = false;
   let updateBlocking = false;
@@ -3630,13 +3630,23 @@
           return;
         }
         const lockedSeat = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+        const matinLockedSeat = window.PixelPark?.MATIN_LOCKED_SEAT ?? 0;
         const myIsKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName) || window.PixelPark.isKargarName(social.userName)));
+        const myIsMatin = Boolean(window.PixelPark?.isMatinName && (window.PixelPark.isMatinName(config.community?.displayName) || window.PixelPark.isMatinName(social.userName)));
         if (activeParkId === 'abadi' && myIsKargar) {
           flashParkHint('جای تو پیش استاد فرهنگیان قفل شده (میز ۴) — دیگه اجازه نداری عوضش کنی! 😅');
           return;
         }
+        if (activeParkId === 'abadi' && myIsMatin) {
+          flashParkHint('جای تو پیش آقای ابدی قفل شده (میز ۱) — دیگه اجازه نداری عوضش کنی! 😅');
+          return;
+        }
         if (activeParkId === 'abadi' && seatId === lockedSeat) {
           flashParkHint('میز ۴ برای محمد هادی کارگر و استاد فرهنگیان رزرو و قفل شده!');
+          return;
+        }
+        if (activeParkId === 'abadi' && seatId === matinLockedSeat) {
+          flashParkHint('میز ۱ برای محمد متین امیربیکی و آقای ابدی رزرو و قفل شده!');
           return;
         }
         config.settings.parkSeat = seatId;
@@ -3695,9 +3705,15 @@
     if ($('parkPlantTag')) $('parkPlantTag').textContent = `گیاه تمرکز: ${toFa(goalPct)}٪`;
 
     const myIsKargarNow = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName) || window.PixelPark.isKargarName(social.userName)));
+    const myIsMatinNow = Boolean(window.PixelPark?.isMatinName && (window.PixelPark.isMatinName(config.community?.displayName) || window.PixelPark.isMatinName(social.userName)));
     const lockedSeatNow = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+    const matinLockedSeatNow = window.PixelPark?.MATIN_LOCKED_SEAT ?? 0;
     const rawEffectiveSeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
-    const myEffectiveSeat = (activeParkId === 'abadi' && myIsKargarNow) ? lockedSeatNow : rawEffectiveSeat;
+    const myEffectiveSeat = (activeParkId === 'abadi' && myIsKargarNow)
+      ? lockedSeatNow
+      : (activeParkId === 'abadi' && myIsMatinNow)
+      ? matinLockedSeatNow
+      : rawEffectiveSeat;
     inst.setState({
       parkId: activeParkId,
       timeOverride: null,
@@ -4599,7 +4615,7 @@
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
-    extDir = boot.extDir; appVersion = boot.version || '8.4.3';
+    extDir = boot.extDir; appVersion = boot.version || '8.4.4';
     isBetaBuild = Boolean(boot.isBeta);
     if (isBetaBuild) {
       island.classList.add('is-beta');
