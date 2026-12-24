@@ -348,12 +348,15 @@
     { ch: 'درس ۵', f: 'مثال کارشناس فوتبال و معلم ص۶۰ برای رفع کدوم اشتباه بود؟', k: 'مقایسه علم خدا با علم محدود انسان! خدا کل فرایند و انتخابا رو می‌بینه!', pat: true },
   ];
 
-  const MOBIN_LINES = [
-    'جنگه!',
-    'جنگیا کیان؟؟',
-    'آدم حسابیا درس بخونید!',
-    'کلاس انگیزشی منو می‌خواید؟',
+  const MOBIN_FALLBACK_LINES = [
+    { c: 'hype', t: 'جنگه!' },
+    { c: 'hype', t: 'جنگیا کیان؟' },
+    { c: 'catch', t: 'آدم حسابیا درس بخونید!' },
+    { c: 'catch', t: 'کلاس انگیزشی منو می‌خواید؟' },
   ];
+  const MOBIN_DIALOGUES = (typeof window !== 'undefined' && Array.isArray(window.MOBIN_DIALOGUES) && window.MOBIN_DIALOGUES.length)
+    ? window.MOBIN_DIALOGUES
+    : MOBIN_FALLBACK_LINES;
 
   const KARGAR_LOCKED_SEAT = 3;
   const isKargarName = (name) => {
@@ -2547,44 +2550,497 @@
     }
   }
 
-  // Stationary Corner Motivational NPC: Mobin Piri beside the growing seed
-  function drawMobinPiri(ctx, cx, by, frame = 0) {
-    const wave = Math.floor(frame / 6) % 2;
-    const x = Math.round(cx - 8);
-    const y = Math.round(by - 23);
+  // ---------------------------------------------------------------------------
+  // Stationary Hero NPC: Mobin Piri — 21-year-old CS Teacher (Master AAA v2!)
+  // Signature sunglasses + 7 fluid 16-FPS multi-beat animations:
+  //   • live_code     : Typing storm + mini glowing IDE code pop + sparks!
+  //   • shades_adjust : Attached hand pushes sunglasses + 8-ray lens flare!
+  //   • water_sprout  : Teal watering can + water arc + golden sprout growth!
+  //   • coffee_break  : Matte-slate startup coffee cup + curling steam wisps!
+  //   • holo_deploy   : Floating </> hologram → emerald ✓ build-success ping!
+  //   • hype_war_cry  : Iconic «جنگه!» fist-pump + emerald/gold energy aura!
+  //   • chill_mentor  : Weight shift, overshirt/lanyard breeze & sprout sway!
+  // ---------------------------------------------------------------------------
+  function drawMobinPiri(ctx, cx, by, tick = 0, state = null) {
+    const st = state || {};
+    const mode = st.mode || 'chill_mentor';
+    const sub = typeof st.sub === 'number' ? st.sub : (tick % 48);
+    const breath = Math.sin(tick * 0.18);
+    const breeze = Math.sin(tick * 0.23);
 
-    // Shadow under Mobin + soil mound for seed
-    px(ctx, cx - 7, by - 1, 14, 3, 'rgba(0,0,0,0.42)');
-    // Cute soil mound + growing seed sprout right beside him!
-    const sx = cx + 10, sy = by - 2;
-    px(ctx, sx - 4, sy + 1, 9, 3, '#3b2514');
-    px(ctx, sx - 3, sy, 7, 2, '#5c3a21');
-    px(ctx, sx - 1, sy - 1, 3, 2, '#facc15'); // Bright golden seed
-    px(ctx, sx, sy - 5 - (wave ? 1 : 0), 1, 5, '#22c55e');
-    px(ctx, sx - 2, sy - 6 - (wave ? 1 : 0), 2, 2, '#4ade80');
-    px(ctx, sx + 1, sy - 5 - (wave ? 1 : 0), 2, 2, '#86efac');
+    const isCode = mode === 'live_code';
+    const isShades = mode === 'shades_adjust';
+    const isWater = mode === 'water_sprout';
+    const isCoffee = mode === 'coffee_break';
+    const isHolo = mode === 'holo_deploy';
+    const isHype = mode === 'hype_war_cry';
 
-    // Legs
-    px(ctx, x + 4, y + 17, 3, 6, '#090d16');
-    px(ctx, x + 9, y + 17, 3, 6, '#090d16');
-    px(ctx, x + 5, y + 17, 2, 5, '#1e293b');
-    px(ctx, x + 9, y + 17, 2, 5, '#1e293b');
-    // Warm teal motivational hoodie
-    px(ctx, x + 1, y + 9, 14, 9, '#090d16');
-    px(ctx, x + 2, y + 10, 12, 7, '#0f766e');
-    px(ctx, x + 5, y + 10, 6, 6, '#14b8a6');
-    px(ctx, x + 7, y + 12, 2, 2, '#fde047'); // Coach badge
-    // Raised cheering hand gesturing toward the seed
-    px(ctx, x + 14, y + 8 - wave, 2, 4, '#0f766e');
-    px(ctx, x + 14, y + 7 - wave, 2, 2, '#f1c29b');
-    // Head + neat dark hair + friendly determined eyes + smile
-    px(ctx, x + 2, y + 1, 12, 9, '#090d16');
-    px(ctx, x + 3, y + 2, 10, 7, '#f1c29b');
-    px(ctx, x + 3, y + 0, 10, 3, '#090d16');
-    px(ctx, x + 4, y + 0, 8, 2, '#292524');
-    px(ctx, x + 5, y + 4, 2, 2, '#0f172a');
-    px(ctx, x + 9, y + 4, 2, 2, '#0f172a');
-    px(ctx, x + 6, y + 7, 4, 1, '#9a3412');
+    let leanX = 0;
+    let bobY = Math.round(breath * 0.65);
+    let headTilt = 0;
+    let coatFlare = breeze * 0.9;
+    let glintPos = -1; // [0..14] diagonal sweep across dark sunglasses lenses
+    let flareOn = false;
+    let mouthOpen = false;
+    let sproutBoost = 0;
+    let laptopGlowExtra = 0;
+
+    if (isCode) {
+      headTilt = (sub % 10 < 4) ? 1 : 0;
+      bobY = (sub % 8 < 4) ? 0 : 1;
+      leanX = -1;
+      coatFlare = 1.1 + Math.sin(sub * 0.5) * 0.7;
+      laptopGlowExtra = 0.14 + Math.sin(sub * 0.7) * 0.06;
+      if (sub >= 18 && sub <= 28) glintPos = (sub - 18) * 1.1;
+    } else if (isShades) {
+      if (sub >= 8 && sub <= 32) glintPos = (sub - 8) * 0.62;
+      flareOn = sub >= 18 && sub <= 30;
+      coatFlare = 1.9 + Math.sin(sub * 0.35) * 0.9;
+      headTilt = (sub >= 14 && sub <= 30) ? -1 : 0;
+    } else if (isWater) {
+      leanX = sub >= 8 && sub <= 34 ? 1 : 0;
+      headTilt = sub >= 12 && sub <= 32 ? 1 : 0;
+      sproutBoost = sub < 18 ? 0 : (sub < 30 ? 1 : (sub < 44 ? 2 : 1));
+    } else if (isCoffee) {
+      headTilt = (sub >= 14 && sub <= 30) ? -1 : 0;
+      coatFlare = Math.sin(tick * 0.14) * 0.6;
+    } else if (isHolo) {
+      leanX = sub >= 8 && sub <= 34 ? 1 : 0;
+      bobY = (sub >= 18 && sub <= 26) ? -1 : Math.round(breath * 0.5);
+      coatFlare = 1.8 + Math.sin(sub * 0.45) * 0.8;
+      if (sub >= 24 && sub <= 38) glintPos = (sub - 24) * 0.9;
+      flareOn = sub >= 28 && sub <= 35;
+    } else if (isHype) {
+      if (sub < 10) {
+        // Anticipation crouch!
+        bobY = 1;
+        coatFlare = -1.8;
+      } else if (sub < 32) {
+        // Explosive fist-pump!
+        bobY = -2;
+        leanX = 1;
+        coatFlare = 2.8 + Math.sin(sub * 0.6) * 0.8;
+        mouthOpen = true;
+        sproutBoost = (sub % 8 < 4) ? 1 : 0;
+        flareOn = sub >= 12 && sub <= 22;
+        if (sub >= 10 && sub <= 28) glintPos = (sub - 10) * 0.85;
+      } else {
+        // Confident settle!
+        bobY = Math.round(breath * 0.5);
+        coatFlare = 1.2 * (1 - (sub - 32) / 14);
+      }
+    } else {
+      // chill_mentor: periodic cool lens sweep
+      const gm = tick % 64;
+      if (gm < 12) glintPos = gm * 1.1;
+    }
+
+    const bx = Math.round(cx + leanX);
+    const x = bx - 11;
+    const y = Math.round(by - 31 + bobY);
+    const sway = Math.round(breeze * 0.6);
+
+    // 1. Dynamic Hero Aura (teal CS mentor + cyan IDE wash + hype gold pulse!)
+    drawGlow(ctx, bx - 1, y + 14, 22, isHype && sub >= 10 && sub < 32
+      ? 'rgba(250,204,21,0.34)'
+      : isHolo && sub >= 26 && sub <= 38
+      ? 'rgba(52,211,153,0.30)'
+      : `rgba(20,184,166,${(0.22 + Math.sin(tick * 0.2) * 0.04).toFixed(2)})`);
+    drawGlow(ctx, bx - 8, y + 15, 12, `rgba(56,189,248,${(0.22 + laptopGlowExtra).toFixed(2)})`);
+
+    // 1b. Hype radial ground shockwave arcs right under sneakers!
+    if (isHype && sub >= 10 && sub < 28) {
+      const rp = (sub - 10) / 18;
+      const rr = Math.round(8 + rp * 11);
+      const ra = Math.max(0.1, 0.8 - rp * 0.72).toFixed(2);
+      px(ctx, cx - rr, by - 1, 3, 1, `rgba(250,204,21,${ra})`);
+      px(ctx, cx + rr - 2, by - 1, 3, 1, `rgba(45,212,191,${ra})`);
+      if (sub % 4 < 2) {
+        px(ctx, cx - 12, by - 10 - (sub % 6), 1, 4, 'rgba(253,224,71,0.72)');
+        px(ctx, cx + 11, by - 14 - (sub % 5), 1, 4, 'rgba(94,234,212,0.72)');
+      }
+    }
+
+    // 2. Ground shadows + living golden seed sprout beside him!
+    px(ctx, cx - 10, by - 1, 20, 3, 'rgba(0,0,0,0.44)');
+    px(ctx, cx - 8, by, 16, 2, 'rgba(0,0,0,0.28)');
+
+    const sx = Math.round(cx + 16);
+    const sy = by - 2;
+    const spGlow = isWater && sproutBoost > 0 ? 0.34 : 0.18 + Math.sin(tick * 0.25) * 0.04;
+    drawGlow(ctx, sx, sy - 4 - sproutBoost, 10 + sproutBoost * 2, `rgba(250,204,21,${spGlow.toFixed(2)})`);
+    px(ctx, sx - 6, sy + 1, 12, 3, 'rgba(0,0,0,0.40)');
+    // Layered soil mound with pebbles (darkens when watered!)
+    px(ctx, sx - 5, sy + 1, 10, 3, isWater && sub >= 14 ? '#1e1209' : '#2d1a0d');
+    px(ctx, sx - 4, sy, 8, 2, isWater && sub >= 14 ? '#352010' : '#4a2e19');
+    px(ctx, sx - 2, sy - 1, 4, 1, '#6b4226');
+    px(ctx, sx - 3, sy + 1, 1, 1, '#78350f');
+    px(ctx, sx + 2, sy + 2, 1, 1, '#78350f');
+    // Glowing golden seed core
+    px(ctx, sx - 1, sy - 2, 3, 2, '#b45309');
+    px(ctx, sx - 1, sy - 1, 2, 1, '#facc15');
+    px(ctx, sx, sy - 2, 1, 1, '#fef08a');
+    // Living emerald sprout (sways gently & grows taller during water_sprout!)
+    const stemH = 6 + sproutBoost * 2;
+    const leafSway = isHype && sub >= 10 && sub < 32 ? ((sub % 4 < 2) ? 1 : -1) : sway;
+    px(ctx, sx, sy - stemH - 1, 1, stemH, '#15803d');
+    px(ctx, sx - 3 + leafSway, sy - stemH - 2, 3, 2, '#16a34a');
+    px(ctx, sx - 2 + leafSway, sy - stemH - 2, 2, 1, '#4ade80');
+    px(ctx, sx + 1 + leafSway, sy - stemH - 1, 3, 2, '#16a34a');
+    px(ctx, sx + 1 + leafSway, sy - stemH - 1, 2, 1, '#86efac');
+    px(ctx, sx - 1 + leafSway, sy - stemH - 3, 1, 1, '#bbf7d0');
+    if (sproutBoost >= 2) {
+      // Tiny golden bud bloom celebrating growth!
+      px(ctx, sx + leafSway, sy - stemH - 4, 1, 2, '#facc15');
+      px(ctx, sx - 1 + leafSway, sy - stemH - 4, 3, 1, '#fef08a');
+    }
+    // Floating animated golden motes around sprout
+    const moteOff = Math.round(Math.sin(tick * 0.28) * 1.2);
+    px(ctx, sx + 4, sy - 9 - sproutBoost + moteOff, 1, 1, '#fef08a');
+    px(ctx, sx - 4, sy - 5 - moteOff, 1, 1, '#fde047');
+
+    // 3. Lower body: slim graphite-indigo chino joggers + crisp white/teal sneakers
+    const legShift = isHype && sub >= 10 && sub < 32 ? 1 : 0;
+    px(ctx, x + 6 - legShift, y + 21 - Math.min(0, bobY), 5, 10 + Math.min(0, bobY), '#070a12');
+    px(ctx, x + 12 + legShift, y + 21 - Math.min(0, bobY), 5, 10 + Math.min(0, bobY), '#070a12');
+    px(ctx, x + 6, y + 21, 11, 2, '#070a12');
+    px(ctx, x + 7, y + 21, 9, 1, '#1e293b');
+    px(ctx, x + 11, y + 21, 1, 1, '#94a3b8'); // Silver belt buckle
+    // Left leg
+    const lLegTop = y + 22;
+    const lFootY = by - 3;
+    px(ctx, x + 7 - legShift, lLegTop, 3, Math.max(4, lFootY - lLegTop), '#1e293b');
+    px(ctx, x + 7 - legShift, lLegTop, 1, Math.max(3, lFootY - lLegTop - 1), '#334155');
+    px(ctx, x + 9 - legShift, lLegTop + 1, 1, Math.max(2, lFootY - lLegTop - 2), '#0f172a');
+    px(ctx, x + 7 - legShift, lFootY - 1, 3, 1, '#0f172a');
+    // Right leg
+    px(ctx, x + 13 + legShift, lLegTop, 3, Math.max(4, lFootY - lLegTop), '#1e293b');
+    px(ctx, x + 13 + legShift, lLegTop, 1, Math.max(3, lFootY - lLegTop - 1), '#334155');
+    px(ctx, x + 15 + legShift, lLegTop + 1, 1, Math.max(2, lFootY - lLegTop - 2), '#0f172a');
+    px(ctx, x + 13 + legShift, lFootY - 1, 3, 1, '#0f172a');
+    // Grounded white & teal sneakers (always firmly planted on meadow!)
+    const lSx = x + 5 - legShift;
+    const rSx = x + 12 + legShift;
+    px(ctx, lSx, by - 3, 6, 3, '#070a12');
+    px(ctx, lSx + 1, by - 3, 4, 2, '#f8fafc');
+    px(ctx, lSx + 1, by - 2, 4, 1, '#cbd5e1');
+    px(ctx, lSx + 4, by - 3, 1, 1, '#14b8a6');
+    px(ctx, rSx, by - 3, 6, 3, '#070a12');
+    px(ctx, rSx + 1, by - 3, 4, 2, '#f8fafc');
+    px(ctx, rSx + 1, by - 2, 4, 1, '#cbd5e1');
+    px(ctx, rSx + 1, by - 3, 1, 1, '#14b8a6');
+
+    // 4. Torso: Open tailored teal-slate overshirt w/ fluttering hem + obsidian dev tee
+    px(ctx, x + 4, y + 11, 15, 11, '#070a12');
+    // Subtle wind-fluttered hem pixels on overshirt!
+    const fL = Math.round(coatFlare * 0.45);
+    const fR = Math.round(coatFlare * 0.65);
+    if (fL < 0) px(ctx, x + 3, y + 18, 2, 3, '#070a12');
+    if (fR > 0) px(ctx, x + 18, y + 18, 2, 3, '#070a12');
+    // Deep-obsidian crewneck dev tee
+    px(ctx, x + 8, y + 12, 7, 9, '#0b1220');
+    px(ctx, x + 9, y + 13, 5, 7, '#111827');
+    px(ctx, x + 9, y + 11, 5, 1, '#334155');
+    px(ctx, x + 10, y + 12, 3, 1, '#1e293b');
+    // Glowing cyan '</>' code mark (pulses brighter during live_code & holo_deploy!)
+    const codeCol = (isCode || isHolo) && tick % 8 < 4 ? '#a5f3fc' : '#22d3ee';
+    px(ctx, x + 9, y + 15, 1, 1, codeCol);
+    px(ctx, x + 11, y + 14, 1, 3, '#67e8f9');
+    px(ctx, x + 13, y + 15, 1, 1, codeCol);
+    // Swinging amber-gold teacher ID lanyard & white/cyan badge
+    const lSway = Math.round(breeze * 0.5 + (isHype ? 1 : 0));
+    px(ctx, x + 9, y + 12, 1, 2, '#f59e0b');
+    px(ctx, x + 13, y + 12, 1, 2, '#f59e0b');
+    px(ctx, x + 10 + lSway, y + 17, 1, 2, '#d97706');
+    px(ctx, x + 12 + lSway, y + 17, 1, 2, '#d97706');
+    px(ctx, x + 10 + lSway, y + 18, 3, 3, '#070a12');
+    px(ctx, x + 11 + lSway, y + 18, 1, 1, '#fbbf24');
+    px(ctx, x + 10 + lSway, y + 19, 3, 2, '#f8fafc');
+    px(ctx, x + 10 + lSway, y + 19, 3, 1, '#38bdf8');
+    // Left teal overshirt panel
+    px(ctx, x + 5, y + 12, 3, 9, '#0f766e');
+    px(ctx, x + 5, y + 12, 1, 8, '#2dd4bf');
+    px(ctx, x + 6, y + 12, 2, 1, '#14b8a6');
+    px(ctx, x + 7, y + 13, 1, 8, '#115e59');
+    if (fL < 0) px(ctx, x + 4, y + 19, 1, 2, '#0f766e');
+    // Right teal overshirt panel + pen utility pocket
+    px(ctx, x + 15, y + 12, 3, 9, '#0f766e');
+    px(ctx, x + 16, y + 12, 2, 1, '#14b8a6');
+    px(ctx, x + 15, y + 13, 1, 8, '#115e59');
+    px(ctx, x + 17, y + 13, 1, 7, '#0d5150');
+    if (fR > 0) px(ctx, x + 18, y + 19, 1, 2, '#115e59');
+    px(ctx, x + 15, y + 16, 3, 2, '#0f3d44');
+    px(ctx, x + 16, y + 14, 1, 2, '#e2e8f0');
+    px(ctx, x + 16, y + 13, 1, 1, '#38bdf8');
+    // Shirt collar V-lapels
+    px(ctx, x + 7, y + 11, 2, 2, '#14b8a6');
+    px(ctx, x + 14, y + 11, 2, 2, '#14b8a6');
+    px(ctx, x + 8, y + 12, 1, 1, '#2dd4bf');
+    px(ctx, x + 14, y + 12, 1, 1, '#0d5150');
+
+    // 5. Left arm (viewer's left) + open matte-silver IDE laptop (ALWAYS seamless to sleeve!)
+    const typeTap = isCode ? (sub % 4 < 2 ? -1 : 0) : 0;
+    px(ctx, x + 2, y + 12, 3, 9, '#070a12');
+    px(ctx, x + 3, y + 13, 2, 6, '#0f766e');
+    px(ctx, x + 3, y + 13, 1, 5, '#2dd4bf');
+    px(ctx, x + 3, y + 18, 2, 1, '#115e59');
+    // Open silver aluminum laptop
+    px(ctx, x - 4, y + 13, 8, 7, '#070a12');
+    px(ctx, x - 3, y + 14, 6, 5, '#94a3b8');
+    px(ctx, x - 3, y + 14, 1, 5, '#cbd5e1');
+    px(ctx, x - 2, y + 14, 5, 4, '#020617');
+    // Animated syntax-highlighted scrolling IDE lines!
+    const scr = isCode ? (Math.floor(sub / 3) % 4) : (Math.floor(tick / 12) % 4);
+    const idePalette = ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa'];
+    px(ctx, x - 2, y + 14, 2, 1, idePalette[scr % 4]);
+    px(ctx, x + 1, y + 14, 2, 1, idePalette[(scr + 1) % 4]);
+    px(ctx, x - 2, y + 15, 4, 1, idePalette[(scr + 2) % 4]);
+    px(ctx, x - 1, y + 16, 3, 1, idePalette[(scr + 3) % 4]);
+    px(ctx, x - 2, y + 17, 2, 1, '#38bdf8');
+    if (tick % 8 < 5 || isCode) px(ctx, x + 1, y + 17, 1, 1, '#f8fafc');
+    // Deck + cradling hand
+    px(ctx, x - 3, y + 19, 8, 2, '#070a12');
+    px(ctx, x - 2, y + 19, 6, 1, '#cbd5e1');
+    px(ctx, x - 1, y + 19, 3, 1, '#64748b');
+    px(ctx, x + 2, y + 19 + typeTap, 3, 2, '#070a12');
+    px(ctx, x + 2, y + 19 + typeTap, 2, 1, '#f2c5a0');
+    px(ctx, x + 3, y + 20, 2, 1, '#dfa77f');
+
+    // Mini glowing holographic code snippet floating above laptop in live_code!
+    if (isCode && sub >= 4 && sub <= 42) {
+      const pop = Math.min(1, (sub - 4) / 6);
+      const hy = Math.round(y + 11 - pop * 6);
+      const hx = x - 6;
+      px(ctx, hx, hy, 10, 6, '#020617');
+      px(ctx, hx, hy, 10, 1, '#22d3ee');
+      px(ctx, hx, hy + 5, 10, 1, '#22d3ee');
+      px(ctx, hx, hy, 1, 6, '#0891b2');
+      px(ctx, hx + 9, hy, 1, 6, '#0891b2');
+      px(ctx, hx + 2, hy + 2, 4, 1, '#34d399');
+      px(ctx, hx + 2, hy + 3, (sub % 10 < 5) ? 6 : 3, 1, '#fbbf24');
+      if (sub % 4 < 2) px(ctx, hx + 7, hy + 2, 1, 1, '#f8fafc');
+      // Rising code sparks!
+      px(ctx, hx + 2 + (sub % 5), hy - 2 - (sub % 3), 1, 1, '#67e8f9');
+      px(ctx, hx + 6 - (sub % 4), hy - 1 - ((sub + 1) % 3), 1, 1, '#34d399');
+    }
+
+    // 6. Neck + Sculpted 21yo Head (tilts slightly per animation!)
+    const hy = y + headTilt;
+    px(ctx, x + 9, y + 9, 5, 3, '#070a12');
+    px(ctx, x + 10, y + 9, 3, 3, '#c6855c');
+    px(ctx, x + 10, y + 10, 3, 1, '#dfa77f');
+    px(ctx, x + 5, hy + 1, 13, 10, '#070a12');
+    px(ctx, x + 4, hy + 5, 2, 3, '#070a12');
+    px(ctx, x + 5, hy + 6, 1, 1, '#dfa77f');
+    px(ctx, x + 17, hy + 5, 2, 3, '#070a12');
+    px(ctx, x + 17, hy + 6, 1, 1, '#c6855c');
+    // Warm young Persian skin planes
+    px(ctx, x + 6, hy + 2, 11, 8, '#dfa77f');
+    px(ctx, x + 7, hy + 2, 9, 7, '#f2c5a0');
+    px(ctx, x + 7, hy + 2, 5, 2, '#f9dec5');
+    px(ctx, x + 11, hy + 5, 1, 2, '#dfa77f');
+    px(ctx, x + 11, hy + 6, 1, 1, '#f9dec5');
+    px(ctx, x + 8, hy + 7, 1, 1, '#e8a888');
+    px(ctx, x + 14, hy + 7, 1, 1, '#e8a888');
+    // Light youthful 21yo designer stubble
+    px(ctx, x + 6, hy + 8, 1, 2, '#c08e6e');
+    px(ctx, x + 7, hy + 9, 9, 1, '#b58465');
+    px(ctx, x + 8, hy + 9, 7, 1, '#c49678');
+    px(ctx, x + 16, hy + 8, 1, 2, '#c08e6e');
+    px(ctx, x + 9, hy + 10, 5, 1, '#9f7053');
+    // Dynamic expression mouth!
+    if (mouthOpen) {
+      px(ctx, x + 10, hy + 8, 3, 2, '#7f1d1d');
+      px(ctx, x + 10, hy + 8, 3, 1, '#f8fafc');
+    } else if (isCoffee && sub >= 14 && sub <= 28) {
+      px(ctx, x + 11, hy + 8, 2, 1, '#9a4f38');
+    } else {
+      px(ctx, x + 10, hy + 8, 3, 1, '#9a4f38');
+      px(ctx, x + 13, hy + 7, 1, 1, '#c07a60');
+    }
+
+    // Modern swept side-part quiff + tapered fade hair!
+    px(ctx, x + 5, hy - 1, 13, 4, '#070a12');
+    px(ctx, x + 4, hy + 1, 3, 4, '#070a12');
+    px(ctx, x + 16, hy + 1, 3, 4, '#070a12');
+    px(ctx, x + 6, hy - 2, 9, 2, '#070a12');
+    px(ctx, x + 8, hy - 3, 5, 1, '#070a12');
+    px(ctx, x + 6, hy + 0, 11, 2, '#1c1917');
+    px(ctx, x + 7, hy - 1, 7, 2, '#2e2522');
+    px(ctx, x + 8, hy - 2, 5, 1, '#443631');
+    px(ctx, x + 9, hy - 1, 3, 1, '#574640');
+    px(ctx, x + 6, hy - 1, 1, 2, '#38bdf8');
+    px(ctx, x + 6, hy + 2, 3, 1, '#1c1917');
+    px(ctx, x + 14, hy + 2, 3, 1, '#1c1917');
+    px(ctx, x + 5, hy + 2, 1, 3, '#292524');
+    px(ctx, x + 17, hy + 2, 1, 3, '#292524');
+
+    // Expressive eyebrows peeking above sunglasses (cocky asym lift on shades_adjust / hype!)
+    const browRaise = (isShades && sub >= 12 && sub <= 28) || (isHype && sub >= 10 && sub < 32) ? -1 : 0;
+    px(ctx, x + 7, hy + 3, 3, 1, '#1c1917');
+    px(ctx, x + 13, hy + 3 + browRaise, 3, 1, '#1c1917');
+
+    // 7. SIGNATURE BADASS SUNGLASSES (عینک دودی مدرن Wayfarer/Clubmaster با افکت بازتاب!)
+    const glShift = isShades && sub >= 10 && sub <= 20 ? -1 : 0;
+    const gy = hy + 4 + glShift;
+    // Left lens & sleek matte-obsidian frame
+    px(ctx, x + 5, gy, 6, 4, '#020617');
+    px(ctx, x + 6, gy + 1, 4, 2, '#0f172a'); // Deep smoked lens
+    px(ctx, x + 6, gy + 1, 2, 1, '#1e293b'); // Top gradient sheen
+    // Subtle diagonal polarized reflection on left lens
+    px(ctx, x + 7, gy + 1, 1, 1, 'rgba(125,211,252,0.48)');
+    px(ctx, x + 8, gy + 2, 1, 1, 'rgba(56,189,248,0.28)');
+    // Sleek bridge + metallic rivets
+    px(ctx, x + 11, gy + 1, 1, 1, '#020617');
+    px(ctx, x + 11, gy, 1, 1, '#475569');
+    px(ctx, x + 5, gy, 1, 1, '#94a3b8'); // Left silver temple rivet
+    // Right lens & sleek matte-obsidian frame
+    px(ctx, x + 12, gy, 6, 4, '#020617');
+    px(ctx, x + 13, gy + 1, 4, 2, '#0f172a');
+    px(ctx, x + 13, gy + 1, 2, 1, '#1e293b');
+    px(ctx, x + 14, gy + 1, 1, 1, 'rgba(125,211,252,0.48)');
+    px(ctx, x + 15, gy + 2, 1, 1, 'rgba(56,189,248,0.28)');
+    px(ctx, x + 17, gy, 1, 1, '#94a3b8'); // Right silver temple rivet
+    // Lower slim bevel edge
+    px(ctx, x + 6, gy + 3, 4, 1, '#020617');
+    px(ctx, x + 13, gy + 3, 4, 1, '#020617');
+    // Dynamic anime sweeping sheen across BOTH smoked lenses!
+    if (glintPos >= 0) {
+      const gx = Math.round(x + 6 + glintPos);
+      if (gx >= x + 6 && gx <= x + 16 && gx !== x + 11) {
+        px(ctx, gx, gy + 1, 1, 2, '#e0f2fe');
+        if (gx + 1 <= x + 16 && gx + 1 !== x + 11) px(ctx, gx + 1, gy + 1, 1, 1, '#ffffff');
+      }
+    }
+    // Crisp 8-ray starburst lens flare!
+    if (flareOn) {
+      const fx = x + 17;
+      const fy = gy + 1;
+      px(ctx, fx, fy, 1, 1, '#ffffff');
+      px(ctx, fx - 2, fy, 5, 1, 'rgba(224,242,254,0.88)');
+      px(ctx, fx, fy - 2, 1, 5, 'rgba(224,242,254,0.88)');
+      px(ctx, fx - 1, fy - 1, 1, 1, '#7dd3fc');
+      px(ctx, fx + 1, fy - 1, 1, 1, '#7dd3fc');
+      px(ctx, fx - 1, fy + 1, 1, 1, '#38bdf8');
+      px(ctx, fx + 1, fy + 1, 1, 1, '#38bdf8');
+    }
+
+    // 8. Right arm (viewer's right) — ALL 7 poses seamlessly attached to shoulder!
+    if (isShades) {
+      const armUp = sub >= 8 && sub <= 26 ? 1 : 0;
+      if (armUp) {
+        px(ctx, x + 18, y + 12, 3, 5, '#070a12');
+        px(ctx, x + 18, y + 13, 2, 3, '#0f766e');
+        px(ctx, x + 19, hy + 6, 3, 7, '#070a12'); // Raised forearm attached to shoulder
+        px(ctx, x + 20, hy + 7, 1, 5, '#f2c5a0');
+        px(ctx, x + 16, hy + 5, 4, 3, '#070a12'); // Hand touching right temple rim!
+        px(ctx, x + 17, hy + 6, 2, 1, '#f2c5a0');
+        px(ctx, x + 16, hy + 6, 1, 1, '#f9dec5');
+      } else {
+        px(ctx, x + 18, y + 12, 3, 7, '#070a12');
+        px(ctx, x + 18, y + 13, 2, 5, '#0f766e');
+        px(ctx, x + 19, y + 18, 2, 2, '#f2c5a0');
+      }
+    } else if (isWater) {
+      // Holding compact teal-brass watering can tilted toward the golden sprout!
+      const tilt = sub >= 10 && sub <= 34;
+      px(ctx, x + 18, y + 12, 3, 6, '#070a12');
+      px(ctx, x + 18, y + 13, 2, 4, '#0f766e');
+      px(ctx, x + 19, y + 16, 4, 3, '#070a12');
+      px(ctx, x + 19, y + 17, 3, 1, '#f2c5a0');
+      // Watering can body (raised slightly for gorgeous visible water arc onto golden sprout!)
+      const wx = x + 19;
+      const wy = y + 11 + (tilt ? 1 : 0);
+      px(ctx, wx, wy, 6, 5, '#070a12');
+      px(ctx, wx + 1, wy + 1, 4, 3, '#0d9488');
+      px(ctx, wx + 1, wy + 1, 4, 1, '#2dd4bf');
+      // Brass handle arc on left side of can
+      px(ctx, wx - 1, wy + 2, 1, 2, '#94a3b8');
+      // Spout angled toward sprout leaves!
+      px(ctx, wx + 5, wy + (tilt ? 2 : 0), 3, 2, '#070a12');
+      px(ctx, wx + 5, wy + (tilt ? 2 : 1), 2, 1, '#facc15');
+      if (tilt && sub % 6 < 5) {
+        const drop = sub % 5;
+        px(ctx, sx - 2, wy + 4 + Math.round(drop * 0.8), 1, 2, '#7dd3fc');
+        px(ctx, sx, wy + 4 + ((drop + 2) % 5), 1, 2, '#bae6fd');
+        px(ctx, sx + 1, wy + 6 + ((drop + 3) % 4), 1, 1, '#e0f2fe');
+      }
+    } else if (isCoffee) {
+      const sip = sub >= 12 && sub <= 30;
+      const cupY = sip ? hy + 8 : y + 15;
+      px(ctx, x + 18, y + 12, 3, 6, '#070a12');
+      px(ctx, x + 18, y + 13, 2, 4, '#0f766e');
+      // Connected forearm lifting cup cleanly toward mouth
+      px(ctx, x + 18, Math.min(y + 16, cupY + 2), 3, Math.abs(y + 16 - (cupY + 2)) + 2, '#070a12');
+      px(ctx, x + 19, Math.min(y + 16, cupY + 3), 1, Math.max(1, Math.abs(y + 16 - (cupY + 3))), '#f2c5a0');
+      const cxCup = sip ? x + 16 : x + 20;
+      px(ctx, cxCup, cupY, 5, 6, '#070a12');
+      px(ctx, cxCup + 1, cupY + 1, 3, 4, '#e2e8f0'); // White cup
+      px(ctx, cxCup + 1, cupY + 2, 3, 2, '#14b8a6'); // Teal dev sleeve!
+      px(ctx, cxCup, cupY, 5, 1, '#cbd5e1'); // Sip lid
+      px(ctx, cxCup + 1, cupY - 1, 3, 1, '#f8fafc'); // Raised lid lip
+      // Warm curling steam wisps!
+      if (sub % 12 < 9) {
+        const sw = Math.round(Math.sin(sub * 0.45));
+        px(ctx, cxCup + 2 + sw, cupY - 3, 1, 2, 'rgba(241,245,249,0.78)');
+        px(ctx, cxCup + 1 - sw, cupY - 5, 1, 2, 'rgba(226,232,240,0.48)');
+      }
+    } else if (isHolo) {
+      // Snapped right arm summoning floating </> → ✓ build-success hologram!
+      px(ctx, x + 18, y + 12, 3, 5, '#070a12');
+      px(ctx, x + 18, y + 13, 2, 3, '#0f766e');
+      px(ctx, x + 20, y + 11, 3, 5, '#070a12');
+      px(ctx, x + 21, y + 12, 1, 3, '#f2c5a0');
+      px(ctx, x + 20, y + 10, 3, 2, '#f9dec5');
+      // Floating hologram shifted cleanly right & higher so sunglasses flare stays 100% unobstructed!
+      const hox = x + 20;
+      const hoy = y - 1 + Math.round(Math.sin(sub * 0.35));
+      if (sub >= 6 && sub <= 42) {
+        const okBeat = sub >= 26;
+        px(ctx, hox, hoy, 9, 7, okBeat ? 'rgba(6,78,59,0.92)' : 'rgba(8,51,68,0.92)');
+        px(ctx, hox, hoy, 9, 1, okBeat ? '#34d399' : '#22d3ee');
+        px(ctx, hox, hoy + 6, 9, 1, okBeat ? '#34d399' : '#22d3ee');
+        px(ctx, hox, hoy, 1, 7, okBeat ? '#10b981' : '#0891b2');
+        px(ctx, hox + 8, hoy, 1, 7, okBeat ? '#10b981' : '#0891b2');
+        if (okBeat) {
+          // Crisp emerald ✓ checkmark!
+          px(ctx, hox + 2, hoy + 3, 1, 1, '#a7f3d0');
+          px(ctx, hox + 3, hoy + 4, 1, 1, '#ffffff');
+          px(ctx, hox + 4, hoy + 3, 1, 1, '#ffffff');
+          px(ctx, hox + 5, hoy + 2, 1, 1, '#ffffff');
+          px(ctx, hox + 6, hoy + 1, 1, 1, '#a7f3d0');
+        } else {
+          // Glowing cyan </>
+          px(ctx, hox + 2, hoy + 3, 1, 1, '#67e8f9');
+          px(ctx, hox + 4, hoy + 2, 1, 3, '#e0f2fe');
+          px(ctx, hox + 6, hoy + 3, 1, 1, '#67e8f9');
+        }
+      }
+    } else if (isHype && sub >= 10 && sub < 32) {
+      // Iconic «جنگه!» fist-pump soaring overhead (100% attached to shoulder)!
+      px(ctx, x + 18, y + 7, 4, 7, '#070a12');
+      px(ctx, x + 19, y + 8, 2, 5, '#0f766e');
+      px(ctx, x + 19, y + 8, 1, 4, '#2dd4bf');
+      // Raised triumphant fist!
+      px(ctx, x + 18, y + 2, 5, 5, '#070a12');
+      px(ctx, x + 19, y + 3, 3, 3, '#f2c5a0');
+      px(ctx, x + 19, y + 3, 3, 1, '#f9dec5');
+      // Motion speed lines!
+      px(ctx, x + 24, y + 2, 1, 3, '#fde047');
+      px(ctx, x + 25, y + 5, 1, 2, '#2dd4bf');
+    } else {
+      // Default chill mentor coaching gesture toward golden sprout
+      px(ctx, x + 18, y + 12, 3, 6, '#070a12');
+      px(ctx, x + 18, y + 13, 2, 4, '#0f766e');
+      px(ctx, x + 19, y + 13, 1, 3, '#14b8a6');
+      px(ctx, x + 18, y + 17, 3, 1, '#115e59');
+      px(ctx, x + 19, y + 16, 4, 3, '#070a12');
+      px(ctx, x + 19, y + 17, 3, 1, '#dfa77f');
+      px(ctx, x + 20, y + 16, 2, 1, '#f2c5a0');
+      px(ctx, x + 22, y + 15, 3, 3, '#070a12');
+      px(ctx, x + 22, y + 16, 2, 1, '#f2c5a0');
+      px(ctx, x + 23, y + 15, 1, 1, '#f9dec5');
+    }
   }
 
   function renderAvatarPreview(canvas, avatar, allowPetId = 0) {
@@ -2815,6 +3271,11 @@
         qLine: '', mLine: '', ch: '', isFun: false, isExam: false,
       };
       this.matin = { pose: 'idle_chill', tick: 0, cycleIdx: 0, sub: 0 };
+      this.mobin = {
+        mode: 'live_code', tick: 0, cycleIdx: 0, sub: 0,
+        dialogOrder: Array.from({ length: MOBIN_DIALOGUES.length }, (_, i) => i).sort(() => Math.random() - 0.5),
+        orderPos: 0, dialogTick: 0, line: '', cat: '',
+      };
       this.hosseinkhani = {
         x: 354, y: 126, facing: 1, visible: false,
         mode: 'whip_combo', sub: 0, cycleIdx: 0, impact: 0, lastSfxKey: '',
@@ -3065,28 +3526,33 @@
         ab.cycleIdx = (ab.cycleIdx + 1) % PLAYLIST.length;
       }
 
-      // Module 3 English→Persian dialogues (690 pairs!) in the reserved open top-left sky stage
+      // Module 3 English→Persian dialogues (690 pairs!) — REAL 16-FPS adaptive reading timer (6.5s–20s per bubble!)
       ab.talkTick = (ab.talkTick || 0) + 1;
       if (ABADI_MATIN_DIALOGUES.length > 0 && matin) {
         const rawIdx = (ab.order && ab.order.length === ABADI_MATIN_DIALOGUES.length)
           ? ab.order[ab.orderPos % ab.order.length]
           : (ab.dialogIdx % ABADI_MATIN_DIALOGUES.length);
         const pair = ABADI_MATIN_DIALOGUES[rawIdx];
-        const isLongPair = pair.q.length > 90 || pair.a.length > 90;
-        const qEnd = isLongPair ? 60 : 46;
-        const aEnd = isLongPair ? 120 : 88;
-        const pairLen = isLongPair ? 132 : 100;
+        const calcReadTicks = (txt) => {
+          const cleanLen = String(txt || '').replace(/`/g, '').trim().length;
+          const sec = Math.max(6.5, Math.min(20, 4.5 + cleanLen * 0.09));
+          return Math.round(sec * 16); // renderOnce() runs at 16 FPS (~62ms/tick)
+        };
+        const qTicks = calcReadTicks(pair.q);
+        const aTicks = calcReadTicks(pair.a);
+        const pauseTicks = 24; // 1.5s breather between pairs
+        const pairLen = qTicks + aTicks + pauseTicks;
         const phase = ab.dialogTick % pairLen;
         ab.ch = pair.ch || 'پودمان ۳';
         ab.isFun = Boolean(pair.fun);
         ab.isExam = Boolean(pair.e);
         ab.line = '';
         ab.crack = false;
-        if (phase < qEnd) {
+        if (phase < qTicks) {
           ab.qLine = pair.q;
           ab.mLine = '';
           ab.isSpeaking = true;
-        } else if (phase < aEnd) {
+        } else if (phase < qTicks + aTicks) {
           ab.qLine = '';
           ab.mLine = pair.a;
           ab.isSpeaking = false;
@@ -3633,13 +4099,58 @@
             x: this.farhangian.x - 10, y: this.farhangian.y - 25, w: 20, h: 27,
           });
         }
-        // Stationary corner motivational NPC: Mobin Piri next to the growing seed (lower-left clearing below VIP Terrace!)
+        // Stationary corner hero NPC: Mobin Piri — 21yo sunglasses CS Teacher w/ 7 fluid 16-FPS animations
+        // + 140 authentic Mobin Piri channel lines synced directly to his animation mood!
         const mx = 42, my = 208;
-        drawMobinPiri(ctx, mx, my, f);
+        const mItem = MOBIN_DIALOGUES[this.mobin.dialogOrder[this.mobin.orderPos % MOBIN_DIALOGUES.length]];
+        const mCycle = 160; // Real 16 FPS => 10s per line (8s shown + 2s breather)
+        const mPhase = this.mobin.dialogTick % mCycle;
+        this.mobin.cat = mItem.c || 'catch';
+        this.mobin.line = mPhase < 128 ? mItem.t : '';
+        this.mobin.dialogTick++;
+        if (this.mobin.dialogTick >= mCycle) {
+          this.mobin.dialogTick = 0;
+          this.mobin.orderPos = (this.mobin.orderPos + 1) % MOBIN_DIALOGUES.length;
+        }
+        const mPlay = [
+          { mode: 'live_code', len: 52 },
+          { mode: 'shades_adjust', len: 42 },
+          { mode: 'water_sprout', len: 54 },
+          { mode: 'holo_deploy', len: 48 },
+          { mode: 'hype_war_cry', len: 46 },
+          { mode: 'coffee_break', len: 46 },
+          { mode: 'chill_mentor', len: 38 },
+        ];
+        // Pick matching AAA animation mood whenever a new line speaks!
+        const catToMode = {
+          hype: 'hype_war_cry',
+          catch: 'shades_adjust',
+          fun: 'shades_adjust',
+          seed: 'water_sprout',
+          cs: 'live_code',
+          morning: 'coffee_break',
+          advice: 'holo_deploy',
+          faith: 'chill_mentor',
+        };
+        this.mobin.tick = (this.mobin.tick || 0) + 1;
+        const wantMode = (this.mobin.line && mPhase < 88) ? (catToMode[this.mobin.cat] || 'chill_mentor') : null;
+        if (wantMode) {
+          if (this.mobin.mode !== wantMode) { this.mobin.mode = wantMode; this.mobin.sub = 0; }
+          this.mobin.sub = (this.mobin.sub + 1) % 52;
+        } else {
+          const mobCur = mPlay[this.mobin.cycleIdx % mPlay.length];
+          this.mobin.mode = mobCur.mode;
+          this.mobin.sub++;
+          if (this.mobin.sub >= mobCur.len) {
+            this.mobin.sub = 0;
+            this.mobin.cycleIdx = (this.mobin.cycleIdx + 1) % mPlay.length;
+          }
+        }
+        drawMobinPiri(ctx, mx, my, this.animTick, this.mobin);
         this.hitBoxes.push({
           kind: 'user',
-          user: { name: 'مبین پیری', isNpc: true, isStudying: true, activeLesson: 'مربی انگیزشی کنار بذر!', todayMinutes: 0, lessonsText: 'ثابت گوشه پارک کنار بذر — همیشه آماده کلاس انگیزشی! 🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 0, outfitStyle: 0, eyes: 2, accessory: 0, pet: 0 } },
-          x: mx - 10, y: my - 24, w: 26, h: 26,
+          user: { name: 'مبین پیری', isNpc: true, isStudying: true, activeLesson: 'معلم کامپیوتر کنار بذر! 💻🕶️🌱', todayMinutes: 0, lessonsText: 'معلم ۲۱ ساله کامپیوتر با عینک دودی ثابت گوشه پارک کنار بذر — همیشه آماده کد و انگیزه! 💻🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 0, outfitStyle: 0, eyes: 2, accessory: 6, pet: 0 } },
+          x: mx - 15, y: my - 35, w: 38, h: 37,
         });
       }
 
@@ -3809,7 +4320,7 @@
         const matinSeat = (this.parkId === 'abadi') ? SEATS_ABADI[MATIN_LOCKED_SEAT] : null;
         const mxAnchor = matinSeat ? Math.round(matinSeat.x) : 96;
         parts.push(`<div class="pk-ov-npc abadi" data-ov="npc" style="left:${clampPct((ax / VW) * 100, 6.2, 16).toFixed(2)}%;top:${pctY(ay + 13)}%;">آقای ابدی</div>`);
-        const leftSkyBottomVy = 62;
+        const leftSkyBottomVy = 63;
         if (this.abadi.qLine) {
           const qLen = this.abadi.qLine.length;
           const qCls = qLen > 125 ? 'is-xlong' : (qLen > 75 ? 'is-long' : '');
@@ -3894,14 +4405,13 @@
           }
         }
 
-        // 3) Mobin Piri lower-left corner badge & bubble (below Left VIP Terrace, well clear of Seat 4 & Seat 6!)
+        // 3) Mobin Piri lower-left corner badge & synced authentic channel speech bubble!
         const mx = 42;
         const my = 208;
         parts.push(`<div class="pk-ov-npc mobin" data-ov="npc" style="left:${clampPct((mx / VW) * 100, 6, 90).toFixed(2)}%;top:${pctY(my + 9)}%;">مبین پیری</div>`);
-        const mobinPhase = f % 48;
-        if (mobinPhase < 34) {
-          const mbtxt = MOBIN_LINES[Math.floor(f / 48) % MOBIN_LINES.length];
-          placeBubble({ cls: 'mobin', text: mbtxt, anchorVx: mx + 2, bottomVy: my - 26, lockLeft: true });
+        if (this.mobin.line) {
+          const mCls = this.mobin.line.length > 36 ? 'mobin is-mlong' : 'mobin';
+          placeBubble({ cls: mCls, text: this.mobin.line, anchorVx: mx + 2, bottomVy: my - 39, lockLeft: true });
         }
       }
 
@@ -3988,7 +4498,7 @@
   window.PixelPark = {
     PixelPark, renderAvatarPreview, renderPetPreview, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
     KARGAR_LOCKED_SEAT, isKargarName, MATIN_LOCKED_SEAT, isMatinName, ABADI_MATIN_DIALOGUES,
-    drawMrAbadi, drawMatinAmirbiki, drawMrHosseinkhani, HOSSEINKHANI_FIXED_TEXT,
+    drawMrAbadi, drawMatinAmirbiki, drawMobinPiri, MOBIN_DIALOGUES, drawMrHosseinkhani, HOSSEINKHANI_FIXED_TEXT,
     SKINS, SKIN_LABELS, HAIR_STYLES, HAIR_COLORS, HAIR_COLOR_LABELS,
     OUTFITS, OUTFIT_LABELS, OUTFIT_STYLES, EYE_STYLES, ACCESSORIES, PETS, PETS_LOCKED,
   };
