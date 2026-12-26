@@ -143,6 +143,8 @@ class CommunitySync {
       isAbadiStudent: isAbadi,
       counselor: isAbadi ? 'آقای ابدی' : 'سایر',
       todayMinutes: safeTodayMin,
+      wolfEventId: 'wolfcut-kargar-24h',
+      wolfEventMinutes: Math.max(0, Math.min(1440, Math.floor((Number(stats?.wolfEventSeconds) || 0) / 60))),
       streakDays: Math.max(0, Math.round(Number(stats?.streak) || 0)),
       leagueName: String(social?.league?.leagueName || '').slice(0, 32),
       leagueRank: Math.max(0, Math.round(Number(social?.league?.myRank) || 0)),
@@ -226,6 +228,10 @@ class CommunitySync {
           broadcast: res.json.broadcast && typeof res.json.broadcast === 'object'
             ? { text: String(res.json.broadcast.text || ''), updatedAt: String(res.json.broadcast.updatedAt || '') }
             : { text: '', updatedAt: '' },
+          classEvents: Array.isArray(res.json.classEvents)
+            ? res.json.classEvents.slice(0, 60).filter((ev) => ev && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.date || '')) && String(ev.title || '').trim())
+            : [],
+          wolfEventBoard: Array.isArray(res.json.wolfEventBoard) ? res.json.wolfEventBoard.slice(0, 100) : [],
           board,
           yesterdayKey: String(res.json.yesterdayKey || ''),
           yesterday: Array.isArray(res.json.yesterday) ? res.json.yesterday.map(normRow) : null,

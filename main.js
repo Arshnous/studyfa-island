@@ -196,6 +196,56 @@ app.setAppUserModelId(IS_BETA ? 'com.arshnous.studyfa-island-beta' : 'com.arshno
 const cfgPath = () => path.join(app.getPath('userData'), 'config.json');
 const statsPath = () => path.join(app.getPath('userData'), 'stats.json');
 const tasksPath = () => path.join(app.getPath('userData'), 'tasks.json');
+const quizPath = () => path.join(app.getPath('userData'), 'quiz-state.json');
+const calendarPath = () => path.join(app.getPath('userData'), 'calendar.json');
+const eventPath = () => path.join(app.getPath('userData'), 'event-state.json');
+
+const WOLF_EVENT = {
+  id: 'wolfcut-kargar-24h',
+  startMs: Date.parse('2026-12-27T00:00:00+03:30'), // ۱۲ امشب (۶ دی ۱۴۰۵ ساعت ۰۰:۰۰)
+  endMs: Date.parse('2026-12-28T00:00:00+03:30'),   // ۱۲ شب فردا (۷ دی ۱۴۰۵ ساعت ۰۰:۰۰)
+  hairId: 10,
+};
+
+function defaultEventState() {
+  return {
+    eventId: WOLF_EVENT.id,
+    seconds: 0,
+    wonHairId: 0,
+    wonEventId: '',
+    unlockedHairs: [],
+    unlockedOutfits: [],
+    unlockedAccessories: [],
+  };
+}
+
+function loadEventState() {
+  const def = defaultEventState();
+  const parsed = loadJson(eventPath(), null);
+  if (!parsed || typeof parsed !== 'object') return def;
+  const maxPossibleSec = Math.max(0, Math.min(86400, Math.floor((Date.now() - WOLF_EVENT.startMs) / 1000) + 120));
+  const rawSec = Math.max(0, Math.floor(Number(parsed.seconds) || 0));
+  const sec = parsed.eventId === WOLF_EVENT.id ? Math.min(rawSec, Math.max(0, maxPossibleSec)) : 0;
+  return {
+    eventId: WOLF_EVENT.id,
+    seconds: sec,
+    wonHairId: Math.max(0, Math.floor(Number(parsed.wonHairId) || 0)),
+    wonEventId: String(parsed.wonEventId || '').slice(0, 48),
+    unlockedHairs: Array.isArray(parsed.unlockedHairs) ? parsed.unlockedHairs.map(Number).filter((n) => Number.isFinite(n) && n >= 0) : [],
+    unlockedOutfits: Array.isArray(parsed.unlockedOutfits) ? parsed.unlockedOutfits.map(Number).filter((n) => Number.isFinite(n) && n >= 0) : [],
+    unlockedAccessories: Array.isArray(parsed.unlockedAccessories) ? parsed.unlockedAccessories.map(Number).filter((n) => Number.isFinite(n) && n >= 0) : [],
+  };
+}
+
+function recordWolfEventSeconds(seconds) {
+  const sec = Math.max(0, Math.min(6, Number(seconds) || 0));
+  const now = Date.now();
+  if (sec <= 0 || now < WOLF_EVENT.startMs || now >= WOLF_EVENT.endMs) return;
+  const cur = loadEventState();
+  const capSec = Math.min(86400, Math.floor((now - WOLF_EVENT.startMs) / 1000) + 60);
+  cur.seconds = Math.min(capSec, (Number(cur.seconds) || 0) + sec);
+  saveJson(eventPath(), cur);
+}
 const cachePath = () => path.join(app.getPath('userData'), 'social-cache.json');
 const profilePhotoPath = () => path.join(app.getPath('userData'), 'profile-avatar.jpg');
 const profilePhotoSmPath = () => path.join(app.getPath('userData'), 'profile-avatar-sm.jpg');
@@ -233,7 +283,8 @@ function defaultConfig() {
     onboardingVersion: 0,
     lessons: ['ریاضی', 'فیزیک', 'شیمی', 'زیست', 'ادبیات', 'عربی', 'زبان انگلیسی', 'دینی'],
     settings: {
-      theme: 'obsidian', // 'obsidian' | 'sage' | 'cozy' | 'violet' | 'amber' | 'arctic'
+      theme: 'christmas', // 'christmas' | 'obsidian' | 'sage' | 'cozy' | 'violet' | 'amber' | 'arctic' | ...
+      seasonalThemeApplied: 'christmas-2026',
       autoTheme: false,
       themeRotateMinutes: 0,
       dayTheme: 'arctic',
@@ -241,8 +292,10 @@ function defaultConfig() {
       zenMode: false,
       parkAvatarCode: '',
       parkAvatarDone: false,
+      parkAvatarVersion: 0,
       parkSeat: -1,
       parkSeatChosen: false,
+      parkWeatherAudio: false,
       parkFriendAliases: {}, // Local-only map: normalized Sheet display name -> local Studyfa handle (NEVER synced to Sheet!)
       wonPetId: 0, // Unlocked strictly for verified 7-day Abadi Pet Contest winner!
       wonPetSeason: '',
@@ -368,21 +421,29 @@ function loadConfig() {
     : def.lessons;
   const upgradedClassPolicy = Number(parsed.community?.classPolicyVersion || 0) < 1;
   const alreadyCheckedCounselor = parsed.community?.counselorCheckDone === true;
-  return {
+  const needsXmasDefault = String(parsed.settings?.seasonalThemeApplied || '') !== 'christmas-2026';
+  const mergedSettings = {
+    ...def.settings,
+    ...(parsed.settings || {}),
+    ...(needsXmasDefault ? {
+      theme: 'christmas',
+      autoTheme: false,
+      themeRotateMinutes: 0,
+      seasonalThemeApplied: 'christmas-2026',
+    } : {}),
+    parkFriendAliases: (parsed.settings?.parkFriendAliases && typeof parsed.settings.parkFriendAliases === 'object' && !Array.isArray(parsed.settings.parkFriendAliases))
+      ? parsed.settings.parkFriendAliases
+      : {},
+    wonPetId: Math.max(0, Math.min(4, Number(parsed.settings?.wonPetId) || 0)),
+    wonPetSeason: String(parsed.settings?.wonPetSeason || ''),
+    lastSeenContestId: String(parsed.settings?.lastSeenContestId || ''),
+    whitelistApps: Array.isArray(parsed.settings?.whitelistApps) ? parsed.settings.whitelistApps : def.settings.whitelistApps,
+  };
+  const out = {
     ...def,
     ...parsed,
     lessons: cleanedLessons.length > 0 ? cleanedLessons : def.lessons,
-    settings: {
-      ...def.settings,
-      ...(parsed.settings || {}),
-      parkFriendAliases: (parsed.settings?.parkFriendAliases && typeof parsed.settings.parkFriendAliases === 'object' && !Array.isArray(parsed.settings.parkFriendAliases))
-        ? parsed.settings.parkFriendAliases
-        : {},
-      wonPetId: Math.max(0, Math.min(4, Number(parsed.settings?.wonPetId) || 0)),
-      wonPetSeason: String(parsed.settings?.wonPetSeason || ''),
-      lastSeenContestId: String(parsed.settings?.lastSeenContestId || ''),
-      whitelistApps: Array.isArray(parsed.settings?.whitelistApps) ? parsed.settings.whitelistApps : def.settings.whitelistApps,
-    },
+    settings: mergedSettings,
     community: {
       ...def.community,
       ...(parsed.community || {}),
@@ -397,6 +458,10 @@ function loadConfig() {
     },
     studyfaWindowBounds: { ...def.studyfaWindowBounds, ...(parsed.studyfaWindowBounds || {}) },
   };
+  if (needsXmasDefault) {
+    try { saveJson(cfgPath(), out); } catch {}
+  }
+  return out;
 }
 
 function todayKey(offsetDays = 0) {
@@ -759,6 +824,7 @@ function getStatsSummary() {
     todayKey: key,
     totalSeconds: effectiveToday,
     localTodaySeconds: today.totalSeconds,
+    wolfEventSeconds: Math.floor(Number(loadEventState().seconds) || 0),
     byLesson: mergedByLesson,
     sessions: today.sessions,
     distractions: today.distractions || 0,
@@ -781,6 +847,132 @@ function getStatsSummary() {
 function loadTasks() {
   const list = loadJson(tasksPath(), []);
   return Array.isArray(list) ? list : [];
+}
+
+function defaultQuizState() {
+  return {
+    cards: {}, // id -> { box: 1..5, dueAt: ms, seen, right, wrong }
+    xp: 0,
+    streak: 0,
+    bestStreak: 0,
+    totalAnswered: 0,
+    totalRight: 0,
+    dailyDate: '',
+    dailyAnswered: 0,
+    dailyBonusDrops: 0,
+    seedGrowth: 0,
+    starterDropClaimed: false,
+    wateredDateKey: '',
+    wateredStudyDropsUsed: 0,
+    wateredBonusDropsUsed: 0,
+  };
+}
+
+function loadQuizState() {
+  const def = defaultQuizState();
+  const parsed = loadJson(quizPath(), null);
+  if (!parsed || typeof parsed !== 'object') return def;
+  const cleanCards = {};
+  if (parsed.cards && typeof parsed.cards === 'object' && !Array.isArray(parsed.cards)) {
+    for (const [k, v] of Object.entries(parsed.cards)) {
+      if (!v || typeof v !== 'object' || k.length > 32) continue;
+      cleanCards[k] = {
+        box: Math.max(1, Math.min(5, Math.floor(Number(v.box) || 1))),
+        dueAt: Math.max(0, Number(v.dueAt) || 0),
+        seen: Math.max(0, Math.floor(Number(v.seen) || 0)),
+        right: Math.max(0, Math.floor(Number(v.right) || 0)),
+        wrong: Math.max(0, Math.floor(Number(v.wrong) || 0)),
+      };
+    }
+  }
+  return {
+    cards: cleanCards,
+    xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
+    streak: Math.max(0, Math.floor(Number(parsed.streak) || 0)),
+    bestStreak: Math.max(0, Math.floor(Number(parsed.bestStreak) || 0)),
+    totalAnswered: Math.max(0, Math.floor(Number(parsed.totalAnswered) || 0)),
+    totalRight: Math.max(0, Math.floor(Number(parsed.totalRight) || 0)),
+    dailyDate: String(parsed.dailyDate || '').slice(0, 12),
+    dailyAnswered: Math.max(0, Math.floor(Number(parsed.dailyAnswered) || 0)),
+    dailyBonusDrops: Math.max(0, Math.min(3, Math.floor(Number(parsed.dailyBonusDrops) || 0))),
+    seedGrowth: Math.max(0, Math.min(999, Math.floor(Number(parsed.seedGrowth) || 0))),
+    starterDropClaimed: Boolean(parsed.starterDropClaimed),
+    wateredDateKey: String(parsed.wateredDateKey || '').slice(0, 12),
+    wateredStudyDropsUsed: Math.max(0, Math.floor(Number(parsed.wateredStudyDropsUsed) || 0)),
+    wateredBonusDropsUsed: Math.max(0, Math.floor(Number(parsed.wateredBonusDropsUsed) || 0)),
+  };
+}
+
+const VALID_CAL_TYPES = new Set(['exam', 'mock', 'study', 'deadline', 'note']);
+
+function defaultCalendarState() {
+  return {
+    events: [],
+    showOccasions: true,
+    showReminders: true,
+    dismissedReminderDate: '',
+  };
+}
+
+function sanitizeCalendarEvents(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const date = String(raw.date || '').trim().slice(0, 10);
+    const title = String(raw.title || '').trim().slice(0, 90);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) continue;
+    const type = VALID_CAL_TYPES.has(raw.type) ? raw.type : 'note';
+    const time = /^\d{2}:\d{2}$/.test(String(raw.time || '').trim()) ? String(raw.time).trim() : '';
+    const id = String(raw.id || `${date}-${out.length}-${Date.now()}`).replace(/[^\w-]/g, '').slice(0, 48);
+    out.push({
+      id: id || `ev-${Date.now()}-${out.length}`,
+      date,
+      title,
+      type,
+      lesson: String(raw.lesson || '').trim().slice(0, 40),
+      time,
+      note: String(raw.note || '').trim().slice(0, 180),
+      done: Boolean(raw.done),
+      goalMin: Math.max(0, Math.min(720, Math.floor(Number(raw.goalMin) || 0))),
+    });
+    if (out.length >= 500) break;
+  }
+  return out;
+}
+
+function loadCalendarState() {
+  const def = defaultCalendarState();
+  const parsed = loadJson(calendarPath(), null);
+  if (!parsed || typeof parsed !== 'object') return def;
+  return {
+    events: sanitizeCalendarEvents(parsed.events),
+    showOccasions: parsed.showOccasions !== false,
+    showReminders: parsed.showReminders !== false,
+    dismissedReminderDate: String(parsed.dismissedReminderDate || '').slice(0, 12),
+  };
+}
+
+function getStudyHistoryMap() {
+  const st = loadStats();
+  const key = todayKey();
+  const todaySum = getStatsSummary();
+  const out = {};
+  const keys = Object.keys(st.daily || {}).sort().slice(-400);
+  for (const k of keys) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    const rec = st.daily[k];
+    if (!rec || typeof rec !== 'object') continue;
+    out[k] = {
+      seconds: Math.max(0, Math.floor(Number(rec.totalSeconds) || 0)),
+      byLesson: rec.byLesson && typeof rec.byLesson === 'object' ? rec.byLesson : {},
+    };
+  }
+  out[key] = {
+    seconds: Math.max(0, Math.floor(Number(todaySum.totalSeconds) || 0)),
+    byLesson: todaySum.byLesson && typeof todaySum.byLesson === 'object' ? todaySum.byLesson : {},
+  };
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -824,9 +1016,13 @@ function handleIncomingState(next, source, opts = {}) {
     const dtSec = Math.min(5, Math.max(0, (now - lastTickAt) / 1000));
     lastTickAt = now;
 
-    if (next.timerRunning && !next.needsVerification) {
+    if (next.timerRunning && !next.timerPaused && !next.needsVerification) {
       continuousStudySec += dtSec;
-      if (dtSec >= 0.8) recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
+      if (dtSec >= 0.8) {
+        recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
+        // Pure in-app active study time ONLY for the 24h «ولف کات کارگر» event!
+        recordWolfEventSeconds(dtSec);
+      }
       lastWasRunning = true;
     } else {
       if (lastWasRunning && next.timerPaused) recordFocusEvent('pause');
@@ -1662,6 +1858,10 @@ ipcMain.handle('get-bootstrap', async () => ({
   social: socialCache,
   stats: getStatsSummary(),
   tasks: loadTasks(),
+  quizState: loadQuizState(),
+  calendarState: loadCalendarState(),
+  eventState: loadEventState(),
+  studyHistory: getStudyHistoryMap(),
   voice: await voiceManager.getStatus(),
   update: updateManager.status,
   communityConfigured: Boolean(DEFAULT_COMMUNITY_ENDPOINT),
@@ -1724,6 +1924,11 @@ ipcMain.handle('save-config', (_e, nextCfg) => {
   const merged = {
     ...prev,
     ...nextCfg,
+    settings: {
+      ...prev.settings,
+      ...(nextCfg?.settings || {}),
+      seasonalThemeApplied: String(nextCfg?.settings?.seasonalThemeApplied || prev.settings.seasonalThemeApplied || 'christmas-2026'),
+    },
     community: {
       ...prev.community,
       ...(nextCfg?.community || {}),
@@ -1744,6 +1949,44 @@ ipcMain.handle('save-config', (_e, nextCfg) => {
 ipcMain.handle('save-tasks', (_e, list) => {
   saveJson(tasksPath(), Array.isArray(list) ? list : []);
   return { ok: true };
+});
+ipcMain.handle('get-quiz-state', () => loadQuizState());
+ipcMain.handle('save-quiz-state', (_e, nextState) => {
+  const cur = loadQuizState();
+  const safe = { ...cur, ...(nextState && typeof nextState === 'object' ? nextState : {}) };
+  saveJson(quizPath(), safe);
+  return { ok: true, quizState: loadQuizState() };
+});
+ipcMain.handle('get-calendar-state', () => loadCalendarState());
+ipcMain.handle('save-calendar-state', (_e, nextState) => {
+  const cur = loadCalendarState();
+  const safe = {
+    events: nextState && Array.isArray(nextState.events) ? sanitizeCalendarEvents(nextState.events) : cur.events,
+    showOccasions: typeof nextState?.showOccasions === 'boolean' ? nextState.showOccasions : cur.showOccasions,
+    showReminders: typeof nextState?.showReminders === 'boolean' ? nextState.showReminders : cur.showReminders,
+    dismissedReminderDate: typeof nextState?.dismissedReminderDate === 'string'
+      ? nextState.dismissedReminderDate.slice(0, 12)
+      : cur.dismissedReminderDate,
+  };
+  saveJson(calendarPath(), safe);
+  return { ok: true, calendarState: loadCalendarState() };
+});
+ipcMain.handle('get-study-history', () => getStudyHistoryMap());
+ipcMain.handle('get-event-state', () => loadEventState());
+ipcMain.handle('save-event-state', (_e, nextState) => {
+  const cur = loadEventState();
+  const safe = {
+    ...cur,
+    ...(nextState && typeof nextState === 'object' ? {
+      wonHairId: Math.max(0, Math.floor(Number(nextState.wonHairId ?? cur.wonHairId) || 0)),
+      wonEventId: typeof nextState.wonEventId === 'string' ? nextState.wonEventId.slice(0, 48) : cur.wonEventId,
+      unlockedHairs: Array.isArray(nextState.unlockedHairs) ? Array.from(new Set(nextState.unlockedHairs.map(Number).filter(Number.isFinite))) : cur.unlockedHairs,
+      unlockedOutfits: Array.isArray(nextState.unlockedOutfits) ? Array.from(new Set(nextState.unlockedOutfits.map(Number).filter(Number.isFinite))) : cur.unlockedOutfits,
+      unlockedAccessories: Array.isArray(nextState.unlockedAccessories) ? Array.from(new Set(nextState.unlockedAccessories.map(Number).filter(Number.isFinite))) : cur.unlockedAccessories,
+    } : {}),
+  };
+  saveJson(eventPath(), safe);
+  return { ok: true, eventState: loadEventState() };
 });
 
 ipcMain.handle('studyfa-action', (_e, { action, lesson, finishPrevious } = {}) => executeStudyfaAction(action, { lesson, finishPrevious }));
@@ -2052,6 +2295,9 @@ function createLocalBackup() {
       hiddenLessons: cfg.hiddenLessons || [],
       settings: cfg.settings || {},
       tasks: loadTasks(),
+      quizState: loadQuizState(),
+      calendarState: loadCalendarState(),
+      eventState: loadEventState(),
       stats: loadStats(),
     };
     const fp = path.join(dir, `studyfa-backup-${todayKey()}.json`);
@@ -2083,6 +2329,18 @@ async function restoreLocalBackup() {
     }
     if (data.stats && typeof data.stats.daily === 'object') saveJson(statsPath(), data.stats);
     if (Array.isArray(data.tasks)) saveJson(tasksPath(), data.tasks);
+    if (data.quizState && typeof data.quizState === 'object') saveJson(quizPath(), data.quizState);
+    if (data.calendarState && typeof data.calendarState === 'object') {
+      saveJson(calendarPath(), {
+        ...defaultCalendarState(),
+        events: sanitizeCalendarEvents(data.calendarState.events),
+        showOccasions: data.calendarState.showOccasions !== false,
+        showReminders: data.calendarState.showReminders !== false,
+      });
+    }
+    if (data.eventState && typeof data.eventState === 'object') {
+      saveJson(eventPath(), { ...defaultEventState(), ...data.eventState });
+    }
     const cur = loadConfig();
     const nextCfg = {
       ...cur,
@@ -2279,6 +2537,18 @@ ipcMain.handle('admin-cleanup-test', async () => {
 ipcMain.handle('admin-set-broadcast', async (_e, text) => {
   if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'ابتدا با رمز ادمین وارد شو' };
   return communitySync.adminAction(loadConfig().community, 'set_broadcast', ADMIN_PIN_HASH, { text: String(text || '').trim().slice(0, 180) });
+});
+ipcMain.handle('admin-set-class-events', async (_e, events) => {
+  if (!adminUnlocked) return { ok: false, status: 'unauthorized', message: 'ابتدا با رمز ادمین وارد شو' };
+  const clean = sanitizeCalendarEvents(events).slice(0, 60).map((ev) => ({
+    id: ev.id,
+    date: ev.date,
+    title: ev.title,
+    type: ev.type,
+    time: ev.time,
+    note: ev.note,
+  }));
+  return communitySync.adminAction(loadConfig().community, 'set_class_events', ADMIN_PIN_HASH, { events: clean });
 });
 ipcMain.handle('backup-now', () => createLocalBackup());
 ipcMain.handle('backup-restore', () => restoreLocalBackup());

@@ -7,6 +7,33 @@
   let social = { userName: '', todayText: '', todaySeconds: 0, streakDays: 0, recordText: '', recordSeconds: 0, league: null, friends: [] };
   let stats = { totalSeconds: 0, byLesson: {}, sessions: 0, streak: 0, weekly: [], monthTotalSeconds: 0, badges: [] };
   let tasks = [];
+  let quizState = {
+    cards: {}, xp: 0, streak: 0, bestStreak: 0, totalAnswered: 0, totalRight: 0,
+    dailyDate: '', dailyAnswered: 0, dailyBonusDrops: 0,
+    seedGrowth: 0, starterDropClaimed: false, wateredDateKey: '', wateredStudyDropsUsed: 0, wateredBonusDropsUsed: 0,
+  };
+  let eventState = {
+    eventId: 'wolfcut-kargar-24h',
+    seconds: 0,
+    wonHairId: 0,
+    wonEventId: '',
+    unlockedHairs: [],
+    unlockedOutfits: [],
+    unlockedAccessories: [],
+  };
+  let wolfEventBoard = [];
+  let calendarState = { events: [], showOccasions: true, showReminders: true, dismissedReminderDate: '' };
+  let studyHistory = {};
+  let sharedClassEvents = [];
+  let boardApiVersion = '';
+  let calSelectedIso = '';
+  let calViewJy = 1405;
+  let calViewJm = 10;
+  let calViewMode = 'month';
+  let calFilter = 'all';
+  let calSearch = '';
+  let calActiveType = 'exam';
+  let calEditingId = '';
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
@@ -298,7 +325,7 @@
   }
 
   const RING_CIRC = 2 * Math.PI * 97;
-  const TAB_ORDER = ['study', 'league', 'group', 'park', 'plan'];
+  const TAB_ORDER = ['study', 'league', 'group', 'park', 'calendar', 'plan'];
   const AVATAR_GRADS = [
     'linear-gradient(135deg,#10b981,#047857)',
     'linear-gradient(135deg,#6366f1,#4f46e5)',
@@ -449,8 +476,31 @@
     flashPillPulse();
   }
 
-  const THEME_LIST = ['obsidian', 'noir', 'tmnt', 'violet', 'ocean', 'amber', 'sage', 'cozy', 'rose', 'arctic'];
+  const THEME_LIST = ['christmas', 'obsidian', 'noir', 'tmnt', 'violet', 'ocean', 'amber', 'sage', 'cozy', 'rose', 'arctic'];
   let lastRotateSlot = -1;
+
+  function renderChristmasSnow() {
+    const host = $('xmasSnowField');
+    if (!host) return;
+    if (document.documentElement.dataset.theme !== 'christmas') {
+      if (host.childElementCount) host.innerHTML = '';
+      return;
+    }
+    if (host.childElementCount > 0) return;
+    const flakes = [
+      [5, 2.5, 13.5, -1.2, 18, 0.34], [12, 3.8, 10.5, -3.6, 26, 0.48], [20, 2.0, 15.0, -0.8, 14, 0.28],
+      [29, 3.2, 11.4, -5.2, -16, 0.42], [38, 4.2, 9.8, -2.4, 22, 0.52], [47, 2.4, 14.2, -6.3, -18, 0.30],
+      [56, 3.4, 11.0, -3.9, 20, 0.44], [65, 2.2, 15.6, -1.8, -14, 0.26], [74, 4.0, 10.2, -4.7, 24, 0.50],
+      [83, 2.8, 12.8, -6.1, -18, 0.38], [91, 3.5, 11.2, -2.9, 16, 0.46], [16, 2.6, 13.0, -7.8, 14, 0.32],
+      [43, 2.5, 13.6, -8.4, -12, 0.30], [79, 2.4, 14.4, -7.2, 16, 0.34],
+    ];
+    for (const [left, sz, dur, delay, dx, op] of flakes) {
+      const f = document.createElement('i');
+      f.className = 'xmas-flake';
+      f.style.cssText = `left:${left}%;width:${sz}px;height:${sz}px;animation-duration:${dur}s;animation-delay:${delay}s;--sf-dx:${dx}px;--sf-op:${op};`;
+      host.appendChild(f);
+    }
+  }
 
   function getEffectiveTheme() {
     const rotMin = Math.max(0, Number(config.settings.themeRotateMinutes || 0));
@@ -463,7 +513,7 @@
       const isDay = hr >= 6 && hr < 19;
       return isDay ? (config.settings.dayTheme || 'arctic') : (config.settings.nightTheme || 'obsidian');
     }
-    return config.settings.theme || 'obsidian';
+    return config.settings.theme || 'christmas';
   }
 
   function applyThemeAndPlacement() {
@@ -483,6 +533,7 @@
       b.classList.toggle('active', b.dataset.cardTpl === tpl);
     });
     renderAmbientVisuals();
+    renderChristmasSnow();
   }
 
   function computeExamCountdown() {
@@ -518,7 +569,7 @@
     for (const [k, el] of Object.entries(views)) el.hidden = k !== next;
     const expanded = next !== 'idle' && next !== 'timer';
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
-    window.studyfaAPI.setParkWide?.(next === 'hub' && activeTab === 'park');
+    window.studyfaAPI.setParkWide?.(next === 'hub' && (activeTab === 'park' || activeTab === 'calendar'));
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
     else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
@@ -534,8 +585,11 @@
     else if (next === 'summary') { drawSummaryCard(); playVoiceLine('summary'); }
     else if (next === 'podium') { renderPodiumPreview(); }
     else if (next === 'petprize') { renderPetPrizeModal(); startContestAnimations(); }
+    else if (next === 'quiz') { renderQuizView(); }
+    else if (next === 'bulletin') { renderBulletinBoard(); }
     if (next === 'hub') startContestAnimations();
     else if (next !== 'petprize') stopContestAnimations();
+    if (next !== 'hub' || activeTab !== 'park') restoreManualAmbientSound();
   }
 
   function collapse() {
@@ -647,9 +701,12 @@
     if (nav) nav.dataset.tabIdx = String(idx);
     document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
     document.querySelectorAll('.tab-pane').forEach((p) => { p.hidden = p.dataset.pane !== activeTab; });
-    if (island) island.classList.toggle('is-park-tab', activeTab === 'park');
-    window.studyfaAPI.setParkWide?.(mode === 'hub' && activeTab === 'park');
-    if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; }
+    if (island) {
+      island.classList.toggle('is-park-tab', activeTab === 'park');
+      island.classList.toggle('is-cal-tab', activeTab === 'calendar');
+    }
+    window.studyfaAPI.setParkWide?.(mode === 'hub' && (activeTab === 'park' || activeTab === 'calendar'));
+    if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; restoreManualAmbientSound(); }
   }
 
   function renderPills() {
@@ -817,7 +874,7 @@
     4: { id: 4, name: 'جوجه فنری', sub: 'پر انرژی با پرش بامزه' },
   };
   const FREE_PET_GRANTS = [
-    { matchTight: 'ligta', petId: 2, note: 'هدیه ویژه' },
+    { matchTight: 'lighta', petId: 2, note: 'هدیه ویژه' },
   ];
   function getFreePetGrant(...names) {
     for (const raw of names) {
@@ -1033,10 +1090,190 @@
     return id;
   }
 
+  // 24-Hour Legendary «ولف کات کارگر» Exclusive Event (exact Asia/Tehran +03:30!)
+  const WOLF_EVENT = {
+    id: 'wolfcut-kargar-24h',
+    startMs: Date.parse('2026-12-27T00:00:00+03:30'), // ۱۲ امشب (۶ دی ۱۴۰۵)
+    endMs: Date.parse('2026-12-28T00:00:00+03:30'),   // ۱۲ شب فردا (۷ دی ۱۴۰۵)
+    hairId: 10,
+  };
+
+  function getMyAvatarUnlocks() {
+    const hairs = Array.isArray(eventState?.unlockedHairs) ? eventState.unlockedHairs.slice() : [];
+    if (Number(eventState?.wonHairId) === WOLF_EVENT.hairId && !hairs.includes(WOLF_EVENT.hairId)) hairs.push(WOLF_EVENT.hairId);
+    return {
+      hairs,
+      outfits: Array.isArray(eventState?.unlockedOutfits) ? eventState.unlockedOutfits.slice() : [],
+      accessories: Array.isArray(eventState?.unlockedAccessories) ? eventState.unlockedAccessories.slice() : [],
+    };
+  }
+
+  function getWolfEventPhase() {
+    const now = Date.now();
+    if (now < WOLF_EVENT.startMs) return 'upcoming';
+    if (now < WOLF_EVENT.endMs) return 'active';
+    return 'ended';
+  }
+
+  function fmtEventClockHms(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  function fmtWolfCountdown(targetMs) {
+    const remSec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+    return fmtEventClockHms(remSec);
+  }
+
+  function isMyWolfEventWin() {
+    if (getWolfEventPhase() !== 'ended') return false;
+    const myTight = tightFa(config.community?.displayName || '');
+    if (!myTight) return false;
+    if (wolfEventBoard.length > 0) {
+      return tightFa(wolfEventBoard[0].displayName) === myTight && (Number(wolfEventBoard[0].minutes) || 0) > 0;
+    }
+    return false;
+  }
+
+  function buildWolfPreviewAvatar() {
+    const base = getMyAvatar(getMyAllowedPetId());
+    return { ...base, hairStyle: WOLF_EVENT.hairId, accessory: 0 };
+  }
+
+  function drawWolfCanvases() {
+    const PP = window.PixelPark;
+    if (!PP?.renderAvatarPreview) return;
+    const av = buildWolfPreviewAvatar();
+    const u = { hairs: [WOLF_EVENT.hairId] };
+    const f = Math.floor(Date.now() / 190);
+    if ($('wolfBannerCv') && mode === 'hub' && activeTab === 'study' && !$('wolfEventBanner')?.hidden) {
+      PP.renderAvatarPreview($('wolfBannerCv'), av, 0, { mode: 'desk', unlocks: u, frame: f });
+    }
+    if ($('wolfHeroCv') && mode === 'hub' && activeTab === 'league' && !$('wolfEventCard')?.hidden) {
+      PP.renderAvatarPreview($('wolfHeroCv'), av, 0, { mode: 'stand', unlocks: u, frame: f });
+    }
+    if ($('parkWolfCv') && mode === 'hub' && activeTab === 'park' && !$('parkWolfStrip')?.hidden) {
+      PP.renderAvatarPreview($('parkWolfCv'), av, 0, { mode: 'desk', unlocks: u, frame: f });
+    }
+    if ($('edWolfCv') && mode === 'hub' && activeTab === 'park' && !$('parkEditor')?.hidden) {
+      PP.renderAvatarPreview($('edWolfCv'), av, 0, { mode: 'stand', unlocks: u, frame: f });
+    }
+  }
+
+  let lastWolfPhase = '';
+
+  function updateWolfClocks() {
+    const phase = getWolfEventPhase();
+    if (lastWolfPhase && lastWolfPhase !== phase) {
+      lastWolfPhase = phase;
+      renderWolfEvent();
+      return;
+    }
+    lastWolfPhase = phase;
+    const targetMs = phase === 'upcoming' ? WOLF_EVENT.startMs : WOLF_EVENT.endMs;
+    const clock = phase === 'ended' ? 'پایان یافت' : fmtWolfCountdown(targetMs);
+    const label = phase === 'upcoming' ? 'تا شروع ۱۲ امشب' : (phase === 'active' ? 'تا ۱۲ شب فردا' : 'وضعیت ایونت');
+    const sec = Math.floor(Math.max(Number(stats?.wolfEventSeconds) || 0, Number(eventState?.seconds) || 0));
+    const minTxt = `${toFa(Math.floor(sec / 60))}د`;
+    if ($('wolfBannerClock')) $('wolfBannerClock').textContent = phase === 'upcoming' ? `شروع: ${clock}` : (phase === 'active' ? `زنده: ${clock}` : 'پایان یافت');
+    if ($('wolfBannerMeta')) {
+      $('wolfBannerMeta').textContent = phase === 'upcoming'
+        ? 'از ۱۲ امشب تا ۱۲ شب فردا • فقط تایمر آنلاین همین برنامه حساب می‌شه!'
+        : (phase === 'active'
+          ? `تایمر ثبت‌شده تو: ${minTxt} • فقط داخل Studyfa Island حساب می‌شه!`
+          : 'نتیجه نهایی ثبت شده — ببین کی برنده شد!');
+    }
+    if ($('wolfClockLbl')) $('wolfClockLbl').textContent = label;
+    if ($('wolfClock')) $('wolfClock').textContent = clock;
+    if ($('wolfClockBox')) {
+      $('wolfClockBox').classList.toggle('live', phase === 'active');
+      $('wolfClockBox').classList.toggle('ended', phase === 'ended');
+    }
+    if ($('wolfMyTimer')) $('wolfMyTimer').textContent = fmtEventClockHms(sec);
+    if ($('parkWolfTime')) $('parkWolfTime').textContent = phase === 'upcoming' ? `شروع ${clock}` : (phase === 'active' ? clock : 'پایان');
+  }
+
+  function renderWolfEvent() {
+    const isAbadi = Boolean(config.community?.isAbadiStudent);
+    const phase = getWolfEventPhase();
+    const show = isAbadi;
+    if ($('wolfEventBanner')) $('wolfEventBanner').hidden = !show;
+    if ($('wolfEventCard')) $('wolfEventCard').hidden = !show;
+    if ($('parkWolfStrip')) $('parkWolfStrip').hidden = !show;
+    if (!show) return;
+
+    updateWolfClocks();
+    drawWolfCanvases();
+
+    const listEl = $('wolfEventBoard');
+    if (listEl) {
+      listEl.innerHTML = '';
+      if (!wolfEventBoard.length) {
+        const empty = document.createElement('div');
+        empty.className = 'card-sub';
+        empty.style.cssText = 'text-align:center;padding:8px;border:1px dashed var(--border);border-radius:11px;';
+        empty.textContent = phase === 'upcoming'
+          ? '🚀 مسابقه راس ۱۲ امشب شروع می‌شه! همین الان تایمرت رو آماده کن تا اولین نفر بپری تو!'
+          : 'هنوز کسی توی این ایونت با تایمر داخل برنامه آنلاین نشده — اولین نفر باش!';
+        listEl.appendChild(empty);
+      } else {
+        const myTight = tightFa(config.community?.displayName || '');
+        wolfEventBoard.slice(0, 6).forEach((row, idx) => {
+          const r = document.createElement('div');
+          r.className = `contest-row${idx === 0 ? ' is-leader' : ''}${tightFa(row.displayName) === myTight ? ' is-me' : ''}`;
+          r.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${shortDurFa(row.minutes)}</span><span class="contest-badge ${idx === 0 ? 'owner' : 'chaser'}">${idx === 0 ? 'صاحب فعلی ولف کات 🐺' : 'در تعقیب'}</span></div>`;
+          r.querySelector('strong').textContent = row.displayName;
+          r.querySelector('.contest-row-copy span').textContent = 'فقط تایمر داخل برنامه';
+          listEl.appendChild(r);
+        });
+      }
+    }
+    const hintEl = $('wolfEventApiHint');
+    if (hintEl) {
+      const apiVer = parseFloat(String(boardApiVersion || '0')) || 0;
+      if (apiVer > 0 && apiVer < 8.5) {
+        hintEl.textContent = `توجه: رده‌بندی مشترک ایونت پس از دیپلوی Code.gs v8.5 روی سرور فعال می‌شود (نسخه فعلی: ${boardApiVersion}). تایمر اختصاصی تو هم‌اکنون دقیق ذخیره می‌شود!`;
+        hintEl.hidden = false;
+      } else {
+        hintEl.hidden = true;
+      }
+    }
+    const hasWon = getMyAvatarUnlocks().hairs.includes(WOLF_EVENT.hairId);
+    if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').hidden = !(isMyWolfEventWin() && !hasWon);
+  }
+
+  function openWolfEventArena() {
+    activeTab = 'league';
+    renderHub();
+    loadDailyBoard(true);
+    setTimeout(() => $('wolfEventCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+
+  function buildWolfAnnouncementText() {
+    const phase = getWolfEventPhase();
+    return [
+      '🐺🔥 جام ۲۴ ساعته و انحصاری «ولف کات کارگر»! 🔥🐺',
+      '',
+      '⏰ زمان: از ۱۲ امشب (۶ دی) تا ۱۲ شب فردا (۷ دی) — فقط ۲۴ ساعت!',
+      '🎁 جایزه افسانه‌ای: مدل موی فوق‌خفن و قفل‌شده «ولف کات کارگر» که دقیقاً ساعت ۱۲ شب فردا به نفر اول تحویل داده می‌شه!',
+      '',
+      '⚠️ قانون طلایی: توی این ایونت **فقط آنلاین بودن با تایمر فعال داخل برنامه Studyfa Island** شمرده می‌شه — ساعت مطالعه مستقیم از سایت استادیفا حساب نمی‌شه!',
+      phase === 'active'
+        ? `⏳ زمان باقی‌مانده: ${fmtWolfCountdown(WOLF_EVENT.endMs)}`
+        : (phase === 'upcoming' ? `⏳ تا شروع: ${fmtWolfCountdown(WOLF_EVENT.startMs)}` : '🏁 مسابقه به پایان رسیده!'),
+      '',
+      'بپرید با پا تو درس! 🚀📚',
+    ].join('\n');
+  }
+
   function updateContestClocks() {
     const phase = getContestPhase();
     const full = phase === 'ended' ? 'پایان یافته' : formatContestCountdown(phase === 'upcoming' ? CONTEST_SEASON.startAtMs : CONTEST_SEASON.endAtMs);
     const compact = formatContestClockCompact();
+    updateWolfClocks();
     if ($('cbCountdown')) $('cbCountdown').textContent = compact;
     if ($('contestClock')) $('contestClock').textContent = full;
     if ($('contestClockLbl')) $('contestClockLbl').textContent = phase === 'ended' ? 'وضعیت مسابقه' : (phase === 'upcoming' ? 'تا شروع' : 'زمان باقی‌مانده');
@@ -1054,8 +1291,23 @@
       const cyclePet = (Math.floor(contestAnimFrame / 14) % 4) + 1;
       PP.renderPetPreview(cbCv, cyclePet, contestAnimFrame);
     }
+    const pcsCv = $('pcsPetCv');
+    if (pcsCv && mode === 'hub' && activeTab === 'park' && !$('parkContestStrip')?.hidden) {
+      const cyclePet = (Math.floor(contestAnimFrame / 14) % 4) + 1;
+      PP.renderPetPreview(pcsCv, cyclePet, contestAnimFrame);
+    }
+    if (mode === 'hub' && activeTab === 'park' && !$('parkEditor')?.hidden) {
+      document.querySelectorAll('#edPetShowcase canvas[data-pet-id]').forEach((cv) => {
+        PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
+      });
+    }
     if (mode === 'hub' && activeTab === 'league') {
       document.querySelectorAll('#contestPetsRow canvas[data-pet-id]').forEach((cv) => {
+        PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
+      });
+    }
+    if (mode === 'bulletin') {
+      document.querySelectorAll('#boardPetsStrip canvas[data-pet-id]').forEach((cv) => {
         PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
       });
     }
@@ -1064,15 +1316,16 @@
         PP.renderPetPreview(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
       });
     }
+    drawWolfCanvases();
   }
 
   function startContestAnimations() {
     if (contestAnimTimer) return;
     drawContestPetCanvases();
     contestAnimTimer = setInterval(() => {
-      if (mode !== 'hub' && mode !== 'petprize') { stopContestAnimations(); return; }
+      if (mode !== 'hub' && mode !== 'petprize' && mode !== 'bulletin') { stopContestAnimations(); return; }
       drawContestPetCanvases();
-    }, 180);
+    }, 170);
   }
 
   function stopContestAnimations() {
@@ -1132,19 +1385,50 @@
   function renderContestPetsShowcase() {
     const row = $('contestPetsRow');
     if (!row || row.childElementCount === 4) return;
+    const themes = window.PixelPark?.PET_THEMES || {};
     row.innerHTML = '';
     for (let id = 1; id <= 4; id++) {
       const meta = PET_PRIZE_META[id];
+      const th = themes[id] || { ring: '#fbbf24', soft: 'rgba(251,191,36,0.18)', title: 'ویژه' };
       const tile = document.createElement('div');
       tile.className = 'contest-pet-tile';
-      tile.innerHTML = `<canvas width="44" height="44" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      tile.style.setProperty('--pet-ring', th.ring);
+      tile.style.setProperty('--pet-soft', th.soft);
+      tile.innerHTML = `<span class="contest-pet-rarity"></span><canvas width="84" height="84" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      tile.querySelector('.contest-pet-rarity').textContent = `${th.title} ✨`;
       tile.querySelector('strong').textContent = meta.name;
-      tile.querySelector('span').textContent = meta.sub;
+      tile.querySelector('span:last-child').textContent = meta.sub;
       row.appendChild(tile);
       if (window.PixelPark?.renderPetPreview) {
         window.PixelPark.renderPetPreview(tile.querySelector('canvas'), id, contestAnimFrame);
       }
     }
+  }
+
+  function renderBoardPetsShowcase() {
+    const host = $('boardPetsStrip');
+    if (!host) return;
+    const themes = window.PixelPark?.PET_THEMES || {};
+    if (host.childElementCount !== 4) {
+      host.innerHTML = '';
+      for (let id = 1; id <= 4; id++) {
+        const meta = PET_PRIZE_META[id];
+        const th = themes[id] || { ring: '#fbbf24', soft: 'rgba(251,191,36,0.18)' };
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'board-pet-pill';
+        b.style.setProperty('--pet-ring', th.ring);
+        b.style.setProperty('--pet-soft', th.soft);
+        b.innerHTML = `<canvas width="56" height="56" data-pet-id="${id}"></canvas><span></span>`;
+        b.querySelector('span').textContent = meta.name;
+        b.addEventListener('click', () => openContestArena());
+        host.appendChild(b);
+      }
+    }
+    host.querySelectorAll('canvas[data-pet-id]').forEach((cv) => {
+      window.PixelPark?.renderPetPreview?.(cv, Number(cv.dataset.petId) || 1, contestAnimFrame);
+    });
+    startContestAnimations();
   }
 
   function renderAdminContest() {
@@ -1342,14 +1626,19 @@
         : `نفر اول ${CONTEST_SEASON.seasonLabel} با بیشترین مطالعه ۷ روزه!`;
     }
     grid.innerHTML = '';
+    const themes = window.PixelPark?.PET_THEMES || {};
     for (let id = 1; id <= 4; id++) {
       const meta = PET_PRIZE_META[id];
+      const th = themes[id] || { ring: '#fbbf24', soft: 'rgba(251,191,36,0.18)', title: 'ویژه' };
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `pet-prize-card${selectedPrizePetId === id ? ' active' : ''}`;
-      card.innerHTML = `<canvas width="64" height="64" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      card.style.setProperty('--pet-ring', th.ring);
+      card.style.setProperty('--pet-soft', th.soft);
+      card.innerHTML = `<span class="contest-pet-rarity"></span><canvas width="112" height="112" data-pet-id="${id}"></canvas><strong></strong><span></span>`;
+      card.querySelector('.contest-pet-rarity').textContent = `${th.title} ✨`;
       card.querySelector('strong').textContent = meta.name;
-      card.querySelector('span').textContent = meta.sub;
+      card.querySelector('span:last-child').textContent = meta.sub;
       card.addEventListener('click', () => {
         selectedPrizePetId = id;
         renderPetPrizeModal();
@@ -1418,6 +1707,19 @@
     try {
       const r = await window.studyfaAPI.communityGetBoard();
       if (r?.ok && Array.isArray(r.board)) {
+        if (r.apiVersion) boardApiVersion = String(r.apiVersion);
+        if (Array.isArray(r.wolfEventBoard)) {
+          wolfEventBoard = r.wolfEventBoard;
+          renderWolfEvent();
+        }
+        if (Array.isArray(r.classEvents)) {
+          sharedClassEvents = r.classEvents
+            .filter((ev) => ev && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.date || '')) && String(ev.title || '').trim())
+            .slice(0, 60);
+          renderCalReminderBanner();
+          if (activeTab === 'calendar' && mode === 'hub') renderCalendarTab();
+          if (adminUnlocked && mode === 'admin') renderAdminClassEvents();
+        }
         if (r.broadcast && typeof r.broadcast === 'object') {
           broadcastData = r.broadcast;
           const bNorm = normalizeFa(broadcastData.text || '');
@@ -1433,6 +1735,8 @@
             }
           }
           renderBroadcast();
+    renderCalReminderBanner();
+    renderWolfEvent();
         }
         remotePhotos.clear();
         for (const row of r.board) {
@@ -1716,6 +2020,8 @@
     // Voice banner & Mr. Abadi Broadcast banner
     renderVoiceUI();
     renderBroadcast();
+    renderCalReminderBanner();
+    renderWolfEvent();
 
     const strip = $('hubLessons');
     strip.innerHTML = '';
@@ -2291,6 +2597,7 @@
     if ($('optOpacity')) $('optOpacity').value = String(opPct);
     if ($('optOpacityVal')) $('optOpacityVal').textContent = `${toFa(opPct)}٪`;
     if ($('optAmbientVisuals')) $('optAmbientVisuals').checked = config.settings.ambientVisuals !== false;
+    if ($('optParkWeatherAudio')) $('optParkWeatherAudio').checked = Boolean(config.settings.parkWeatherAudio);
     $('optPosition').value = config.settings.position || 'top-center';
     $('optAutoHide').checked = Boolean(config.settings.autoHide);
     $('optGuardMode').value = config.settings.focusGuardMode || 'strict';
@@ -2931,11 +3238,18 @@
         refreshParkLiveSources(true);
         if (activeParkId === 'public') playVoiceLine(social.park?.inPark ? 'park_public' : 'park_empty');
         else playVoiceLine('park_abadi');
-        // First time visiting Park -> open Character Builder immediately!
-        if (!config.settings.parkAvatarDone && $('parkEditor')) {
-          openParkEditor(true);
+        // Prompt rebuild whenever avatar is unset OR saved with legacy v1 design!
+        const reqAvVer = Number(window.PixelPark?.AVATAR_VERSION || 2);
+        const needsRebuild = !config.settings.parkAvatarDone || Number(config.settings.parkAvatarVersion || 0) < reqAvVer;
+        if (needsRebuild && $('parkEditor')) {
+          openParkEditor(config.settings.parkAvatarDone ? 'upgrade' : true);
         }
         renderParkTab();
+      } else if (activeTab === 'calendar') {
+        window.studyfaAPI.getStudyHistory?.().then((h) => {
+          if (h && typeof h === 'object') { studyHistory = h; if (activeTab === 'calendar') renderCalendarTab(); }
+        }).catch(() => {});
+        renderCalendarTab();
       } else if (activeTab === 'group') {
         const freshGroup = social.group?.updatedAt && (Date.now() - social.group.updatedAt < 120000);
         if (freshGroup) {
@@ -2972,7 +3286,7 @@
     const name = (config.community?.isAbadiStudent && config.community?.displayName) || social.userName || 'شما';
     const allowPet = overrideAllowPetId != null ? (Number(overrideAllowPetId) || 0) : getMyAllowedPetId();
     return config.settings.parkAvatarCode
-      ? window.PixelPark.parseAvatar(config.settings.parkAvatarCode, name, allowPet)
+      ? window.PixelPark.parseAvatar(config.settings.parkAvatarCode, name, allowPet, getMyAvatarUnlocks())
       : window.PixelPark.defaultAvatarFor(name);
   }
 
@@ -3249,6 +3563,7 @@
       statusUpdatedAt: remoteSelf ? remoteSelf.statusAt : nowMs,
       avatar: myAvatar,
       allowedPetId: myAllowedPet,
+      avatarUnlocks: getMyAvatarUnlocks(),
       source: 'local',
       canCheer: false,
       rank: 0,
@@ -3329,10 +3644,13 @@
         const rowAllowedPet = rowGift
           ? rowGift.petId
           : ((verifiedWinnerTight && tightFa(nm) === verifiedWinnerTight && petCodeMatch) ? Number(petCodeMatch[1]) : 0);
-        const rowAvatar = hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet) : PP.defaultAvatarFor(nm);
+        const isWolfChamp = getWolfEventPhase() === 'ended' && wolfEventBoard.length > 0 && (Number(wolfEventBoard[0].minutes) || 0) > 0 && tightFa(wolfEventBoard[0].displayName) === tightFa(nm);
+        const rowUnlocks = isWolfChamp ? { hairs: [WOLF_EVENT.hairId] } : null;
+        const rowAvatar = hasCustom ? PP.parseAvatar(r.avatar, nm, rowAllowedPet, rowUnlocks) : PP.defaultAvatarFor(nm);
         if (rowGift) rowAvatar.pet = rowGift.petId;
         const rSeat = typeof r.parkSeat === 'number' && r.parkSeat >= 0 ? r.parkSeat : -1;
         put({
+          avatarUnlocks: rowUnlocks,
           name: nm, isMe: false, isStudying: finalStudying, isPaused: finalPaused,
           activeLesson: finalLesson,
           elapsed: finalElapsed,
@@ -3420,7 +3738,7 @@
     parkSelectedUser = u || null;
     if (!u) { box.hidden = true; return; }
     box.hidden = false;
-    if (window.PixelPark) window.PixelPark.renderAvatarPreview($('parkInspAvatar'), u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0);
+    if (window.PixelPark) window.PixelPark.renderAvatarPreview($('parkInspAvatar'), u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0, { unlocks: u.avatarUnlocks || null });
     $('parkInspName').textContent = u.isMe ? `${u.name} (شما)` : u.name;
     $('parkInspStatus').textContent = u.isStudying
       ? `آنلاین • ${[u.activeLesson || 'در حال مطالعه', u.elapsed].filter(Boolean).join(' • ')}`
@@ -3440,12 +3758,30 @@
     $('parkInspMeta').textContent = meta.join(' | ') || 'بدون داده اضافه امروز';
     const rBtn = $('parkInspRivalBtn');
     const cBtn = $('parkInspCheerBtn');
+    const actBtn = $('parkInspActionBtn');
+    const watBtn = $('parkInspWaterBtn');
+    const qzBtn = $('parkInspQuizBtn');
+    const isNpcLike = Boolean(u.isNpc || u.isMatinHero);
+    const npcId = u.npcId || (u.isMatinHero ? 'matin' : '');
     if (rBtn) {
-      rBtn.hidden = Boolean(u.isMe || u.isNpc || activeParkId !== 'abadi');
+      rBtn.hidden = Boolean(u.isMe || isNpcLike || activeParkId !== 'abadi');
       rBtn.textContent = u.isRival ? 'لغو دوئل' : 'دوئل';
     }
     if (cBtn) {
-      cBtn.hidden = Boolean(u.isMe || u.isNpc || !u.canCheer || isSelfStudyfaName(u.name) || isSelfStudyfaName(u.cheerName || ''));
+      cBtn.hidden = Boolean(u.isMe || isNpcLike || !u.canCheer || isSelfStudyfaName(u.name) || isSelfStudyfaName(u.cheerName || ''));
+    }
+    if (actBtn) {
+      actBtn.hidden = !npcId;
+      actBtn.textContent = npcId === 'hosseinkhani' ? 'شلاق! ⚡' : npcId === 'farhangian' ? 'نوازش 💚' : npcId === 'mobin' ? 'انگیزه! 🔥' : 'حرکت دیگه';
+    }
+    if (watBtn) {
+      const drops = getWaterDropsInfo().total;
+      watBtn.hidden = npcId !== 'mobin';
+      watBtn.textContent = drops > 0 ? `آبیاری (${toFa(drops)}) 💧` : 'آبیاری 💧';
+    }
+    if (qzBtn) {
+      qzBtn.hidden = !npcId;
+      qzBtn.textContent = npcId === 'abadi' || npcId === 'matin' ? 'کوییز پودمان ۳' : npcId === 'farhangian' || npcId === 'hosseinkhani' ? 'کوییز دینی ۳' : 'کوییز ⚡';
     }
     const aliasRow = $('parkInspAliasRow');
     const aliasSel = $('parkInspAliasSelect');
@@ -3488,6 +3824,7 @@
     host.innerHTML = '';
 
     const myAllowedPet = getMyAllowedPetId();
+    const myUnlocks = getMyAvatarUnlocks();
     const addSwatchRow = (label, key, colors, labels) => {
       const row = document.createElement('div');
       row.className = 'pk-row';
@@ -3502,7 +3839,7 @@
         b.title = labels[idx] || '';
         b.addEventListener('click', () => {
           parkDraftAvatar[key] = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
+          drawParkEditorPreview();
           renderParkEditorOptions();
         });
         chips.appendChild(b);
@@ -3510,34 +3847,53 @@
       host.appendChild(row);
     };
 
-    const addPillRow = (label, key, labels) => {
+    const addPillRow = (label, key, labels, lockedList = []) => {
       const row = document.createElement('div');
       row.className = 'pk-row';
       row.innerHTML = `<span class="pk-lbl"></span><div class="pk-chips"></div>`;
       row.querySelector('.pk-lbl').textContent = label;
       const chips = row.querySelector('.pk-chips');
+      const unlockSet = key === 'hairStyle' ? myUnlocks.hairs
+        : (key === 'outfitStyle' ? myUnlocks.outfits : (key === 'accessory' ? myUnlocks.accessories : []));
       labels.forEach((lbl, idx) => {
+        const isLocked = Array.isArray(lockedList) && lockedList.includes(idx) && !unlockSet.includes(idx);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `pk-pill${parkDraftAvatar[key] === idx ? ' active' : ''}`;
-        b.textContent = lbl;
-        b.addEventListener('click', () => {
-          parkDraftAvatar[key] = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
-          renderParkEditorOptions();
-        });
+        b.className = `pk-pill${isLocked ? ' locked' : (parkDraftAvatar[key] === idx ? ' active' : '')}`;
+        b.textContent = isLocked ? `🔒 ${lbl}` : lbl;
+        b.disabled = isLocked;
+        b.title = isLocked
+          ? (key === 'hairStyle' && idx === WOLF_EVENT.hairId
+            ? 'جایزه انحصاری جام ۲۴ ساعته «ولف کات کارگر» (فقط تایمر داخل برنامه!)'
+            : 'آیتم ویژه قفل‌شده — در ایونت‌ها و جوایز آینده باز می‌شود!')
+          : '';
+        if (!isLocked) {
+          b.addEventListener('click', () => {
+            parkDraftAvatar[key] = idx;
+            drawParkEditorPreview();
+            renderParkEditorOptions();
+          });
+        }
         chips.appendChild(b);
       });
+      if (key === 'hairStyle' && !myUnlocks.hairs.includes(WOLF_EVENT.hairId)) {
+        const wc = document.createElement('button');
+        wc.type = 'button';
+        wc.className = 'ed-wolf-card';
+        wc.innerHTML = `<canvas id="edWolfCv" width="48" height="44"></canvas><div><strong>🐺 جایزه ۲۴ ساعته: ولف کات کارگر</strong><span>از ۱۲ امشب تا ۱۲ شب فردا • فقط تایمر داخل برنامه — مشاهده ایونت ←</span></div>`;
+        wc.addEventListener('click', () => { $('parkEditor').hidden = true; openWolfEventArena(); });
+        chips.appendChild(wc);
+      }
       host.appendChild(row);
     };
 
     addSwatchRow('پوست', 'skin', PP.SKINS, PP.SKIN_LABELS);
-    addPillRow('مدل مو', 'hairStyle', PP.HAIR_STYLES);
+    addPillRow('مدل مو', 'hairStyle', PP.HAIR_STYLES, PP.LOCKED_HAIR_STYLES || []);
     addSwatchRow('رنگ مو', 'hairColor', PP.HAIR_COLORS, PP.HAIR_COLOR_LABELS);
-    addPillRow('مدل لباس', 'outfitStyle', PP.OUTFIT_STYLES);
+    addPillRow('مدل لباس', 'outfitStyle', PP.OUTFIT_STYLES, PP.LOCKED_OUTFIT_STYLES || []);
     addSwatchRow('رنگ لباس', 'outfit', PP.OUTFITS, PP.OUTFIT_LABELS);
     addPillRow('صورت', 'eyes', PP.EYE_STYLES);
-    addPillRow('اکسسوری', 'accessory', PP.ACCESSORIES);
+    addPillRow('اکسسوری', 'accessory', PP.ACCESSORIES, PP.LOCKED_ACCESSORIES || []);
     // Pets row (locked globally; ONLY verified 7-day contest winner unlocks their 1 chosen pet!)
     const petRow = document.createElement('div');
     petRow.className = 'pk-row';
@@ -3556,7 +3912,7 @@
       if (!locked) {
         b.addEventListener('click', () => {
           parkDraftAvatar.pet = idx;
-          PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
+          drawParkEditorPreview();
           renderParkEditorOptions();
         });
       }
@@ -3573,8 +3929,33 @@
           ? `🏆 پت جایزه قهرمانیت (${PET_PRIZE_META[myAllowedPet]?.name || ''}) باز است!`
           : 'پت‌ها قفل‌اند — نفر اول مسابقه ۷ روزه آقای ابدی یکی را جایزه می‌گیرد!');
       petChips.appendChild(note);
+      // Show live animated showcase of the 4 AAA Mr. Abadi prize pets right inside Avatar Builder!
+      const sc = document.createElement('div');
+      sc.id = 'edPetShowcase';
+      sc.className = 'ed-pet-showcase';
+      const themes = PP.PET_THEMES || {};
+      for (let pid = 1; pid <= 4; pid++) {
+        const th = themes[pid] || { ring: '#fbbf24', soft: 'rgba(251,191,36,0.16)' };
+        const mini = document.createElement('div');
+        mini.className = 'ed-pet-mini';
+        mini.style.setProperty('--pet-ring', th.ring);
+        mini.style.setProperty('--pet-soft', th.soft);
+        mini.innerHTML = `<canvas width="56" height="56" data-pet-id="${pid}"></canvas><span></span>`;
+        mini.querySelector('span').textContent = PET_PRIZE_META[pid]?.name || '';
+        sc.appendChild(mini);
+        PP.renderPetPreview?.(mini.querySelector('canvas'), pid, contestAnimFrame);
+      }
+      petChips.appendChild(sc);
+      startContestAnimations();
     }
     host.appendChild(petRow);
+  }
+
+  let parkEdPreviewMode = 'stand';
+
+  function drawParkEditorPreview() {
+    if (!parkDraftAvatar || !window.PixelPark) return;
+    window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, getMyAllowedPetId(), { mode: parkEdPreviewMode, unlocks: getMyAvatarUnlocks() });
   }
 
   function openParkEditor(isFirstTime = false) {
@@ -3582,19 +3963,22 @@
     if (!ed || !window.PixelPark) return;
     ed.hidden = false;
     if ($('parkEditorTitle')) {
-      $('parkEditorTitle').textContent = isFirstTime
-        ? 'خوش اومدی! اول کاراکتر پیکسلی‌ت رو بساز'
+      $('parkEditorTitle').textContent = isFirstTime === 'upgrade'
+        ? '✨ کاراکترهای AAA جدید! دوباره کاراکتر خودت رو بساز'
+        : isFirstTime
+        ? 'خوش اومدی! اول کاراکتر پیکسلی AAA خودت رو بساز'
         : 'ساخت کاراکتر پیکسلی تو';
     }
     const myAllowedPet = getMyAllowedPetId();
     parkDraftAvatar = { ...getMyAvatar(myAllowedPet) };
-    window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
+    document.querySelectorAll('#parkEdModeSwitch .park-sw').forEach((b) => b.classList.toggle('active', b.dataset.edmode === parkEdPreviewMode));
+    drawParkEditorPreview();
     renderParkEditorOptions();
     clearInterval(parkPreviewTimer);
     parkPreviewTimer = setInterval(() => {
       if ($('parkEditor')?.hidden) { clearInterval(parkPreviewTimer); return; }
-      if (parkDraftAvatar) window.PixelPark.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, getMyAllowedPetId());
-    }, 220);
+      drawParkEditorPreview();
+    }, 200);
   }
 
   let parkHintTimer = null;
@@ -3614,12 +3998,436 @@
     }, 2600);
   }
 
+  // -------------------------------------------------------------------------
+  // Hidden Gold: Leitner Quiz Studio, Mobin's Apple Tree, Bulletin Board & Park Weather Audio
+  // -------------------------------------------------------------------------
+  const LEITNER_INTERVALS_MS = [0, 10 * 60 * 1000, 24 * 3600 * 1000, 3 * 24 * 3600 * 1000, 7 * 24 * 3600 * 1000, 21 * 24 * 3600 * 1000];
+  let quizCatalogCache = null;
+  let quizDeck = 'all';
+  let quizChapter = 'all';
+  let quizDueOnly = false;
+  let quizQueue = [];
+  let quizPos = 0;
+  let quizFlipped = false;
+  let quizRoundRight = 0;
+  let quizRoundAnswered = 0;
+  let quizRoundXp = 0;
+  let quizRoundBonusDrop = false;
+  let quizDone = false;
+  let parkWeatherSoundActive = false;
+  let parkWeatherSoundKind = '';
+
+  function getTehranDateKey() {
+    return new Date(Date.now() + 3.5 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function ensureQuizDailyFresh() {
+    const tk = getTehranDateKey();
+    let changed = false;
+    if (quizState.dailyDate !== tk) {
+      quizState.dailyDate = tk;
+      quizState.dailyAnswered = 0;
+      quizState.dailyBonusDrops = 0;
+      changed = true;
+    }
+    if (quizState.wateredDateKey !== tk) {
+      quizState.wateredDateKey = tk;
+      quizState.wateredStudyDropsUsed = 0;
+      quizState.wateredBonusDropsUsed = 0;
+      changed = true;
+    }
+    if (changed) window.studyfaAPI.saveQuizState?.(quizState).catch(() => {});
+  }
+
+  function getWaterDropsInfo() {
+    ensureQuizDailyFresh();
+    const studyEarned = Math.floor((Number(stats?.totalSeconds) || 0) / 1500); // 1 drop per 25m real study
+    const starterAvail = quizState.starterDropClaimed ? 0 : 1;
+    const studyAvail = Math.max(0, studyEarned - (Number(quizState.wateredStudyDropsUsed) || 0));
+    const bonusAvail = Math.max(0, (Number(quizState.dailyBonusDrops) || 0) - (Number(quizState.wateredBonusDropsUsed) || 0));
+    const total = starterAvail + studyAvail + bonusAvail;
+    const remSec = 1500 - ((Number(stats?.totalSeconds) || 0) % 1500);
+    return { starterAvail, studyAvail, bonusAvail, total, nextDropMin: Math.ceil(remSec / 60) };
+  }
+
+  function getSeedInfo() {
+    const g = Math.max(0, Number(quizState?.seedGrowth) || 0);
+    if (window.PixelPark?.getSeedStage) return window.PixelPark.getSeedStage(g);
+    return { stage: 0, growth: g, next: 2, pct: 0, label: 'بذر طلایی' };
+  }
+
+  function renderParkSeedPill() {
+    const btn = $('parkSeedBadge');
+    if (!btn) return;
+    const d = getWaterDropsInfo();
+    const s = getSeedInfo();
+    btn.textContent = d.total > 0
+      ? `💧 ${toFa(d.total)} قطره • ${s.label}`
+      : `🌱 ${s.label} (${toFa(s.stage)}/۴)`;
+    btn.title = d.total > 0
+      ? `کلیک کن تا به ${s.label} آب بدی! (${toFa(s.growth)} آبیاری)`
+      : `هر ۲۵ دقیقه مطالعه = ۱ قطره آب (${toFa(d.nextDropMin)} دقیقه تا قطره بعدی)`;
+  }
+
+  async function waterSeedAction() {
+    ensureQuizDailyFresh();
+    const drops = getWaterDropsInfo();
+    if (drops.total <= 0) {
+      const msg = `قطره آب نداری! ${toFa(drops.nextDropMin)} دقیقه دیگه مطالعه کن یا یه راند کوییز بزن 💧`;
+      flashParkHint(msg);
+      if (mode === 'bulletin') showStatus('قطره آب نداری', msg, 'warn', 2800);
+      return;
+    }
+    const prevStage = getSeedInfo().stage;
+    if (drops.starterAvail > 0) quizState.starterDropClaimed = true;
+    else if (drops.studyAvail > 0) quizState.wateredStudyDropsUsed = (Number(quizState.wateredStudyDropsUsed) || 0) + 1;
+    else quizState.wateredBonusDropsUsed = (Number(quizState.wateredBonusDropsUsed) || 0) + 1;
+    quizState.seedGrowth = (Number(quizState.seedGrowth) || 0) + 1;
+    const nextInfo = getSeedInfo();
+    const leveledUp = nextInfo.stage > prevStage;
+    await window.studyfaAPI.saveQuizState?.(quizState).catch(() => {});
+    if (parkInstance) {
+      parkInstance.setState({ seedGrowth: quizState.seedGrowth, waterDrops: getWaterDropsInfo().total });
+      parkInstance.waterSeedPlot(quizState.seedGrowth, leveledUp);
+    }
+    renderParkSeedPill();
+    if ($('parkInspWaterBtn') && !$('parkInspWaterBtn').hidden) {
+      const left = getWaterDropsInfo().total;
+      $('parkInspWaterBtn').textContent = left > 0 ? `آبیاری (${toFa(left)}) 💧` : 'آبیاری 💧';
+    }
+    if (mode === 'bulletin') renderBulletinBoard();
+    if (leveledUp) {
+      playChime('ok');
+      fireConfetti(26);
+      flashParkHint(`🎉 تبریک! بذر مبین رشد کرد و شد «${nextInfo.label}»!`);
+    } else {
+      playChime('open');
+      flashParkHint(`💧 آبیاری شد! پیشرفت ${nextInfo.label}: ${toFa(nextInfo.pct)}٪`);
+    }
+  }
+
+  function buildQuizCatalog() {
+    if (quizCatalogCache) return quizCatalogCache;
+    const cards = [];
+    const enList = Array.isArray(window.ABADI_MATIN_DIALOGUES) ? window.ABADI_MATIN_DIALOGUES : [];
+    enList.forEach((d, idx) => {
+      if (!d || !d.q || !d.a) return;
+      cards.push({ id: `en-${idx}`, deck: 'english', deckLabel: 'پودمان ۳', ch: d.ch || 'پودمان ۳', q: d.q, a: d.a, isExam: Boolean(d.e), isFun: Boolean(d.fun) });
+    });
+    const diList = Array.isArray(window.PixelPark?.FARHANGIAN_DIALOGUES) ? window.PixelPark.FARHANGIAN_DIALOGUES : [];
+    diList.forEach((d, idx) => {
+      if (!d || !d.f || !d.k) return;
+      cards.push({ id: `di-${idx}`, deck: 'dini', deckLabel: 'دینی ۳', ch: d.ch || 'دینی ۳', q: d.f, a: d.k, isExam: false, isFun: false });
+    });
+    quizCatalogCache = cards;
+    return cards;
+  }
+
+  function fmtQuizRichHtml(raw) {
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const s = String(raw || '').trim();
+    const pureEn = s.match(/^`([^`]+)`([؟?!]?)$/);
+    if (pureEn) {
+      const en = pureEn[1];
+      const punc = pureEn[2] === '؟' ? '?' : pureEn[2];
+      return `<span dir="ltr" class="pk-en pk-en-full">${esc(en.replace(/\.$/, '') + (punc || (en.endsWith('.') ? '.' : '')))}</span>`;
+    }
+    return s.replace(/\.`([؟?!])/g, '`$1').split(/(`[^`]+`)/g).map((seg) => {
+      if (seg.length >= 2 && seg.startsWith('`') && seg.endsWith('`')) {
+        return `<bdi dir="ltr" class="pk-en">${esc(seg.slice(1, -1))}</bdi>`;
+      }
+      return esc(seg);
+    }).join('');
+  }
+
+  function getDueCards(pool) {
+    const now = Date.now();
+    return pool.filter((c) => {
+      const st = quizState.cards?.[c.id];
+      return !st || (Number(st.dueAt) || 0) <= now;
+    });
+  }
+
+  function populateQuizChapters() {
+    const sel = $('quizChapterSel');
+    if (!sel) return;
+    const all = buildQuizCatalog();
+    const subset = quizDeck === 'all' ? all : all.filter((c) => c.deck === quizDeck);
+    const chs = Array.from(new Set(subset.map((c) => c.ch)));
+    sel.innerHTML = '';
+    const optAll = document.createElement('option');
+    optAll.value = 'all';
+    optAll.textContent = `همه فصل‌ها (${toFa(subset.length)})`;
+    sel.appendChild(optAll);
+    for (const ch of chs) {
+      const cnt = subset.filter((c) => c.ch === ch).length;
+      const o = document.createElement('option');
+      o.value = ch;
+      o.textContent = `${ch} (${toFa(cnt)})`;
+      sel.appendChild(o);
+    }
+    sel.value = chs.includes(quizChapter) ? quizChapter : 'all';
+    quizChapter = sel.value;
+  }
+
+  function startQuizRound(deck = quizDeck, chapter = 'all', dueOnly = quizDueOnly) {
+    ensureQuizDailyFresh();
+    quizDeck = deck === 'english' || deck === 'dini' ? deck : 'all';
+    quizChapter = chapter || 'all';
+    quizDueOnly = Boolean(dueOnly);
+    populateQuizChapters();
+
+    const all = buildQuizCatalog();
+    let pool = quizDeck === 'all' ? all : all.filter((c) => c.deck === quizDeck);
+    if (quizChapter !== 'all') pool = pool.filter((c) => c.ch === quizChapter);
+    const due = getDueCards(pool);
+    const source = quizDueOnly && due.length > 0 ? due : pool;
+    const shuffle = (arr) => {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+    const now = Date.now();
+    const dueIds = shuffle(source.filter((c) => {
+      const st = quizState.cards?.[c.id];
+      return st && (Number(st.dueAt) || 0) <= now;
+    }));
+    const unseen = shuffle(source.filter((c) => !quizState.cards?.[c.id]));
+    const rest = shuffle(source.filter((c) => {
+      const st = quizState.cards?.[c.id];
+      return st && (Number(st.dueAt) || 0) > now;
+    }));
+    quizQueue = [...dueIds, ...unseen, ...rest].slice(0, Math.min(10, source.length));
+    quizPos = 0;
+    quizFlipped = false;
+    quizRoundRight = 0;
+    quizRoundAnswered = 0;
+    quizRoundXp = 0;
+    quizRoundBonusDrop = false;
+    quizDone = quizQueue.length === 0;
+    setMode('quiz', { focus: true });
+  }
+
+  function renderQuizView() {
+    document.querySelectorAll('[data-qdeck]').forEach((b) => b.classList.toggle('active', b.dataset.qdeck === quizDeck));
+    if ($('quizDueBtn')) $('quizDueBtn').classList.toggle('active', quizDueOnly);
+    populateQuizChapters();
+    const all = buildQuizCatalog();
+    const deckPool = (quizDeck === 'all' ? all : all.filter((c) => c.deck === quizDeck))
+      .filter((c) => quizChapter === 'all' || c.ch === quizChapter);
+    const dueCount = getDueCards(deckPool).length;
+    if ($('quizDueCountTag')) $('quizDueCountTag').textContent = `مرور: ${toFa(dueCount)}`;
+    if ($('quizComboTag')) $('quizComboTag').textContent = `🔥 کامبو ${toFa(quizState.streak || 0)}`;
+    if ($('quizXpTag')) $('quizXpTag').textContent = `✨ ${toFa(quizState.xp || 0)} XP`;
+
+    const stageEl = $('quizCardStage');
+    const doneEl = $('quizDoneCard');
+    const flipActs = $('quizFlipActions');
+    const gradeActs = $('quizGradeActions');
+
+    if (quizDone || !quizQueue.length || quizPos >= quizQueue.length) {
+      stageEl.hidden = true;
+      flipActs.hidden = true;
+      gradeActs.hidden = true;
+      doneEl.hidden = false;
+      const acc = quizRoundAnswered > 0 ? Math.round((quizRoundRight / quizRoundAnswered) * 100) : 0;
+      $('quizRoundTag').textContent = `${toFa(quizQueue.length)} از ${toFa(quizQueue.length)}`;
+      $('quizProgFill').style.width = '100%';
+      $('quizDoneTitle').textContent = quizQueue.length ? 'راند تمام شد! ایول!' : 'همه کارت‌های این بخش مرور شدن!';
+      $('quizDoneSub').textContent = quizQueue.length
+        ? `از ${toFa(quizRoundAnswered)} کارت، ${toFa(quizRoundRight)} تا رو درست زدی! بهترین کامبوت: ${toFa(quizState.bestStreak || 0)}`
+        : 'فیلتر «فقط سررسید» رو بردار تا آزاد تمرین کنی!';
+      $('quizDoneXp').textContent = `+${toFa(quizRoundXp)} XP`;
+      $('quizDoneAcc').textContent = `دقت ${toFa(acc)}٪`;
+      $('quizDoneDrop').hidden = !quizRoundBonusDrop;
+      return;
+    }
+
+    const card = quizQueue[quizPos];
+    const cs = quizState.cards?.[card.id] || { box: 1 };
+    stageEl.hidden = false;
+    doneEl.hidden = true;
+    flipActs.hidden = quizFlipped;
+    gradeActs.hidden = !quizFlipped;
+    $('quizRoundTag').textContent = `${toFa(quizPos + 1)} از ${toFa(quizQueue.length)}`;
+    $('quizProgFill').style.width = `${Math.max(8, Math.round((quizPos / quizQueue.length) * 100))}%`;
+    $('quizCardTag').textContent = `${card.deckLabel} • ${card.ch}${card.isExam ? ' • امتحانی' : ''}${card.isFun ? ' 😄' : ''}`;
+    $('quizBoxBadge').textContent = `جعبه ${toFa(cs.box || 1)}/۵`;
+    $('quizFaceLbl').textContent = quizFlipped ? 'پاسخ' : 'سؤال';
+    $('quizCardText').innerHTML = fmtQuizRichHtml(quizFlipped ? card.a : card.q);
+    $('quizFlipHint').textContent = quizFlipped ? 'خودتو صادقانه ارزیابی کن: دوباره (۱) یا بلد بودم (۲)' : 'کلیک یا Space برای دیدن پاسخ';
+    $('quizCard').classList.toggle('is-answer', quizFlipped);
+  }
+
+  function flipQuizCard() {
+    if (quizDone || !quizQueue.length) return;
+    quizFlipped = !quizFlipped;
+    const cardEl = $('quizCard');
+    if (cardEl) {
+      cardEl.classList.add('is-flipping');
+      setTimeout(() => cardEl.classList.remove('is-flipping'), 130);
+    }
+    renderQuizView();
+  }
+
+  async function gradeQuizCard(knew) {
+    if (quizDone || !quizQueue[quizPos]) return;
+    ensureQuizDailyFresh();
+    const card = quizQueue[quizPos];
+    const prev = quizState.cards?.[card.id] || { box: 1, dueAt: 0, seen: 0, right: 0, wrong: 0 };
+    const nextBox = knew ? Math.min(5, (prev.box || 1) + 1) : 1;
+    const nextDue = Date.now() + LEITNER_INTERVALS_MS[nextBox];
+    if (!quizState.cards) quizState.cards = {};
+    quizState.cards[card.id] = {
+      box: nextBox,
+      dueAt: nextDue,
+      seen: (prev.seen || 0) + 1,
+      right: (prev.right || 0) + (knew ? 1 : 0),
+      wrong: (prev.wrong || 0) + (knew ? 0 : 1),
+    };
+    quizRoundAnswered++;
+    quizState.totalAnswered = (Number(quizState.totalAnswered) || 0) + 1;
+    quizState.dailyAnswered = (Number(quizState.dailyAnswered) || 0) + 1;
+    if (knew) {
+      quizRoundRight++;
+      quizState.totalRight = (Number(quizState.totalRight) || 0) + 1;
+      quizState.streak = (Number(quizState.streak) || 0) + 1;
+      if (quizState.streak > (Number(quizState.bestStreak) || 0)) quizState.bestStreak = quizState.streak;
+      const gain = 10 + Math.min(10, quizState.streak * 2);
+      quizState.xp = (Number(quizState.xp) || 0) + gain;
+      quizRoundXp += gain;
+      playChime('open');
+    } else {
+      quizState.streak = 0;
+      quizState.xp = (Number(quizState.xp) || 0) + 2;
+      quizRoundXp += 2;
+    }
+
+    quizPos++;
+    quizFlipped = false;
+    if (quizPos >= quizQueue.length) {
+      quizDone = true;
+      if (quizRoundRight >= 6 && (Number(quizState.dailyBonusDrops) || 0) < 3) {
+        quizState.dailyBonusDrops = (Number(quizState.dailyBonusDrops) || 0) + 1;
+        quizRoundBonusDrop = true;
+      }
+      playChime('ok');
+      fireConfetti(24);
+    }
+    await window.studyfaAPI.saveQuizState?.(quizState).catch(() => {});
+    renderParkSeedPill();
+    renderQuizView();
+  }
+
+  function skipQuizCard() {
+    if (quizDone || !quizQueue.length) return;
+    quizPos++;
+    quizFlipped = false;
+    if (quizPos >= quizQueue.length) quizDone = true;
+    renderQuizView();
+  }
+
+  function renderBulletinBoard() {
+    ensureQuizDailyFresh();
+    const bTxt = String(broadcastData?.text || '').trim();
+    if ($('boardBroadcastText')) $('boardBroadcastText').textContent = bTxt || 'فعلاً پیام جدیدی از آقای ابدی ثبت نشده — با تمرکز ادامه بده!';
+    if ($('boardBroadcastDate')) $('boardBroadcastDate').textContent = broadcastData?.updatedAt ? formatAgoFa(broadcastData.updatedAt) || broadcastData.updatedAt.slice(0, 16) : 'به‌روز';
+
+    const seed = getSeedInfo();
+    const drops = getWaterDropsInfo();
+    if ($('boardDropsBadge')) $('boardDropsBadge').textContent = `💧 ${toFa(drops.total)} قطره`;
+    if ($('boardTreeMeta')) {
+      $('boardTreeMeta').textContent = seed.next
+        ? `${seed.label} (مرحله ${toFa(seed.stage)}/۴) • ${toFa(seed.growth)} از ${toFa(seed.next)} آبیاری تا مرحله بعدی`
+        : `🏆 ${seed.label} کامل شد! (${toFa(seed.growth)} آبیاری)`;
+    }
+    if ($('boardTreeFill')) {
+      $('boardTreeFill').style.width = `${seed.pct}%`;
+      $('boardTreeFill').classList.toggle('gold', !seed.next);
+    }
+    if ($('boardWaterBtn')) {
+      $('boardWaterBtn').disabled = drops.total <= 0;
+      $('boardWaterBtn').textContent = drops.total > 0 ? `آبیاری بذر (${toFa(drops.total)}) 💧` : `قطره بعدی: ${toFa(drops.nextDropMin)}د`;
+    }
+    if ($('boardTreeHint')) {
+      $('boardTreeHint').textContent = drops.total > 0 ? 'کنار مبین پیری رشد می‌کنه!' : 'هر ۲۵ دقیقه مطالعه یا ۱ راند کوییز = ۱ قطره!';
+    }
+
+    const topEl = $('boardTopList');
+    if (topEl) {
+      topEl.innerHTML = '';
+      const rows = (dailyBoard || []).slice(0, 3);
+      if (!rows.length) {
+        topEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:4px;">هنوز کسی امروز همگام نشده</div>`;
+      } else {
+        const medals = ['🥇', '🥈', '🥉'];
+        rows.forEach((r, idx) => {
+          const row = document.createElement('div');
+          row.className = 'board-top-row';
+          row.innerHTML = `<strong><span>${medals[idx]}</span><i></i></strong><em></em>`;
+          row.querySelector('i').style.fontStyle = 'normal';
+          row.querySelector('i').textContent = r.displayName || 'دانش‌آموز';
+          row.querySelector('em').style.fontStyle = 'normal';
+          row.querySelector('em').textContent = fmtWords((Number(r.todayMinutes) || 0) * 60);
+          topEl.appendChild(row);
+        });
+      }
+    }
+
+    const all = buildQuizCatalog();
+    const dueCnt = getDueCards(all).length;
+    if ($('boardQuizStats')) {
+      $('boardQuizStats').textContent = `امروز: ${toFa(quizState.dailyAnswered || 0)} کارت • ${toFa(quizState.xp || 0)} XP • بهترین کامبو: ${toFa(quizState.bestStreak || 0)}`;
+    }
+    if ($('boardQuizDue')) $('boardQuizDue').textContent = `مرور: ${toFa(dueCnt)}`;
+    renderBoardPetsShowcase();
+  }
+
+  function restoreManualAmbientSound() {
+    if (!parkWeatherSoundActive) return;
+    parkWeatherSoundActive = false;
+    parkWeatherSoundKind = '';
+    const manual = config.settings.ambientSound || 'none';
+    soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
+    soundscapes.play(manual);
+  }
+
+  function syncParkWeatherAudio(env) {
+    const enabled = Boolean(config.settings.parkWeatherAudio);
+    if (!enabled || mode !== 'hub' || activeTab !== 'park') {
+      restoreManualAmbientSound();
+      return;
+    }
+    const w = env?.weather || 'clear';
+    const isNightAbadi = env?.tod === 'night' && env?.parkId === 'abadi';
+    let targetSound = 'none';
+    if (w === 'rain') targetSound = 'rain';
+    else if (w === 'wind') targetSound = 'wind';
+    else if (w === 'fireplace' || (w === 'clear' && isNightAbadi)) targetSound = 'fireplace';
+    else if (w === 'snow' || w === 'fog') targetSound = 'brown';
+    if (parkWeatherSoundActive && parkWeatherSoundKind === targetSound) return;
+    parkWeatherSoundActive = true;
+    parkWeatherSoundKind = targetSound;
+    soundscapes.setVolume(Math.max(0.08, (config.settings.ambientVolume ?? 0.35) * 0.65));
+    soundscapes.play(targetSound);
+  }
+
   function ensureParkInstance() {
     if (parkInstance || !window.PixelPark || !$('parkCanvas')) return parkInstance;
     parkInstance = new window.PixelPark.PixelPark($('parkCanvas'), {
       overlay: $('parkOverlay'),
       onSelectUser: (u) => renderParkInspector(u),
       onWhipSfx: (kind) => playWhipSfx(kind),
+      onWaterSeed: () => waterSeedAction(),
+      onOpenBoard: () => { playChime('open'); setMode('bulletin'); },
+      onOpenContest: () => { playChime('open'); openContestArena(); },
+      onWeatherChange: (env) => syncParkWeatherAudio(env),
+      onClickNpc: (npcId) => {
+        if (npcId === 'abadi' || npcId === 'farhangian' || npcId === 'mobin' || npcId === 'matin') playChime('open');
+      },
       onSelectSeat: async (seatId) => {
         if (activeParkId === 'public') {
           flashParkHint('صندلی پارک استادیفا مستقیماً از سایت استادیفا خوانده می‌شود (برای تغییر میز به استادیفا برو)');
@@ -3722,10 +4530,16 @@
       users,
       mySeat: myEffectiveSeat,
       goalPct,
+      seedGrowth: Number(quizState?.seedGrowth) || 0,
+      waterDrops: getWaterDropsInfo().total,
+      hasBroadcast: Boolean(String(broadcastData?.text || '').trim()),
     });
+    renderParkSeedPill();
+    if ($('parkAudioSyncBtn')) $('parkAudioSyncBtn').classList.toggle('active', Boolean(config.settings.parkWeatherAudio));
     if ($('parkLiveEnv') && typeof inst.getEnvInfo === 'function') {
       const env = inst.getEnvInfo();
       $('parkLiveEnv').textContent = `${env.todLabel} • ${env.weatherLabel}`;
+      syncParkWeatherAudio({ ...env, parkId: activeParkId });
     }
     const isAbadiOpenNow = mode === 'hub' && activeTab === 'park' && activeParkId === 'abadi' && !showEmpty;
     if (isAbadiOpenNow && !wasAbadiParkOpen) {
@@ -3761,7 +4575,7 @@
           const avCv = document.createElement('canvas');
           avCv.width = 28; avCv.height = 30;
           avCv.className = 'park-px-mini';
-          window.PixelPark.renderAvatarPreview(avCv, u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0);
+          window.PixelPark.renderAvatarPreview(avCv, u.avatar || getMyAvatar(), Number(u.allowedPetId) || 0, { unlocks: u.avatarUnlocks || null });
           row.appendChild(avCv);
           const mid = document.createElement('div');
           mid.className = 'row-mid';
@@ -3816,6 +4630,47 @@
     parkOnlyOnline = !parkOnlyOnline;
     renderParkTab();
   });
+  if ($('parkAudioSyncBtn')) $('parkAudioSyncBtn').addEventListener('click', async () => {
+    config.settings.parkWeatherAudio = !config.settings.parkWeatherAudio;
+    await window.studyfaAPI.saveConfig(config);
+    $('parkAudioSyncBtn').classList.toggle('active', Boolean(config.settings.parkWeatherAudio));
+    if (parkInstance && typeof parkInstance.getEnvInfo === 'function') {
+      syncParkWeatherAudio({ ...parkInstance.getEnvInfo(), parkId: activeParkId });
+    }
+    flashParkHint(config.settings.parkWeatherAudio ? '🎧 صدای محیطی با آب‌وهوای پارک هماهنگ شد!' : 'صدای خودکار آب‌وهوای پارک خاموش شد');
+  });
+  if ($('parkQuizBtn')) $('parkQuizBtn').addEventListener('click', () => startQuizRound('all', 'all', false));
+  if ($('parkSeedBadge')) $('parkSeedBadge').addEventListener('click', () => waterSeedAction());
+  if ($('parkInspActionBtn')) $('parkInspActionBtn').addEventListener('click', () => {
+    const npcId = parkSelectedUser?.npcId || (parkSelectedUser?.isMatinHero ? 'matin' : '');
+    if (npcId && parkInstance) parkInstance.triggerNpc(npcId);
+  });
+  if ($('parkInspWaterBtn')) $('parkInspWaterBtn').addEventListener('click', () => waterSeedAction());
+  if ($('parkInspQuizBtn')) $('parkInspQuizBtn').addEventListener('click', () => {
+    const deck = parkSelectedUser?.quizDeck || (parkSelectedUser?.isMatinHero ? 'english' : 'all');
+    startQuizRound(deck, 'all', false);
+  });
+  // Quiz Studio & Bulletin Board event bindings
+  if ($('quizBackBtn')) $('quizBackBtn').addEventListener('click', () => { activeTab = 'park'; setMode('hub'); });
+  if ($('quizDoneBackBtn')) $('quizDoneBackBtn').addEventListener('click', () => { activeTab = 'park'; setMode('hub'); });
+  if ($('quizNextRoundBtn')) $('quizNextRoundBtn').addEventListener('click', () => startQuizRound(quizDeck, quizChapter, quizDueOnly));
+  if ($('quizCard')) $('quizCard').addEventListener('click', flipQuizCard);
+  if ($('quizRevealBtn')) $('quizRevealBtn').addEventListener('click', flipQuizCard);
+  if ($('quizAgainBtn')) $('quizAgainBtn').addEventListener('click', () => gradeQuizCard(false));
+  if ($('quizKnewBtn')) $('quizKnewBtn').addEventListener('click', () => gradeQuizCard(true));
+  if ($('quizSkipBtn')) $('quizSkipBtn').addEventListener('click', skipQuizCard);
+  if ($('quizSkipBtn2')) $('quizSkipBtn2').addEventListener('click', skipQuizCard);
+  if ($('quizDueBtn')) $('quizDueBtn').addEventListener('click', () => startQuizRound(quizDeck, quizChapter, !quizDueOnly));
+  if ($('quizChapterSel')) $('quizChapterSel').addEventListener('change', (e) => startQuizRound(quizDeck, e.target.value, quizDueOnly));
+  document.querySelectorAll('[data-qdeck]').forEach((b) => {
+    b.addEventListener('click', () => startQuizRound(b.dataset.qdeck, 'all', quizDueOnly));
+  });
+  if ($('boardBackBtn')) $('boardBackBtn').addEventListener('click', () => { activeTab = 'park'; setMode('hub'); });
+  if ($('boardContestBtn')) $('boardContestBtn').addEventListener('click', () => openContestArena());
+  if ($('boardWaterBtn')) $('boardWaterBtn').addEventListener('click', () => waterSeedAction());
+  if ($('boardQuizEnBtn')) $('boardQuizEnBtn').addEventListener('click', () => startQuizRound('english', 'all', false));
+  if ($('boardQuizDiniBtn')) $('boardQuizDiniBtn').addEventListener('click', () => startQuizRound('dini', 'all', false));
+  if ($('boardQuizAllBtn')) $('boardQuizAllBtn').addEventListener('click', () => startQuizRound('all', 'all', false));
   if ($('parkEditBtn')) $('parkEditBtn').addEventListener('click', () => {
     const ed = $('parkEditor');
     if (!ed) return;
@@ -3837,25 +4692,37 @@
     const PP = window.PixelPark;
     if (!PP) return;
     const myAllowedPet = getMyAllowedPetId();
+    const u = getMyAvatarUnlocks();
+    const openHairs = PP.HAIR_STYLES.map((_, i) => i).filter((i) => !(PP.LOCKED_HAIR_STYLES || []).includes(i) || u.hairs.includes(i));
+    const openOutfits = PP.OUTFIT_STYLES.map((_, i) => i).filter((i) => !(PP.LOCKED_OUTFIT_STYLES || []).includes(i) || u.outfits.includes(i));
+    const openAccs = PP.ACCESSORIES.map((_, i) => i).filter((i) => !(PP.LOCKED_ACCESSORIES || []).includes(i) || u.accessories.includes(i));
     parkDraftAvatar = {
       skin: Math.floor(Math.random() * PP.SKINS.length),
-      hairStyle: Math.floor(Math.random() * PP.HAIR_STYLES.length),
+      hairStyle: openHairs[Math.floor(Math.random() * openHairs.length)] || 0,
       hairColor: Math.floor(Math.random() * PP.HAIR_COLORS.length),
-      outfitStyle: Math.floor(Math.random() * PP.OUTFIT_STYLES.length),
+      outfitStyle: openOutfits[Math.floor(Math.random() * openOutfits.length)] || 0,
       outfit: Math.floor(Math.random() * PP.OUTFITS.length),
       eyes: Math.floor(Math.random() * PP.EYE_STYLES.length),
-      accessory: Math.floor(Math.random() * PP.ACCESSORIES.length),
+      accessory: openAccs[Math.floor(Math.random() * openAccs.length)] || 0,
       pet: myAllowedPet > 0 ? (parkDraftAvatar?.pet === myAllowedPet ? myAllowedPet : 0) : (PP.PETS_LOCKED ? 0 : Math.floor(Math.random() * PP.PETS.length)),
     };
-    PP.renderAvatarPreview($('parkAvatarPreview'), parkDraftAvatar, myAllowedPet);
+    drawParkEditorPreview();
     renderParkEditorOptions();
+  });
+  document.querySelectorAll('#parkEdModeSwitch .park-sw').forEach((b) => {
+    b.addEventListener('click', () => {
+      parkEdPreviewMode = b.dataset.edmode === 'desk' ? 'desk' : 'stand';
+      document.querySelectorAll('#parkEdModeSwitch .park-sw').forEach((x) => x.classList.toggle('active', x === b));
+      drawParkEditorPreview();
+    });
   });
   if ($('parkSaveAvatarBtn')) $('parkSaveAvatarBtn').addEventListener('click', async () => {
     const PP = window.PixelPark;
     if (!PP || !parkDraftAvatar) return;
     const myAllowedPet = getMyAllowedPetId();
-    config.settings.parkAvatarCode = PP.serializeAvatar(parkDraftAvatar, myAllowedPet);
+    config.settings.parkAvatarCode = PP.serializeAvatar(parkDraftAvatar, myAllowedPet, getMyAvatarUnlocks());
     config.settings.parkAvatarDone = true;
+    config.settings.parkAvatarVersion = Number(PP.AVATAR_VERSION || 2);
     await window.studyfaAPI.saveConfig(config);
     $('parkEditor').hidden = true;
     clearInterval(parkPreviewTimer);
@@ -3868,6 +4735,24 @@
   });
   if ($('contestBanner')) $('contestBanner').addEventListener('click', () => openContestArena());
   if ($('parkContestStrip')) $('parkContestStrip').addEventListener('click', () => openContestArena());
+  if ($('wolfEventBanner')) $('wolfEventBanner').addEventListener('click', () => openWolfEventArena());
+  if ($('parkWolfStrip')) $('parkWolfStrip').addEventListener('click', () => openWolfEventArena());
+  if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').addEventListener('click', async () => {
+    if (!isMyWolfEventWin()) return;
+    const nextHairs = Array.from(new Set([...(eventState.unlockedHairs || []), WOLF_EVENT.hairId]));
+    const r = await window.studyfaAPI.saveEventState({ wonHairId: WOLF_EVENT.hairId, wonEventId: WOLF_EVENT.id, unlockedHairs: nextHairs });
+    if (r?.eventState) eventState = { ...eventState, ...r.eventState };
+    const av = { ...getMyAvatar(getMyAllowedPetId()), hairStyle: WOLF_EVENT.hairId };
+    config.settings.parkAvatarCode = window.PixelPark.serializeAvatar(av, getMyAllowedPetId(), getMyAvatarUnlocks());
+    config.settings.parkAvatarDone = true;
+    config.settings.parkAvatarVersion = Number(window.PixelPark.AVATAR_VERSION || 2);
+    await window.studyfaAPI.saveConfig(config);
+    renderWolfEvent();
+    renderParkTab();
+    showStatus('مدل موی افسانه‌ای «ولف کات کارگر» مال تو شد! 🐺', 'همین الان روی کاراکترت توی پارک نشست!', 'ok', 4800);
+    playVoiceLine('rank_1');
+    fireConfetti(36);
+  });
   if ($('contestClaimBtn')) $('contestClaimBtn').addEventListener('click', () => openPetPrizeModal());
   if ($('petPrizeLaterBtn')) $('petPrizeLaterBtn').addEventListener('click', () => setMode('hub'));
   if ($('petPrizeCloseBtn')) $('petPrizeCloseBtn').addEventListener('click', () => setMode('hub'));
@@ -3880,7 +4765,7 @@
     config.settings.wonPetSeason = CONTEST_SEASON.id;
     const curAvatar = getMyAvatar(chosenPet);
     curAvatar.pet = chosenPet;
-    config.settings.parkAvatarCode = PP.serializeAvatar(curAvatar, chosenPet);
+    config.settings.parkAvatarCode = PP.serializeAvatar(curAvatar, chosenPet, getMyAvatarUnlocks());
     config.settings.parkAvatarDone = true;
     await window.studyfaAPI.saveConfig(config);
     if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
@@ -4159,6 +5044,15 @@
       await window.studyfaAPI.saveConfig(config);
     });
   }
+  if ($('optParkWeatherAudio')) {
+    $('optParkWeatherAudio').addEventListener('change', async (e) => {
+      config.settings.parkWeatherAudio = e.target.checked;
+      await window.studyfaAPI.saveConfig(config);
+      if (parkInstance && typeof parkInstance.getEnvInfo === 'function') {
+        syncParkWeatherAudio({ ...parkInstance.getEnvInfo(), parkId: activeParkId });
+      }
+    });
+  }
   $('optPosition').addEventListener('change', async (e) => { config.settings.position = e.target.value; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
   $('optAutoHide').addEventListener('change', async (e) => { config.settings.autoHide = e.target.checked; applyThemeAndPlacement(); await window.studyfaAPI.saveConfig(config); });
   $('optGuardMode').addEventListener('change', async (e) => { config.settings.focusGuardMode = e.target.value; await window.studyfaAPI.saveConfig(config); });
@@ -4359,7 +5253,7 @@
     $('adminLoginForm').hidden = adminUnlocked;
     $('adminTools').hidden = !adminUnlocked;
     $('adminMsg').textContent = adminUnlocked ? 'مدیریت باز است (مخصوص Arshnous)' : 'خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.';
-    if (adminUnlocked) { renderAdminUsers(); renderAdminContest(); loadDailyBoard(true).then(() => { renderAdminUsers(); renderAdminContest(); }); }
+    if (adminUnlocked) { renderAdminUsers(); renderAdminContest(); renderAdminClassEvents(); loadDailyBoard(true).then(() => { renderAdminUsers(); renderAdminContest(); renderAdminClassEvents(); }); }
     setMode('admin', { focus: !adminUnlocked });
   });
   $('adminBackBtn').addEventListener('click', () => setMode('settings'));
@@ -4374,6 +5268,7 @@
       $('adminMsg').textContent = 'خوش اومدی Arshnous! ابزارهای مدیریت فعال شدند.';
       renderAdminUsers();
       renderAdminContest();
+      renderAdminClassEvents();
       loadDailyBoard(true).then(() => { renderAdminUsers(); renderAdminContest(); });
       playChime('ok');
     } else {
@@ -4410,6 +5305,8 @@
       config.settings.lastSeenBroadcastText = bNorm;
       await window.studyfaAPI.saveConfig(config);
       renderBroadcast();
+    renderCalReminderBanner();
+    renderWolfEvent();
       showStatus(txt ? 'پیام برای همه دانش‌آموزان ارسال شد!' : 'پیام پاک شد', '', 'ok', 2400);
     } else showStatus('ارسال پیام انجام نشد', r?.message || '', 'warn', 3600);
   });
@@ -4422,6 +5319,8 @@
       config.settings.lastSeenBroadcastText = '';
       await window.studyfaAPI.saveConfig(config);
       renderBroadcast();
+    renderCalReminderBanner();
+    renderWolfEvent();
       showStatus('پیام روزانه پاک شد', '', 'ok', 1800);
     }
     else showStatus('پاک کردن انجام نشد', r?.message || '', 'warn', 3200);
@@ -4430,6 +5329,10 @@
     const txt = buildContestAnnouncementText();
     await window.studyfaAPI.copyText(txt);
     showStatus('متن اعلان مسابقه کپی شد!', 'می‌تونی مستقیم توی گروه تلگرام یا واتساپ بفرستی', 'ok', 2800);
+  });
+  if ($('adminCopyWolfBtn')) $('adminCopyWolfBtn').addEventListener('click', async () => {
+    await window.studyfaAPI.copyText(buildWolfAnnouncementText());
+    showStatus('متن انفجاری «ولف کات کارگر» کپی شد! 🐺', 'بفرستش تو گروه کلاس آقای ابدی!', 'ok', 2800);
   });
   $('adminCleanBtn').addEventListener('click', async () => {
     $('adminCleanBtn').disabled = true;
@@ -4531,11 +5434,20 @@
 
   document.addEventListener('keydown', (e) => {
     if (updateBlocking) return;
+    if (mode === 'quiz' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipQuizCard(); return; }
+      if (e.key === '1' && quizFlipped) { e.preventDefault(); gradeQuizCard(false); return; }
+      if (e.key === '2' && quizFlipped) { e.preventDefault(); gradeQuizCard(true); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); skipQuizCard(); return; }
+    }
     if (e.key === 'Escape') {
       if (updateBlocking) return;
       if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) { closeLessonCtx(); return; }
       if (isListening) stopRecording(false);
-      else if (['settings', 'ask', 'summary', 'podium', 'admin', 'petprize'].includes(mode)) setMode('hub');
+      else if (['settings', 'ask', 'summary', 'podium', 'admin', 'petprize', 'quiz', 'bulletin'].includes(mode)) {
+        if (mode === 'quiz' || mode === 'bulletin') activeTab = 'park';
+        setMode('hub');
+      }
       else if (mode !== 'onboarding') collapse();
     }
   });
@@ -4608,11 +5520,783 @@
     applyMandatoryUpdate(s);
   });
 
+  // -------------------------------------------------------------------------
+  // Iranian Jalali Calendar Tab (Two-Column Split + Study Heatmap + Shared Class Events)
+  // -------------------------------------------------------------------------
+  function calObj() { return window.IranCalendar || null; }
+
+  function calFmtDur(sec) {
+    const m = Math.max(0, Math.round((Number(sec) || 0) / 60));
+    if (m <= 0) return '۰ دقیقه';
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    if (h > 0 && r > 0) return `${toFa(h)} ساعت و ${toFa(r)} دقیقه`;
+    if (h > 0) return `${toFa(h)} ساعت`;
+    return `${toFa(r)} دقیقه`;
+  }
+
+  function calRelDaysLabel(diff) {
+    if (diff === 0) return 'امروز';
+    if (diff === 1) return 'فردا';
+    if (diff === -1) return 'دیروز';
+    if (diff > 1) return `${toFa(diff)} روز دیگه`;
+    return `${toFa(Math.abs(diff))} روز پیش`;
+  }
+
+  function ensureCalInit() {
+    const IC = calObj();
+    if (!IC) return false;
+    if (!calSelectedIso || !/^\d{4}-\d{2}-\d{2}$/.test(calSelectedIso)) {
+      calSelectedIso = IC.getTehranTodayIso();
+      const j = IC.isoToJalali(calSelectedIso);
+      if (j) { calViewJy = j.jy; calViewJm = j.jm; }
+    }
+    return true;
+  }
+
+  function getMergedCalendarEvents() {
+    const list = [];
+    // Personal offline events
+    for (const ev of (calendarState.events || [])) {
+      list.push({ ...ev, source: 'personal' });
+    }
+    // Mr. Abadi pinned class events (only for students / admin preview)
+    if (config.community?.isAbadiStudent || adminUnlocked) {
+      for (const ev of (sharedClassEvents || [])) {
+        list.push({
+          id: ev.id || `cls-${ev.date}-${ev.title}`,
+          date: ev.date,
+          title: ev.title,
+          type: ev.type || 'exam',
+          lesson: '',
+          time: ev.time || '',
+          note: ev.note || '',
+          done: false,
+          source: 'shared',
+        });
+      }
+    }
+    // Auto-linked Konkoor / Main exam date from Settings (no duplicate entry needed!)
+    const exDate = String(config.settings?.examDate || '').trim().slice(0, 10);
+    const exTitle = String(config.settings?.examTitle || 'کنکور').trim() || 'کنکور';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(exDate)) {
+      const already = list.some((e) => e.date === exDate && e.title === exTitle);
+      if (!already) {
+        list.push({
+          id: '__konkoor_auto__',
+          date: exDate,
+          title: exTitle,
+          type: 'mock',
+          lesson: '',
+          time: '',
+          note: 'متصل به تنظیمات آزمون اصلی',
+          done: false,
+          source: 'auto',
+        });
+      }
+    }
+    return list;
+  }
+
+  function calMatchesFilterAndSearch(ev) {
+    if (calFilter === 'exam' && ev.type !== 'exam' && ev.type !== 'mock') return false;
+    if (calFilter === 'study' && ev.type !== 'study') return false;
+    if (calFilter === 'deadline' && ev.type !== 'deadline') return false;
+    const q = normalizeFa(calSearch || '');
+    if (q) {
+      const hay = normalizeFa([ev.title, ev.lesson, ev.note].join(' '));
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }
+
+  function populateCalLessons(keepVal = '') {
+    const sel = $('calLessonSel');
+    if (!sel) return;
+    const cur = keepVal || sel.value || '';
+    const list = Array.from(new Set((config.lessons || []).map((x) => String(x || '').trim()).filter(Boolean)));
+    sel.innerHTML = '';
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = 'درس (اختیاری)';
+    sel.appendChild(def);
+    for (const l of list) {
+      const o = document.createElement('option');
+      o.value = l;
+      o.textContent = l;
+      sel.appendChild(o);
+    }
+    if (cur && !list.includes(cur)) {
+      const extra = document.createElement('option');
+      extra.value = cur;
+      extra.textContent = cur;
+      sel.appendChild(extra);
+    }
+    sel.value = cur;
+  }
+
+  async function persistCalendarState() {
+    const res = await window.studyfaAPI.saveCalendarState?.(calendarState);
+    if (res?.calendarState) calendarState = { ...calendarState, ...res.calendarState };
+  }
+
+  function renderCalReminderBanner() {
+    const box = $('calReminderBanner');
+    const IC = calObj();
+    if (!box || !IC) return;
+    if (calendarState.showReminders === false) { box.hidden = true; return; }
+    const today = IC.getTehranTodayIso();
+    if (calendarState.dismissedReminderDate === today) { box.hidden = true; return; }
+    const tomorrow = IC.addDaysIso(today, 1);
+    const items = getMergedCalendarEvents()
+      .filter((ev) => (ev.date === today || ev.date === tomorrow) && !ev.done && (ev.type === 'exam' || ev.type === 'mock' || ev.type === 'deadline' || ev.source === 'shared'))
+      .sort((a, b) => (a.date === b.date ? (a.source === 'shared' ? -1 : 1) : a.date.localeCompare(b.date)));
+    if (!items.length) { box.hidden = true; return; }
+    const top = items[0];
+    const tInfo = IC.EVENT_TYPES[top.type] || IC.EVENT_TYPES.exam;
+    const whenTxt = top.date === today ? 'امروز' : 'فردا';
+    $('calReminderTitle').textContent = `${tInfo.icon} ${whenTxt}: ${top.title}${top.source === 'shared' ? ' (آقای ابدی)' : ''}`;
+    const extra = items.length > 1 ? ` • و ${toFa(items.length - 1)} مورد نزدیک دیگر` : '';
+    $('calReminderSub').textContent = [top.time ? `ساعت ${toFa(top.time)}` : '', top.note || IC.formatJalaliShort(top.date)].filter(Boolean).join(' • ') + extra;
+    box.dataset.jumpIso = top.date;
+    box.hidden = false;
+  }
+
+  function calSelectDay(iso, syncMonth = false) {
+    const IC = calObj();
+    if (!IC || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    calSelectedIso = iso;
+    if (syncMonth) {
+      const j = IC.isoToJalali(iso);
+      if (j) { calViewJy = j.jy; calViewJm = j.jm; }
+    }
+    renderCalendarTab();
+  }
+
+  function calResetForm() {
+    calEditingId = '';
+    if ($('calTitleInput')) $('calTitleInput').value = '';
+    if ($('calTimeInput')) $('calTimeInput').value = '';
+    if ($('calNoteInput')) $('calNoteInput').value = '';
+    if ($('calRepeatSel')) { $('calRepeatSel').value = 'none'; $('calRepeatSel').disabled = false; }
+    if ($('calAddSubmitBtn')) $('calAddSubmitBtn').textContent = '+ افزودن';
+    if ($('calEditCancelBtn')) $('calEditCancelBtn').hidden = true;
+  }
+
+  function buildCalEventRow(ev, opts = {}) {
+    const IC = calObj();
+    const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.note;
+    const row = document.createElement('div');
+    row.className = `cal-ev-row${ev.source === 'shared' ? ' is-shared' : ''}${ev.done ? ' is-done' : ''}`;
+    row.style.setProperty('--ev-col', meta.color);
+
+    if (ev.source === 'personal' && (ev.type === 'deadline' || ev.type === 'study' || ev.type === 'exam')) {
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.className = 'cal-ev-chk';
+      chk.checked = Boolean(ev.done);
+      chk.addEventListener('click', (e) => e.stopPropagation());
+      chk.addEventListener('change', async () => {
+        const tgt = calendarState.events.find((x) => x.id === ev.id);
+        if (tgt) tgt.done = chk.checked;
+        await persistCalendarState();
+        renderCalReminderBanner();
+        renderCalendarTab();
+      });
+      row.appendChild(chk);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'cal-ev-body';
+    const titleRow = document.createElement('div');
+    titleRow.className = 'cal-ev-title-row';
+    const ttl = document.createElement('span');
+    ttl.className = 'cal-ev-title';
+    ttl.textContent = `${meta.icon} ${ev.title}`;
+    titleRow.appendChild(ttl);
+    if (ev.source === 'shared') {
+      const st = document.createElement('span');
+      st.className = 'cal-ev-shared-tag';
+      st.textContent = 'آقای ابدی 📌';
+      titleRow.appendChild(st);
+    } else if (ev.source === 'auto') {
+      const st = document.createElement('span');
+      st.className = 'cal-ev-shared-tag';
+      st.textContent = 'اصلی';
+      titleRow.appendChild(st);
+    }
+    body.appendChild(titleRow);
+
+    const metaBits = [meta.label];
+    if (ev.lesson) metaBits.push(ev.lesson);
+    if (ev.time) metaBits.push(`ساعت ${toFa(ev.time)}`);
+    if (opts.showDate) metaBits.push(IC.formatJalaliShort(ev.date));
+    const metaEl = document.createElement('div');
+    metaEl.className = 'cal-ev-meta';
+    metaEl.textContent = metaBits.join(' • ');
+    body.appendChild(metaEl);
+
+    if (ev.note) {
+      const noteEl = document.createElement('div');
+      noteEl.className = 'cal-ev-note';
+      noteEl.textContent = ev.note;
+      body.appendChild(noteEl);
+    }
+    row.appendChild(body);
+
+    const acts = document.createElement('div');
+    acts.className = 'cal-ev-acts';
+
+    const quizDeckKey = IC.detectQuizDeckForText(`${ev.title} ${ev.lesson}`);
+    if (quizDeckKey) {
+      const qb = document.createElement('button');
+      qb.type = 'button';
+      qb.className = 'cal-act-pill quiz';
+      qb.textContent = 'مرور ⚡';
+      qb.title = 'باز کردن فلش‌کارت این درس';
+      qb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startQuizRound(quizDeckKey, 'all', false);
+      });
+      acts.appendChild(qb);
+    }
+
+    const todayIso = IC.getTehranTodayIso();
+    if (ev.type === 'study' && ev.lesson && ev.date === todayIso && !ev.done) {
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.className = 'cal-act-pill start';
+      sb.textContent = 'شروع ▶';
+      sb.title = `شروع تایمر ${ev.lesson}`;
+      sb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        perform('start', { lesson: ev.lesson });
+      });
+      acts.appendChild(sb);
+    }
+
+    if (ev.source === 'personal' && !opts.compact) {
+      const eb = document.createElement('button');
+      eb.type = 'button';
+      eb.className = 'cal-ico-x';
+      eb.textContent = '✎';
+      eb.title = 'ویرایش';
+      eb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        calEditingId = ev.id;
+        calActiveType = ev.type || 'exam';
+        document.querySelectorAll('#calTypeRow .cal-type-btn').forEach((b) => b.classList.toggle('active', b.dataset.ctype === calActiveType));
+        if ($('calTitleInput')) $('calTitleInput').value = ev.title || '';
+        populateCalLessons(ev.lesson || '');
+        if ($('calTimeInput')) $('calTimeInput').value = ev.time || '';
+        if ($('calNoteInput')) $('calNoteInput').value = ev.note || '';
+        if ($('calRepeatSel')) { $('calRepeatSel').value = 'none'; $('calRepeatSel').disabled = true; }
+        if ($('calAddSubmitBtn')) $('calAddSubmitBtn').textContent = 'ذخیره';
+        if ($('calEditCancelBtn')) $('calEditCancelBtn').hidden = false;
+        $('calTitleInput')?.focus();
+      });
+      acts.appendChild(eb);
+
+      const db = document.createElement('button');
+      db.type = 'button';
+      db.className = 'cal-ico-x del';
+      db.textContent = '🗑';
+      db.title = 'حذف';
+      db.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        calendarState.events = calendarState.events.filter((x) => x.id !== ev.id);
+        if (calEditingId === ev.id) calResetForm();
+        await persistCalendarState();
+        renderCalReminderBanner();
+        renderCalendarTab();
+      });
+      acts.appendChild(db);
+    }
+
+    if (acts.children.length) row.appendChild(acts);
+    return row;
+  }
+
+  function renderCalendarTab() {
+    const IC = calObj();
+    if (!IC || !ensureCalInit()) return;
+    const todayIso = IC.getTehranTodayIso();
+    const allEvents = getMergedCalendarEvents();
+    const filteredEvents = allEvents.filter(calMatchesFilterAndSearch);
+
+    // 1. Top Upcoming Countdowns Strip (exams / mocks / shared class events)
+    const upEl = $('calUpcomingStrip');
+    if (upEl) {
+      const up = allEvents
+        .filter((ev) => !ev.done && ev.date >= todayIso && (ev.type === 'exam' || ev.type === 'mock' || ev.source === 'shared'))
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.source === 'shared' ? -1 : 1))
+        .slice(0, 4);
+      upEl.innerHTML = '';
+      if (!up.length) {
+        upEl.hidden = true;
+      } else {
+        upEl.hidden = false;
+        for (const ev of up) {
+          const diff = IC.diffDaysIso(todayIso, ev.date);
+          const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.exam;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `cal-up-pill${diff <= 3 ? ' urgent' : diff <= 7 ? ' soon' : ''}${ev.source === 'shared' ? ' shared' : ''}`;
+          const tSpan = document.createElement('span');
+          tSpan.textContent = `${ev.source === 'shared' ? '📌' : meta.icon} ${ev.title}`;
+          const dSpan = document.createElement('span');
+          dSpan.className = 'cal-up-days';
+          dSpan.textContent = calRelDaysLabel(diff);
+          b.appendChild(tSpan);
+          b.appendChild(dSpan);
+          b.addEventListener('click', () => calSelectDay(ev.date, true));
+          upEl.appendChild(b);
+        }
+      }
+    }
+
+    // 2. Toolbar states
+    document.querySelectorAll('#calViewSwitch .park-sw').forEach((b) => b.classList.toggle('active', b.dataset.calview === calViewMode));
+    document.querySelectorAll('#calFilterChips .cal-chip').forEach((b) => b.classList.toggle('active', b.dataset.cfilter === calFilter));
+    if ($('calOccasionsBtn')) $('calOccasionsBtn').classList.toggle('active', calendarState.showOccasions !== false);
+    if ($('calMonthWrap')) $('calMonthWrap').hidden = calViewMode !== 'month';
+    if ($('calAgendaWrap')) $('calAgendaWrap').hidden = calViewMode !== 'agenda';
+
+    // Index filtered events by ISO date
+    const byDate = new Map();
+    for (const ev of filteredEvents) {
+      if (!byDate.has(ev.date)) byDate.set(ev.date, []);
+      byDate.get(ev.date).push(ev);
+    }
+
+    // 3. Month Grid
+    if (calViewMode === 'month') {
+      if ($('calMonthTitle')) $('calMonthTitle').textContent = `${IC.MONTH_NAMES[calViewJm - 1]} ${toFa(calViewJy)}`;
+      if ($('calMonthGreg')) $('calMonthGreg').textContent = IC.getMonthGregRange(calViewJy, calViewJm);
+
+      const wdEl = $('calWeekdays');
+      if (wdEl && !wdEl.children.length) {
+        IC.WEEKDAYS_SHORT.forEach((lbl, idx) => {
+          const sp = document.createElement('div');
+          sp.className = `cal-wd${idx === 6 ? ' fri' : ''}`;
+          sp.textContent = lbl;
+          wdEl.appendChild(sp);
+        });
+      }
+
+      const grid = $('calGrid');
+      if (grid) {
+        grid.innerHTML = '';
+        const firstWd = IC.getJalaliWeekday(calViewJy, calViewJm, 1); // Sat=0..Fri=6
+        const daysInMonth = IC.jalaliMonthLength(calViewJy, calViewJm);
+        const prevJm = calViewJm === 1 ? 12 : calViewJm - 1;
+        const prevJy = calViewJm === 1 ? calViewJy - 1 : calViewJy;
+        const prevLen = IC.jalaliMonthLength(prevJy, prevJm);
+        const nextJm = calViewJm === 12 ? 1 : calViewJm + 1;
+        const nextJy = calViewJm === 12 ? calViewJy + 1 : calViewJy;
+        const totalCells = firstWd + daysInMonth > 35 ? 42 : 35;
+
+        for (let i = 0; i < totalCells; i++) {
+          let jy = calViewJy, jm = calViewJm, jd = 1, isOut = false;
+          if (i < firstWd) {
+            jy = prevJy; jm = prevJm; jd = prevLen - firstWd + i + 1; isOut = true;
+          } else if (i >= firstWd + daysInMonth) {
+            jy = nextJy; jm = nextJm; jd = i - (firstWd + daysInMonth) + 1; isOut = true;
+          } else {
+            jd = i - firstWd + 1;
+          }
+          const info = IC.getDayInfo(jy, jm, jd);
+          const cellEvs = byDate.get(info.iso) || [];
+          const hSec = info.iso === todayIso
+            ? Math.max(Number(studyHistory[info.iso]?.seconds) || 0, Number(stats?.totalSeconds) || 0)
+            : (Number(studyHistory[info.iso]?.seconds) || 0);
+          const hMin = Math.floor(hSec / 60);
+          const heatCls = hMin >= 240 ? ' is-heat-3' : hMin >= 90 ? ' is-heat-2' : hMin >= 20 ? ' is-heat-1' : '';
+          const showOcc = calendarState.showOccasions !== false;
+          const isHol = info.isFriday || (showOcc && info.isHoliday);
+          const hasHolLabel = showOcc && info.labels.some((x) => x.kind === 'holiday');
+          const hasOccLabel = showOcc && !hasHolLabel && info.labels.length > 0;
+          const dimmed = Boolean((calSearch || calFilter !== 'all') && !cellEvs.length && !isOut);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `cal-cell${isOut ? ' is-out' : ''}${heatCls}${isHol ? ' is-holiday' : ''}${info.iso === todayIso ? ' is-today' : ''}${info.iso === calSelectedIso ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}`;
+          const tipParts = [IC.formatJalaliFull(info.iso)];
+          if (showOcc && info.labels.length) tipParts.push(info.labels.map((l) => l.text).join(' • '));
+          if (hMin > 0) tipParts.push(`مطالعه: ${calFmtDur(hSec)}`);
+          btn.title = tipParts.join(' — ');
+
+          if (hasHolLabel) {
+            const od = document.createElement('i');
+            od.className = 'cal-occ-dot';
+            btn.appendChild(od);
+          } else if (hasOccLabel) {
+            const od = document.createElement('i');
+            od.className = 'cal-occ-dot soft';
+            btn.appendChild(od);
+          }
+
+          const num = document.createElement('span');
+          num.className = 'cal-day-num';
+          num.textContent = toFa(jd);
+          btn.appendChild(num);
+
+          const dots = document.createElement('div');
+          dots.className = 'cal-dots';
+          const sorted = cellEvs.slice().sort((a, b) => (a.source === 'shared' ? -1 : b.source === 'shared' ? 1 : 0));
+          sorted.slice(0, 3).forEach((ev) => {
+            const d = document.createElement('i');
+            d.className = ev.source === 'shared' ? 'cal-dot pin' : 'cal-dot';
+            if (ev.source !== 'shared') d.style.background = (IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.note).color;
+            dots.appendChild(d);
+          });
+          if (sorted.length > 3) {
+            const m = document.createElement('span');
+            m.className = 'cal-dot-more';
+            m.textContent = `+${toFa(sorted.length - 3)}`;
+            dots.appendChild(m);
+          }
+          btn.appendChild(dots);
+          btn.addEventListener('click', () => calSelectDay(info.iso, isOut));
+          grid.appendChild(btn);
+        }
+      }
+    } else {
+      // 4. 7-Day Agenda Mode
+      const agEl = $('calAgendaList');
+      if (agEl) {
+        agEl.innerHTML = '';
+        let totalItems = 0;
+        for (let d = 0; d < 7; d++) {
+          const iso = IC.addDaysIso(todayIso, d);
+          const j = IC.isoToJalali(iso);
+          const info = j ? IC.getDayInfo(j.jy, j.jm, j.jd) : null;
+          const evs = (byDate.get(iso) || []).slice().sort((a, b) => (a.source === 'shared' ? -1 : 1));
+          totalItems += evs.length;
+          const card = document.createElement('div');
+          card.className = `cal-ag-day${d === 0 ? ' is-today' : ''}`;
+          const hd = document.createElement('div');
+          hd.className = 'cal-ag-head';
+          const st = document.createElement('strong');
+          st.textContent = `${IC.formatJalaliFull(iso)}${d === 0 ? ' (امروز)' : d === 1 ? ' (فردا)' : ''}`;
+          const sp = document.createElement('span');
+          sp.textContent = info && calendarState.showOccasions !== false && info.labels[0]
+            ? info.labels[0].text
+            : (evs.length ? `${toFa(evs.length)} مورد` : 'آزاد');
+          hd.appendChild(st);
+          hd.appendChild(sp);
+          card.appendChild(hd);
+          if (!evs.length) {
+            const em = document.createElement('span');
+            em.className = 'cal-ag-empty';
+            em.textContent = 'بدون برنامه ثبت‌شده — کلیک کن تا اضافه کنی';
+            card.appendChild(em);
+          } else {
+            evs.forEach((ev) => card.appendChild(buildCalEventRow(ev, { compact: true })));
+          }
+          card.addEventListener('click', () => calSelectDay(iso, true));
+          agEl.appendChild(card);
+        }
+        if ($('calAgendaMeta')) $('calAgendaMeta').textContent = `${toFa(totalItems)} برنامه در هفته پیش‌رو`;
+      }
+    }
+
+    // 5. Left Drawer: Selected Day
+    const sj = IC.isoToJalali(calSelectedIso);
+    const sInfo = sj ? IC.getDayInfo(sj.jy, sj.jm, sj.jd) : null;
+    if ($('calDayTitle')) $('calDayTitle').textContent = IC.formatJalaliFull(calSelectedIso);
+    if ($('calDayGreg')) $('calDayGreg').textContent = IC.formatGregorianHint(calSelectedIso);
+    if ($('calDayRel')) $('calDayRel').textContent = calRelDaysLabel(IC.diffDaysIso(todayIso, calSelectedIso));
+
+    const lblBox = $('calDayLabels');
+    if (lblBox) {
+      lblBox.innerHTML = '';
+      const showOcc = calendarState.showOccasions !== false;
+      const lbls = showOcc && sInfo ? sInfo.labels : [];
+      if (lbls.length) {
+        lblBox.hidden = false;
+        for (const l of lbls) {
+          const pill = document.createElement('span');
+          pill.className = `cal-occ-pill${l.kind === 'holiday' ? ' holiday' : ''}`;
+          pill.textContent = `${l.kind === 'holiday' ? '🔴 ' : '• '}${l.text}`;
+          lblBox.appendChild(pill);
+        }
+      } else {
+        lblBox.hidden = true;
+      }
+    }
+
+    // Real Study Snapshot for Selected Day
+    const dayHist = calSelectedIso === todayIso
+      ? {
+        seconds: Math.max(Number(studyHistory[calSelectedIso]?.seconds) || 0, Number(stats?.totalSeconds) || 0),
+        byLesson: (stats?.byLesson && Object.keys(stats.byLesson).length) ? stats.byLesson : (studyHistory[calSelectedIso]?.byLesson || {}),
+      }
+      : (studyHistory[calSelectedIso] || { seconds: 0, byLesson: {} });
+    if ($('calStudyTotal')) $('calStudyTotal').textContent = calFmtDur(dayHist.seconds);
+    const slEl = $('calStudyLessons');
+    if (slEl) {
+      slEl.innerHTML = '';
+      const entries = Object.entries(dayHist.byLesson || {})
+        .filter(([, sec]) => Number(sec) >= 60)
+        .sort((a, b) => Number(b[1]) - Number(a[1]))
+        .slice(0, 5);
+      if (entries.length) {
+        for (const [les, sec] of entries) {
+          const chip = document.createElement('span');
+          chip.className = 'cal-sl-chip';
+          chip.textContent = `${les}: ${toFa(Math.round(Number(sec) / 60))}د`;
+          slEl.appendChild(chip);
+        }
+      } else if (calSelectedIso > todayIso) {
+        const chip = document.createElement('span');
+        chip.className = 'cal-sl-chip';
+        chip.textContent = 'هنوز نرسیده — برنامه‌ریزی کن!';
+        slEl.appendChild(chip);
+      } else {
+        const chip = document.createElement('span');
+        chip.className = 'cal-sl-chip';
+        chip.textContent = 'مطالعه‌ای ثبت نشده';
+        slEl.appendChild(chip);
+      }
+    }
+
+    // Events List for Selected Day
+    const evList = $('calEventsList');
+    if (evList) {
+      evList.innerHTML = '';
+      const dayEvs = (byDate.get(calSelectedIso) || [])
+        .slice()
+        .sort((a, b) => {
+          if (a.source === 'shared' && b.source !== 'shared') return -1;
+          if (b.source === 'shared' && a.source !== 'shared') return 1;
+          if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
+          return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
+        });
+      if (!dayEvs.length) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-ev-empty';
+        empty.textContent = (calSearch || calFilter !== 'all')
+          ? 'موردی با این فیلتر برای این روز پیدا نشد.'
+          : 'برای این روز چیزی ثبت نشده.\nاز فرم پایین یه امتحان، تکلیف یا برنامه مطالعه اضافه کن!';
+        evList.appendChild(empty);
+      } else {
+        dayEvs.forEach((ev) => evList.appendChild(buildCalEventRow(ev)));
+      }
+    }
+
+    populateCalLessons();
+  }
+
+  // Admin Panel: Mr. Abadi Shared Class Calendar Events
+  function updateAdminCalDatePreview() {
+    const IC = calObj();
+    const inp = $('adminCalDate');
+    const out = $('adminCalDateFa');
+    if (!IC || !inp || !out) return;
+    out.textContent = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? IC.formatJalaliShort(inp.value) : '—';
+  }
+
+  function renderAdminClassEvents() {
+    const IC = calObj();
+    const listEl = $('adminCalList');
+    const hintEl = $('adminCalApiHint');
+    if ($('adminCalDate') && !$('adminCalDate').value && IC) {
+      $('adminCalDate').value = IC.getTehranTodayIso();
+    }
+    updateAdminCalDatePreview();
+    if (hintEl) {
+      const apiVer = parseFloat(String(boardApiVersion || '0')) || 0;
+      hintEl.textContent = apiVer >= 8.5
+        ? 'متصل (v8.5)'
+        : apiVer > 0
+        ? `نیاز به دیپلوی v8.5 (فعلی: ${boardApiVersion})`
+        : 'آماده';
+    }
+    if (!listEl || !IC) return;
+    listEl.innerHTML = '';
+    const sorted = (sharedClassEvents || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (!sorted.length) {
+      const em = document.createElement('span');
+      em.className = 'card-sub';
+      em.style.fontSize = '9.4px';
+      em.textContent = 'هنوز رویداد مشترکی برای کلاس پین نشده.';
+      listEl.appendChild(em);
+      return;
+    }
+    for (const ev of sorted) {
+      const row = document.createElement('div');
+      row.className = 'admin-cal-item';
+      const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.exam;
+      const copy = document.createElement('div');
+      copy.style.cssText = 'display:flex;flex-direction:column;min-width:0;';
+      const st = document.createElement('strong');
+      st.textContent = `${meta.icon} ${ev.title}`;
+      const sub = document.createElement('span');
+      sub.textContent = [IC.formatJalaliFull(ev.date), ev.time ? `ساعت ${toFa(ev.time)}` : '', ev.note].filter(Boolean).join(' • ');
+      copy.appendChild(st);
+      copy.appendChild(sub);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-soft sm';
+      del.textContent = 'حذف';
+      del.addEventListener('click', async () => {
+        const next = sharedClassEvents.filter((x) => x.id !== ev.id);
+        const r = await window.studyfaAPI.adminSetClassEvents(next);
+        if (r?.ok) {
+          sharedClassEvents = Array.isArray(r.classEvents) ? r.classEvents : next;
+          renderAdminClassEvents();
+          renderCalReminderBanner();
+          if (activeTab === 'calendar') renderCalendarTab();
+          showStatus('رویداد مشترک حذف شد', '', 'ok', 2000);
+        } else {
+          showStatus('حذف انجام نشد', r?.message || '', 'warn', 3400);
+        }
+      });
+      row.appendChild(copy);
+      row.appendChild(del);
+      listEl.appendChild(row);
+    }
+  }
+
+  // Calendar Event Listeners
+  if ($('calReminderOpenBtn')) $('calReminderOpenBtn').addEventListener('click', () => {
+    const iso = $('calReminderBanner')?.dataset?.jumpIso;
+    activeTab = 'calendar';
+    renderHub();
+    if (iso) calSelectDay(iso, true);
+    else renderCalendarTab();
+  });
+  if ($('calReminderDismissBtn')) $('calReminderDismissBtn').addEventListener('click', async () => {
+    const IC = calObj();
+    if (!IC) return;
+    calendarState.dismissedReminderDate = IC.getTehranTodayIso();
+    await persistCalendarState();
+    renderCalReminderBanner();
+  });
+  document.querySelectorAll('#calViewSwitch .park-sw').forEach((b) => {
+    b.addEventListener('click', () => {
+      calViewMode = b.dataset.calview === 'agenda' ? 'agenda' : 'month';
+      renderCalendarTab();
+    });
+  });
+  document.querySelectorAll('#calFilterChips .cal-chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      calFilter = b.dataset.cfilter || 'all';
+      renderCalendarTab();
+    });
+  });
+  if ($('calSearchInput')) $('calSearchInput').addEventListener('input', (e) => {
+    calSearch = String(e.target.value || '').trim();
+    renderCalendarTab();
+  });
+  if ($('calOccasionsBtn')) $('calOccasionsBtn').addEventListener('click', async () => {
+    calendarState.showOccasions = calendarState.showOccasions === false;
+    await persistCalendarState();
+    renderCalendarTab();
+  });
+  if ($('calPrevBtn')) $('calPrevBtn').addEventListener('click', () => {
+    calViewJm -= 1;
+    if (calViewJm < 1) { calViewJm = 12; calViewJy -= 1; }
+    renderCalendarTab();
+  });
+  if ($('calNextBtn')) $('calNextBtn').addEventListener('click', () => {
+    calViewJm += 1;
+    if (calViewJm > 12) { calViewJm = 1; calViewJy += 1; }
+    renderCalendarTab();
+  });
+  if ($('calTodayBtn')) $('calTodayBtn').addEventListener('click', () => {
+    const IC = calObj();
+    if (!IC) return;
+    calSelectDay(IC.getTehranTodayIso(), true);
+  });
+  document.querySelectorAll('#calTypeRow .cal-type-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      calActiveType = b.dataset.ctype || 'exam';
+      document.querySelectorAll('#calTypeRow .cal-type-btn').forEach((x) => x.classList.toggle('active', x === b));
+    });
+  });
+  if ($('calEditCancelBtn')) $('calEditCancelBtn').addEventListener('click', calResetForm);
+  if ($('calAddForm')) $('calAddForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const IC = calObj();
+    if (!IC || !ensureCalInit()) return;
+    const title = String($('calTitleInput')?.value || '').trim().slice(0, 90);
+    if (!title) { $('calTitleInput')?.focus(); return; }
+    const lesson = String($('calLessonSel')?.value || '').trim();
+    const time = String($('calTimeInput')?.value || '').trim();
+    const note = String($('calNoteInput')?.value || '').trim().slice(0, 180);
+    const repeat = String($('calRepeatSel')?.value || 'none');
+
+    if (calEditingId) {
+      const tgt = calendarState.events.find((x) => x.id === calEditingId);
+      if (tgt) {
+        tgt.title = title;
+        tgt.type = calActiveType;
+        tgt.lesson = lesson;
+        tgt.time = time;
+        tgt.note = note;
+      }
+      calResetForm();
+    } else {
+      const copies = repeat === 'daily' ? 7 : repeat === 'weekly' ? 8 : 1;
+      const step = repeat === 'weekly' ? 7 : 1;
+      const stamp = Date.now();
+      for (let i = 0; i < copies; i++) {
+        calendarState.events.push({
+          id: `ev-${stamp}-${i}`,
+          date: IC.addDaysIso(calSelectedIso, i * step),
+          title,
+          type: calActiveType,
+          lesson,
+          time,
+          note,
+          done: false,
+          goalMin: 0,
+        });
+      }
+      calResetForm();
+    }
+    await persistCalendarState();
+    renderCalReminderBanner();
+    renderCalendarTab();
+  });
+  if ($('adminCalDate')) $('adminCalDate').addEventListener('change', updateAdminCalDatePreview);
+  if ($('adminCalForm')) $('adminCalForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const date = String($('adminCalDate')?.value || '').trim();
+    const title = String($('adminCalTitle')?.value || '').trim().slice(0, 90);
+    const type = String($('adminCalType')?.value || 'exam');
+    const time = String($('adminCalTime')?.value || '').trim();
+    const note = String($('adminCalNote')?.value || '').trim().slice(0, 160);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) return;
+    const next = [...sharedClassEvents, { id: `cls-${Date.now()}`, date, title, type, time, note }];
+    const r = await window.studyfaAPI.adminSetClassEvents(next);
+    if (r?.ok) {
+      sharedClassEvents = Array.isArray(r.classEvents) ? r.classEvents : next;
+      if ($('adminCalTitle')) $('adminCalTitle').value = '';
+      if ($('adminCalTime')) $('adminCalTime').value = '';
+      if ($('adminCalNote')) $('adminCalNote').value = '';
+      renderAdminClassEvents();
+      renderCalReminderBanner();
+      if (activeTab === 'calendar') renderCalendarTab();
+      showStatus('رویداد مشترک روی تقویم کلاس پین شد!', '', 'ok', 2600);
+    } else {
+      showStatus('ثبت رویداد کلاس انجام نشد', r?.message || 'ممکن است نیاز به دیپلوی Code.gs v8.5 باشد', 'warn', 3800);
+    }
+  });
+
   // Boot
   (async () => {
     const boot = await window.studyfaAPI.getBootstrap();
     config = boot.config; liveState = boot.state; social = boot.social; stats = boot.stats;
     tasks = boot.tasks || []; voiceStatus = boot.voice; updateStatus = boot.update;
+    if (boot.quizState && typeof boot.quizState === 'object') quizState = { ...quizState, ...boot.quizState };
+    ensureQuizDailyFresh();
+    if (boot.calendarState && typeof boot.calendarState === 'object') calendarState = { ...calendarState, ...boot.calendarState };
+    if (boot.eventState && typeof boot.eventState === 'object') eventState = { ...eventState, ...boot.eventState };
+    if (boot.studyHistory && typeof boot.studyHistory === 'object') studyHistory = boot.studyHistory;
+    ensureCalInit();
     myProfilePhoto = boot.profilePhoto || '';
     syncLiveTimerAnchor(liveState);
     extDir = boot.extDir; appVersion = boot.version || '8.4.5';

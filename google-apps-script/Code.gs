@@ -1,6 +1,8 @@
 /**
- * Studyfa Island v8.4 — Google Sheets Backend (by Arshnous)
+ * Studyfa Island v8.5 — Google Sheets Backend (by Arshnous)
  * - Adds Asia/Tehran (+03:30) physical wall-clock firewall on todayMinutes & byLessonMinutes
+ * - Adds shared class calendar events (`classEvents` / `set_class_events`)
+ * - Adds 24h «ولف کات کارگر» live in-app event leaderboard (`wolfEventBoard` / `wolfEventMinutes`)
  * - Backwards-compatible with v6/v7 (`board` unchanged)
  * - Adds `Settings` tab for Admin daily homework/broadcast note (`set_broadcast`)
  * - Returns `broadcast`, `yesterday`, and `last7Days` in `doGet()` for dual PDFs
@@ -68,6 +70,102 @@ function removeMatchingRows(sh, predicate) {
     }
   }
   return removed;
+}
+
+function sanitizeClassEvents(list) {
+  if (!Array.isArray(list)) return [];
+  var validTypes = { exam: true, mock: true, study: true, deadline: true, note: true };
+  var out = [];
+  for (var i = 0; i < list.length && out.length < 60; i++) {
+    var ev = list[i];
+    if (!ev || typeof ev !== 'object') continue;
+    var date = String(ev.date || '').trim().slice(0, 10);
+    var title = safeCell(ev.title || '').slice(0, 90);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) continue;
+    var type = validTypes[ev.type] ? ev.type : 'exam';
+    var time = /^\d{2}:\d{2}$/.test(String(ev.time || '').trim()) ? String(ev.time).trim() : '';
+    var id = String(ev.id || ('cls-' + date + '-' + out.length)).replace(/[^\w-]/g, '').slice(0, 48);
+    out.push({
+      id: id,
+      date: date,
+      title: title,
+      type: type,
+      time: time,
+      note: safeCell(ev.note || '').slice(0, 160),
+    });
+  }
+  return out;
+}
+
+var WOLF_EVENT_ID = 'wolfcut-kargar-24h';
+var WOLF_START_MS = Date.parse('2026-12-27T00:00:00+03:30');
+var WOLF_END_MS = Date.parse('2026-12-28T00:00:00+03:30');
+
+function readWolfEventBoard(ss) {
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sh) return [];
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'wolfEventBoardJson') {
+      try {
+        var obj = JSON.parse(String(vals[i][1] || '{}'));
+        if (!obj || typeof obj !== 'object') return [];
+        var list = Object.keys(obj).map(function (k) {
+          var r = obj[k] || {};
+          return {
+            deviceId: k,
+            displayName: String(r.displayName || '').trim(),
+            minutes: clampInt(r.minutes, 0, 1440),
+            updatedAt: String(r.updatedAt || ''),
+            isAbadi: Boolean(r.isAbadi),
+          };
+        }).filter(function (x) { return x.displayName && x.minutes > 0; });
+        list.sort(function (a, b) { return b.minutes - a.minutes; });
+        return list.slice(0, 100);
+      } catch (e) { return []; }
+    }
+  }
+  return [];
+}
+
+function recordWolfEventScore(ss, deviceId, displayName, isAbadi, rawMinutes, nowMs, stampStr) {
+  if (!deviceId || !isAbadi) return;
+  if (nowMs < WOLF_START_MS || nowMs >= WOLF_END_MS) return;
+  var elapsedCap = clampInt(Math.floor((nowMs - WOLF_START_MS) / 60000) + 1, 0, 1440);
+  var safeMin = clampInt(rawMinutes, 0, elapsedCap);
+  if (safeMin <= 0) return;
+  var sh = ensureSheet(ss, SETTINGS_SHEET, ['key', 'value']);
+  var vals = sh.getDataRange().getValues();
+  var mapObj = {};
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'wolfEventBoardJson') {
+      try { mapObj = JSON.parse(String(vals[i][1] || '{}')) || {}; } catch (e) { mapObj = {}; }
+      break;
+    }
+  }
+  var prev = mapObj[deviceId] && Number(mapObj[deviceId].minutes) || 0;
+  mapObj[deviceId] = {
+    displayName: safeCell(displayName).slice(0, 40),
+    minutes: Math.max(prev, safeMin),
+    isAbadi: true,
+    updatedAt: stampStr,
+  };
+  writeSetting(ss, 'wolfEventBoardJson', JSON.stringify(mapObj));
+}
+
+function readClassEvents(ss) {
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sh) return [];
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'classEventsJson') {
+      try {
+        var parsed = JSON.parse(String(vals[i][1] || '[]'));
+        return sanitizeClassEvents(parsed);
+      } catch (e) { return []; }
+    }
+  }
+  return [];
 }
 
 function readBroadcast(ss) {
@@ -177,7 +275,7 @@ function doPost(e) {
     var stampStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm');
 
     // Admin-only actions protected by salted SHA-256 hash
-    if (data.action === 'cleanup_test' || data.action === 'reset_all' || data.action === 'set_broadcast') {
+    if (data.action === 'cleanup_test' || data.action === 'reset_all' || data.action === 'set_broadcast' || data.action === 'set_class_events') {
       if (String(data.adminHash || '') !== ADMIN_HASH) {
         return jsonOut({ ok: false, error: 'unauthorized' });
       }
@@ -186,6 +284,11 @@ function doPost(e) {
         writeSetting(ss, 'broadcastText', msg);
         writeSetting(ss, 'broadcastUpdatedAt', msg ? stampStr : '');
         return jsonOut({ ok: true, action: 'set_broadcast', broadcast: { text: msg, updatedAt: msg ? stampStr : '' } });
+      }
+      if (data.action === 'set_class_events') {
+        var cleanEvs = sanitizeClassEvents(data.events);
+        writeSetting(ss, 'classEventsJson', JSON.stringify(cleanEvs));
+        return jsonOut({ ok: true, action: 'set_class_events', classEvents: cleanEvs });
       }
       var uSh = ss.getSheetByName(USERS_SHEET);
       var dSh = ss.getSheetByName(DAILY_SHEET);
@@ -290,6 +393,11 @@ function doPost(e) {
     }
     if (foundDailyRow > 0) dailySh.getRange(foundDailyRow, 1, 1, dailyRow.length).setValues([dailyRow]);
     else dailySh.appendRow(dailyRow);
+
+    // Record pure in-app 24h «ولف کات کارگر» event score (never Studyfa web total!)
+    if (data.wolfEventId === WOLF_EVENT_ID && Number(data.wolfEventMinutes) > 0) {
+      recordWolfEventScore(ss, deviceId, displayName, isAbadi, data.wolfEventMinutes, now.getTime(), stampStr);
+    }
 
     return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr, counselor: counselorLabel });
   } catch (err) {
@@ -420,10 +528,12 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.4',
+    apiVersion: '8.5',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),
+    classEvents: readClassEvents(ss),
+    wolfEventBoard: readWolfEventBoard(ss),
     board: board.slice(0, 200),
     yesterdayKey: yesterdayKey,
     yesterday: yesterday.slice(0, 200),

@@ -21,17 +21,23 @@
   const SKINS = ['#fde2c8', '#f1c29b', '#d99e73', '#a86e48', '#6f452c'];
   const SKIN_LABELS = ['روشن', 'گندمی', 'سبزه', 'برنزه', 'تیره'];
 
-  const HAIR_COLORS = ['#1e1b26', '#5a3825', '#e4b34a', '#b84231', '#7c4dff', '#cbd5e1', '#38bdf8', '#f472b6'];
-  const HAIR_COLOR_LABELS = ['مشکی', 'قهوه‌ای', 'طلایی', 'قرمز', 'بنفش', 'نقره‌ای', 'آبی', 'صورتی'];
+  const HAIR_COLORS = ['#1e1b26', '#5a3825', '#e4b34a', '#b84231', '#7c4dff', '#cbd5e1', '#38bdf8', '#f472b6', '#10b981', '#d97706'];
+  const HAIR_COLOR_LABELS = ['مشکی', 'قهوه‌ای', 'طلایی', 'قرمز', 'بنفش', 'نقره‌ای', 'آبی', 'صورتی', 'زمردی', 'کاراملی'];
 
-  const HAIR_STYLES = ['کوتاه', 'بلند', 'فر', 'دم‌اسبی', 'مدرن', 'گوجه', 'چتری'];
+  const HAIR_STYLES = ['کوتاه', 'بلند', 'فر', 'دم‌اسبی', 'مدرن', 'گوجه', 'چتری', 'گرگی', 'بافته', 'موج‌دار', 'ولف کات کارگر'];
 
-  const OUTFITS = ['#10b981', '#6366f1', '#e11d48', '#f59e0b', '#ec4899', '#0ea5e9', '#475569', '#e2e8f0'];
-  const OUTFIT_LABELS = ['زمردی', 'نیلی', 'شرابی', 'خردلی', 'صورتی', 'آسمانی', 'ذغالی', 'کرمی'];
+  const OUTFITS = ['#10b981', '#6366f1', '#e11d48', '#f59e0b', '#ec4899', '#0ea5e9', '#475569', '#e2e8f0', '#7c3aed', '#06b6d4'];
+  const OUTFIT_LABELS = ['زمردی', 'نیلی', 'شرابی', 'خردلی', 'صورتی', 'آسمانی', 'ذغالی', 'کرمی', 'بنفش', 'فیروزه‌ای'];
 
-  const OUTFIT_STYLES = ['هودی', 'راه‌راه', 'کت رسمی'];
-  const EYE_STYLES = ['معمولی', 'مصمم', 'شاد', 'خواب‌آلود'];
-  const ACCESSORIES = ['بدون', 'هدفون', 'عینک', 'کلاه', 'گوش گربه', 'شال‌گردن', 'آفتابی', 'گل سر'];
+  const OUTFIT_STYLES = ['هودی', 'راه‌راه', 'کت رسمی', 'دانشگاهی', 'پالتو', 'پیراهن باز'];
+  const EYE_STYLES = ['معمولی', 'مصمم', 'شاد', 'خواب‌آلود', 'پرستاره', 'چشمک'];
+  const ACCESSORIES = ['بدون', 'هدفون', 'عینک', 'کلاه بافت', 'گوش گربه', 'شال‌گردن', 'آفتابی', 'گل سر', 'تاج طلا', 'ماسک سایبر', 'کلاه کپ'];
+  const AVATAR_VERSION = 2;
+  const WOLF_HAIR_ID = 10;
+  // Rare trophy items locked for future events & rewards!
+  const LOCKED_HAIR_STYLES = [10];      // ولف کات کارگر (24h exclusive event prize!)
+  const LOCKED_OUTFIT_STYLES = [4];     // پالتو (VIP locked)
+  const LOCKED_ACCESSORIES = [8, 9];    // تاج طلا & ماسک سایبر (rare locked)
   const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه'];
   const PETS_LOCKED = true; // Temporarily locked for future rewards / premium unlock!
 
@@ -465,55 +471,69 @@
 
   function defaultAvatarFor(name) {
     const h = hashName(name);
+    const openHairs = HAIR_STYLES.map((_, i) => i).filter((i) => !LOCKED_HAIR_STYLES.includes(i));
+    const openOutfits = OUTFIT_STYLES.map((_, i) => i).filter((i) => !LOCKED_OUTFIT_STYLES.includes(i));
+    const openAccs = ACCESSORIES.map((_, i) => i).filter((i) => !LOCKED_ACCESSORIES.includes(i));
     return {
       skin: h % SKINS.length,
-      hairStyle: (h >>> 3) % HAIR_STYLES.length,
+      hairStyle: openHairs[(h >>> 3) % openHairs.length],
       hairColor: (h >>> 6) % HAIR_COLORS.length,
       outfit: (h >>> 9) % OUTFITS.length,
-      outfitStyle: (h >>> 12) % OUTFIT_STYLES.length,
+      outfitStyle: openOutfits[(h >>> 12) % openOutfits.length],
       eyes: 0,
-      accessory: ((h >>> 14) % 8) < 5 ? (h >>> 17) % ACCESSORIES.length : 0,
+      accessory: ((h >>> 14) % 8) < 5 ? openAccs[(h >>> 17) % openAccs.length] : 0,
       pet: 0,
     };
   }
 
-  function clampAvatar(a, allowPetId = 0) {
+  function clampAvatar(a, allowPetId = 0, unlocks = null) {
     const d = a && typeof a === 'object' ? a : {};
+    const u = unlocks && typeof unlocks === 'object' ? unlocks : {};
     const rawPet = Math.max(0, Math.min(PETS.length - 1, Number(d.pet) || 0));
     const allowed = Math.max(0, Math.min(PETS.length - 1, Number(allowPetId) || 0));
     const petVal = !PETS_LOCKED ? rawPet : (rawPet > 0 && rawPet === allowed ? rawPet : 0);
+
+    let hairVal = Math.max(0, Math.min(HAIR_STYLES.length - 1, Number(d.hairStyle) || 0));
+    if (LOCKED_HAIR_STYLES.includes(hairVal) && !(Array.isArray(u.hairs) && u.hairs.includes(hairVal))) hairVal = 0;
+
+    let outfitStyleVal = Math.max(0, Math.min(OUTFIT_STYLES.length - 1, Number(d.outfitStyle) || 0));
+    if (LOCKED_OUTFIT_STYLES.includes(outfitStyleVal) && !(Array.isArray(u.outfits) && u.outfits.includes(outfitStyleVal))) outfitStyleVal = 0;
+
+    let accVal = Math.max(0, Math.min(ACCESSORIES.length - 1, Number(d.accessory) || 0));
+    if (LOCKED_ACCESSORIES.includes(accVal) && !(Array.isArray(u.accessories) && u.accessories.includes(accVal))) accVal = 0;
+
     return {
       skin: Math.max(0, Math.min(SKINS.length - 1, Number(d.skin) || 0)),
-      hairStyle: Math.max(0, Math.min(HAIR_STYLES.length - 1, Number(d.hairStyle) || 0)),
+      hairStyle: hairVal,
       hairColor: Math.max(0, Math.min(HAIR_COLORS.length - 1, Number(d.hairColor) || 0)),
       outfit: Math.max(0, Math.min(OUTFITS.length - 1, Number(d.outfit) || 0)),
-      outfitStyle: Math.max(0, Math.min(OUTFIT_STYLES.length - 1, Number(d.outfitStyle) || 0)),
+      outfitStyle: outfitStyleVal,
       eyes: Math.max(0, Math.min(EYE_STYLES.length - 1, Number(d.eyes) || 0)),
-      accessory: Math.max(0, Math.min(ACCESSORIES.length - 1, Number(d.accessory) || 0)),
+      accessory: accVal,
       pet: petVal,
     };
   }
 
-  function serializeAvatar(a, allowPetId = 0) {
-    const c = clampAvatar(a, allowPetId);
+  function serializeAvatar(a, allowPetId = 0, unlocks = null) {
+    const c = clampAvatar(a, allowPetId, unlocks);
     return `s${c.skin}-h${c.hairStyle}-c${c.hairColor}-o${c.outfit}-u${c.outfitStyle}-e${c.eyes}-a${c.accessory}-p${c.pet}`;
   }
 
-  function parseAvatar(str, fallbackName = '', allowPetId = 0) {
+  function parseAvatar(str, fallbackName = '', allowPetId = 0, unlocks = null) {
     const s = String(str || '').trim();
     const m2 = s.match(/^s(\d+)-h(\d+)-c(\d+)-o(\d+)-u(\d+)-e(\d+)-a(\d+)-p(\d+)$/);
     if (m2) {
       return clampAvatar({
         skin: Number(m2[1]), hairStyle: Number(m2[2]), hairColor: Number(m2[3]), outfit: Number(m2[4]),
         outfitStyle: Number(m2[5]), eyes: Number(m2[6]), accessory: Number(m2[7]), pet: Number(m2[8]),
-      }, allowPetId);
+      }, allowPetId, unlocks);
     }
     const m1 = s.match(/^s(\d+)-h(\d+)-c(\d+)-o(\d+)-a(\d+)$/);
     if (m1) {
       return clampAvatar({
         skin: Number(m1[1]), hairStyle: Number(m1[2]), hairColor: Number(m1[3]), outfit: Number(m1[4]),
         accessory: Number(m1[5]), outfitStyle: 0, eyes: 0, pet: 0,
-      }, allowPetId);
+      }, allowPetId, unlocks);
     }
     return defaultAvatarFor(fallbackName);
   }
@@ -582,220 +602,683 @@
     }
   }
 
-  function drawPet(ctx, x, y, petId, frame = 0) {
-    const bob = Math.floor(frame / 6) % 2;
-    const blink = (frame + petId * 9) % 28 === 0;
-    px(ctx, x - 1, y, 8, 2, 'rgba(0,0,0,0.34)');
-    if (petId === 1) { // Shaded Ginger Cat with wagging tail
-      px(ctx, x - 1, y - 6 + bob, 7, 6, '#271a12');
-      px(ctx, x, y - 5 + bob, 5, 4, '#f59e0b');
-      px(ctx, x, y - 6 + bob, 1, 2, '#f59e0b');
-      px(ctx, x + 4, y - 6 + bob, 1, 2, '#f59e0b');
-      px(ctx, x + 1, y - 5 + bob, 3, 1, '#fbbf24');
-      px(ctx, x + 1, y - 3 + bob, 3, 2, '#fef3c7');
-      if (!blink) { px(ctx, x + 1, y - 4 + bob, 1, 1, '#1e1b26'); px(ctx, x + 3, y - 4 + bob, 1, 1, '#1e1b26'); }
-      else { px(ctx, x + 1, y - 4 + bob, 1, 1, '#b45309'); px(ctx, x + 3, y - 4 + bob, 1, 1, '#b45309'); }
-      px(ctx, x + 5, y - 4 - bob, 2, 1, '#d97706');
-      px(ctx, x + 6, y - 6 + (bob ? 1 : 0), 1, 3, '#f59e0b');
-    } else if (petId === 2) { // Cozy Puppy with floppy ears
-      px(ctx, x - 2, y - 6 + bob, 9, 6, '#271a12');
-      px(ctx, x, y - 5 + bob, 5, 4, '#b4743b');
-      px(ctx, x - 1, y - 4 + bob, 2, 3, '#6b3e1d');
-      px(ctx, x + 4, y - 4 + bob, 2, 3, '#6b3e1d');
-      px(ctx, x + 1, y - 3 + bob, 3, 2, '#f3d5b5');
-      px(ctx, x + 1, y - 4 + bob, 1, 1, '#1e1b26'); px(ctx, x + 3, y - 4 + bob, 1, 1, '#1e1b26');
-      px(ctx, x + 2, y - 2 + bob, 1, 1, frame % 8 < 4 ? '#fb7185' : '#271a12');
-    } else if (petId === 3) { // Snowy/Slate Owl
-      px(ctx, x - 1, y - 7 + bob, 7, 7, '#141a24');
-      px(ctx, x, y - 6 + bob, 5, 5, '#64748b');
-      px(ctx, x + 1, y - 5 + bob, 3, 2, '#e2e8f0');
-      px(ctx, x + 1, y - 3 + bob, 3, 2, '#94a3b8');
-      px(ctx, x + 1, y - 5 + bob, 1, 1, blink ? '#475569' : '#fde047');
-      px(ctx, x + 3, y - 5 + bob, 1, 1, blink ? '#475569' : '#fde047');
-      px(ctx, x + 2, y - 4 + bob, 1, 1, '#f59e0b');
-    } else if (petId === 4) { // Hopping Chick
-      const hop = frame % 12 < 2 ? -2 : 0;
-      px(ctx, x - 1, y - 5 + hop, 7, 5, '#422006');
-      px(ctx, x, y - 4 + hop, 5, 3, '#fde047');
-      px(ctx, x + 1, y - 5 + hop, 3, 1, '#fef08a');
-      px(ctx, x + 1, y - 3 + hop, 1, 1, '#1e1b26');
-      px(ctx, x + 3, y - 3 + hop, 1, 1, '#f97316');
-      px(ctx, x + 1, y - 1 + hop, 1, 1, '#f97316');
-      px(ctx, x + 3, y - 1 + hop, 1, 1, '#f97316');
+  // Helper: draw handcrafted character-grid pixel sprite (1x1 crisp pixels, transparent on '.')
+  function drawSpriteGrid(ctx, x, y, rows, pal) {
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch === '.' || ch === ' ') continue;
+        const col = pal[ch];
+        if (col) px(ctx, x + c, y + r, 1, 1, col);
+      }
     }
   }
 
-  // Ultra Crisp Outlined 18×24 Pixel Character (centered cx, feet by)
+  // Per-pet signature aura palette (for AAA pedestal, park owners, and contest showcases!)
+  const PET_THEMES = {
+    1: { glow: 'rgba(251,191,36,0.38)', ring: '#fbbf24', soft: 'rgba(245,158,11,0.22)', accent: '#34d399', spark: '#fef08a', title: 'سلطنتی' },
+    2: { glow: 'rgba(251,113,133,0.36)', ring: '#fb7185', soft: 'rgba(244,63,94,0.20)', accent: '#fda4af', spark: '#fecdd3', title: 'وفادار' },
+    3: { glow: 'rgba(129,140,248,0.40)', ring: '#818cf8', soft: 'rgba(99,102,241,0.22)', accent: '#c084fc', spark: '#fef08a', title: 'حکیم' },
+    4: { glow: 'rgba(253,224,71,0.42)', ring: '#fde047', soft: 'rgba(250,204,21,0.24)', accent: '#fb923c', spark: '#ffffff', title: 'فنری' },
+  };
+
+  // Handcrafted AAA 16×16 pixel-art sprite matrices for all 4 Mr. Abadi Prize Pets!
+  // Warm colored outlines, layered fur/feather shading, specular eyes, collars & accessories!
+  const PET_SPRITES = {
+    1: { // Royal Ginger Tabby Cat — mackerel stripes, emerald collar, gold bell, pink inner ears
+      pal: { O: '#3b1a0e', d: '#c2410c', m: '#f59e0b', h: '#fcd34d', w: '#fffbeb', p: '#fb7185', e: '#10b981', g: '#fde047', n: '#9a3412' },
+      rows: [
+        '...OO......OO...',
+        '..OpdO....OdpO..',
+        '..OpmOOOOOmpmO..',
+        '..OhmdhdhdhmhO..',
+        '.OhmmdmmdmdmmhO.',
+        '.OhmmmmmmmmmmhO.',
+        '.OmmwwwwwwwwmmO.',
+        '.OpmwwpwwpwwmpO.',
+        '..OmmwwwwwwmmO..',
+        '..OOeeegggeeOO..',
+        '..OmhwwwwwwhmO..',
+        '..OmmwwwwwwmmO..',
+        '..OdmmwwwwmmdO..',
+        '..OddmmwwmmddO..',
+        '..OwO.OOOO.OwO..',
+        '...O........O...',
+      ],
+    },
+    2: { // Loyal Chestnut Puppy — floppy velvet ears, caramel brows, cream ruff, red collar & gold heart tag
+      pal: { O: '#2e170b', d: '#6d3816', m: '#b46a2c', h: '#e0a458', w: '#fff7ed', p: '#fb7185', r: '#e11d48', g: '#fde047', n: '#1c1917' },
+      rows: [
+        '....OOOOOOOO....',
+        '..OOhmmhhmmhOO..',
+        '.OddhmhhmhhmddO.',
+        '.OdmOmmmmmmOmdO.',
+        'OddOmmhhhhmmOddO',
+        'OddOmwwwwwwmOddO',
+        'OddOmmwwwwmmOddO',
+        '.OdOpmwnnwpmOdO.',
+        '.OO.OwwwwwwO.OO.',
+        '...OOrgggggrOO..',
+        '..OmhhwwwwhhmO..',
+        '..OmmwwwwwwmmO..',
+        '..OdmwwwwwwmdO..',
+        '..OddmwwwwmddO..',
+        '..OwO.OOOO.OwO..',
+        '...O........O...',
+      ],
+    },
+    3: { // Arcane Snowy-Slate Scholar Owl — horned ear tufts, snowy heart disc, violet scarf, scalloped wings
+      pal: { O: '#0f172a', d: '#334155', m: '#475569', h: '#94a3b8', w: '#f8fafc', c: '#cbd5e1', g: '#fbbf24', v: '#7c3aed', u: '#a78bfa' },
+      rows: [
+        '..OO........OO..',
+        '..OdhOOOOOOhdO..',
+        '...OmmhhhmhmO...',
+        '..OmmwwmmwwmmO..',
+        '..OmwwwwwwwwmO..',
+        '.OdmwwggggwwmdO.',
+        '.OdhwwwwwwwwhdO.',
+        '.OdmwwwggwwwmdO.',
+        '.OdOvvvvvvvvOdO.',
+        'OdmhOuuwwuuOhmdO',
+        'OdhmOwcwwcwOmhdO',
+        'OddmOwwwwwwOmddO',
+        '.OdmOcwwwwcOmdO.',
+        '.OOdOwwwwwwOdOO.',
+        '...OgO.OO.OgO...',
+        '...OO......OO...',
+      ],
+    },
+    4: { // Springy Sunbeam Golden Chick — bouncy cowlick tuft, rosy cheeks, tiny ribbon bow, plump wings
+      pal: { O: '#451a03', d: '#d97706', m: '#facc15', h: '#fef08a', w: '#fffbeb', p: '#fb7185', o: '#f97316', r: '#e11d48' },
+      rows: [
+        '.......OO.......',
+        '......OhdO......',
+        '.....OrhrrO.....',
+        '....OOmmmmOO....',
+        '...OhhhhhhhmO...',
+        '..OhmmmmmmmmhO..',
+        '..OmmmmmmmmmmO..',
+        '.OmmpmmoommpmmO.',
+        '.OmmmmmwwmmmmmO.',
+        'OdhmhwwwwwwhmhdO',
+        'OdmhwwwwwwwwhmdO',
+        '.OdmwwwwwwwwmdO.',
+        '.OddmwwwwwwmddO.',
+        '..OOdmmwwmmdOO..',
+        '....OooOOooO....',
+        '....OO....OO....',
+      ],
+    },
+  };
+
+  /**
+   * Draw AAA pixel-art pet anchored by bottom-center (cx, by) — or legacy top-left offset if opts.legacyAnchor
+   */
+  function drawPet(ctx, x, y, petId, frame = 0, opts = {}) {
+    const id = Math.max(1, Math.min(4, Number(petId) || 1));
+    const sp = PET_SPRITES[id];
+    const th = PET_THEMES[id];
+    const blink = (frame + id * 11) % 26 === 0 || (frame + id * 11) % 26 === 1;
+    const happyBeat = (frame + id * 7) % 20;
+
+    // Gentle living bounce / squash-and-stretch per species!
+    let bobY = 0;
+    let dx = 0;
+    if (id === 4) {
+      // Chick: energetic springy hop!
+      const hp = frame % 12;
+      bobY = hp === 1 ? -1 : hp === 2 ? -3 : hp === 3 ? -2 : hp === 4 ? -1 : 0;
+    } else if (id === 2) {
+      // Puppy: joyful eager trot
+      bobY = (frame % 8 === 2 || frame % 8 === 6) ? -1 : 0;
+    } else if (id === 3) {
+      // Owl: serene levitating breath
+      bobY = Math.floor(frame / 7) % 2 === 0 ? 0 : -1;
+    } else {
+      // Cat: calm breathing loaf
+      bobY = Math.floor(frame / 8) % 2 === 0 ? 0 : -1;
+    }
+
+    const ox = Math.round(opts.centered ? x - 8 : x - 4);
+    const oy = Math.round((opts.centered ? y - 16 : y - 15) + bobY);
+
+    // Subtle species aura halo on ground so prize pets pop immediately!
+    const groundY = opts.centered ? y : y;
+    const groundCx = ox + 8;
+    if (opts.aura !== false) {
+      drawGlow(ctx, groundCx, groundY - 4, opts.bigAura ? 14 : 9, th.soft);
+    }
+    px(ctx, groundCx - 6, groundY - 1, 12, 2, 'rgba(0,0,0,0.36)');
+    if (opts.haloRing) {
+      px(ctx, groundCx - 7, groundY - 1, 14, 1, th.ring);
+    }
+
+    // 1. Animated behind-body tails / scarf tails BEFORE sprite!
+    if (id === 1) {
+      // Silky ginger tabby S-tail wagging smoothly!
+      const tw = Math.round(Math.sin(frame * 0.42) * 1.4);
+      px(ctx, ox + 13, oy + 11, 2, 2, '#3b1a0e');
+      px(ctx, ox + 14 + (tw > 0 ? 1 : 0), oy + 8, 3, 4, '#3b1a0e');
+      px(ctx, ox + 13, oy + 11, 2, 1, '#f59e0b');
+      px(ctx, ox + 15 + (tw > 0 ? 1 : 0), oy + 8, 1, 3, '#f59e0b');
+      px(ctx, ox + 15 + (tw > 0 ? 1 : 0), oy + 7, 1, 1, '#fcd34d');
+    } else if (id === 2) {
+      // Excited puppy tail wag blur!
+      const tw = frame % 4 < 2 ? 0 : 1;
+      px(ctx, ox + 13, oy + 11 - tw, 3, 2, '#2e170b');
+      px(ctx, ox + 14, oy + 11 - tw, 1, 1, '#e0a458');
+      px(ctx, ox + 15, oy + 10 - tw, 1, 1, '#fff7ed');
+    } else if (id === 3) {
+      // Trailing violet scholar scarf fluttering!
+      const sw = frame % 6 < 3 ? 0 : 1;
+      px(ctx, ox + 12, oy + 9, 4, 2, '#0f172a');
+      px(ctx, ox + 13, oy + 9 + sw, 2, 1, '#a78bfa');
+      px(ctx, ox + 14, oy + 10 + sw, 2, 2, '#7c3aed');
+    }
+
+    // 2. Crisp handcrafted 16×16 body
+    drawSpriteGrid(ctx, ox + dx, oy, sp.rows, sp.pal);
+
+    // 3. Dynamic expressive eyes + specular sparks + blinks!
+    if (id === 1) {
+      if (!blink) {
+        px(ctx, ox + 5, oy + 5, 2, 2, '#1e1b2e');
+        px(ctx, ox + 9, oy + 5, 2, 2, '#1e1b2e');
+        px(ctx, ox + 5, oy + 5, 1, 1, '#ffffff');
+        px(ctx, ox + 9, oy + 5, 1, 1, '#ffffff');
+        px(ctx, ox + 6, oy + 6, 1, 1, '#34d399');
+        px(ctx, ox + 10, oy + 6, 1, 1, '#34d399');
+      } else {
+        px(ctx, ox + 5, oy + 6, 2, 1, '#9a3412');
+        px(ctx, ox + 9, oy + 6, 2, 1, '#9a3412');
+      }
+      // Cute whiskers + shining bell glint!
+      px(ctx, ox + 0, oy + 7, 1, 1, '#fffbeb');
+      px(ctx, ox + 15, oy + 7, 1, 1, '#fffbeb');
+      if (frame % 10 < 4) px(ctx, ox + 7, oy + 9, 1, 1, '#ffffff');
+      // Tiny floating golden crown sparkle on Royal Cat!
+      if (opts.royalSpark !== false) {
+        px(ctx, ox + 6, oy - 2, 1, 2, '#fbbf24');
+        px(ctx, ox + 7, oy - 3, 2, 3, '#fde047');
+        px(ctx, ox + 9, oy - 2, 1, 2, '#fbbf24');
+        if (frame % 8 < 3) px(ctx, ox + 7, oy - 4, 1, 1, '#ffffff');
+      }
+    } else if (id === 2) {
+      if (!blink) {
+        px(ctx, ox + 5, oy + 5, 2, 2, '#1c1412');
+        px(ctx, ox + 9, oy + 5, 2, 2, '#1c1412');
+        px(ctx, ox + 5, oy + 5, 1, 1, '#ffffff');
+        px(ctx, ox + 9, oy + 5, 1, 1, '#ffffff');
+      } else {
+        px(ctx, ox + 5, oy + 6, 2, 1, '#6d3816');
+        px(ctx, ox + 9, oy + 6, 2, 1, '#6d3816');
+      }
+      // Happy panting pink tongue + golden tag glint!
+      if (frame % 6 < 3) px(ctx, ox + 7, oy + 8, 2, 2, '#fb7185');
+      if (frame % 10 < 4) px(ctx, ox + 7, oy + 9, 1, 1, '#ffffff');
+      // Cute floating rosy heart blip!
+      if (opts.royalSpark !== false && happyBeat < 7) {
+        const hy = oy - 2 - (happyBeat >> 1);
+        px(ctx, ox + 12, hy, 1, 1, '#fb7185');
+        px(ctx, ox + 14, hy, 1, 1, '#fb7185');
+        px(ctx, ox + 12, hy + 1, 3, 1, '#f43f5e');
+        px(ctx, ox + 13, hy + 2, 1, 1, '#fb7185');
+      }
+    } else if (id === 3) {
+      // Glowing enchanted amber scholar eyes!
+      if (!blink) {
+        px(ctx, ox + 5, oy + 4, 2, 2, '#fbbf24');
+        px(ctx, ox + 9, oy + 4, 2, 2, '#fbbf24');
+        px(ctx, ox + 6, oy + 5, 1, 1, '#0f172a');
+        px(ctx, ox + 10, oy + 5, 1, 1, '#0f172a');
+        px(ctx, ox + 5, oy + 4, 1, 1, '#ffffff');
+        px(ctx, ox + 9, oy + 4, 1, 1, '#ffffff');
+      } else {
+        px(ctx, ox + 5, oy + 5, 2, 1, '#334155');
+        px(ctx, ox + 9, oy + 5, 2, 1, '#334155');
+      }
+      // Subtle animated wing-puff + floating arcane wisdom star!
+      const wf = frame % 12 < 3 ? -1 : 0;
+      if (wf < 0) {
+        px(ctx, ox, oy + 9, 1, 3, '#94a3b8');
+        px(ctx, ox + 15, oy + 9, 1, 3, '#94a3b8');
+      }
+      if (opts.royalSpark !== false && happyBeat < 10) {
+        const sy = oy - 2 - (happyBeat >> 2);
+        px(ctx, ox + 2, sy, 1, 1, '#fef08a');
+        px(ctx, ox + 13, sy + 1, 1, 1, '#c084fc');
+        if (happyBeat % 4 < 2) px(ctx, ox + 7, oy - 3, 2, 1, '#fde047');
+      }
+    } else if (id === 4) {
+      if (!blink) {
+        px(ctx, ox + 5, oy + 6, 2, 2, '#1e1b2e');
+        px(ctx, ox + 9, oy + 6, 2, 2, '#1e1b2e');
+        px(ctx, ox + 5, oy + 6, 1, 1, '#ffffff');
+        px(ctx, ox + 9, oy + 6, 1, 1, '#ffffff');
+      } else {
+        px(ctx, ox + 5, oy + 7, 2, 1, '#d97706');
+        px(ctx, ox + 9, oy + 7, 2, 1, '#d97706');
+      }
+      // Tiny flapping wings on hop!
+      if (bobY < 0) {
+        px(ctx, ox - 1, oy + 8, 2, 2, '#fde047');
+        px(ctx, ox + 15, oy + 8, 2, 2, '#fde047');
+      }
+      // Chirp sparkle!
+      if (opts.royalSpark !== false && bobY < 0) {
+        px(ctx, ox + 13, oy + 2, 1, 1, '#ffffff');
+        px(ctx, ox + 14, oy + 1, 1, 1, '#fde047');
+        px(ctx, ox + 2, oy + 1, 1, 1, '#fef08a');
+      }
+    }
+  }
+
+  // AAA Hand-Sculpted Student Character (rounded colored outlines, rich shading, 10 hairs, 6 outfits, 6 eyes, 11 accessories!)
+  // Seated mode lifts the torso clearly ABOVE the desk so outfit, collar, scarf, arms, face & accessories all shine!
   function drawCharacter(ctx, cx, by, avatarRaw, opts = {}) {
-    const a = clampAvatar(avatarRaw, opts.allowPetId || 0);
+    const a = clampAvatar(avatarRaw, opts.allowPetId || 0, opts.unlocks || null);
     const skin = SKINS[a.skin];
-    const skinSh = darken(skin, 0.16);
-    const skinHi = lighten(skin, 0.14);
+    const skinSh = darken(skin, 0.17);
+    const skinDeep = darken(skin, 0.28);
+    const skinHi = lighten(skin, 0.16);
     const hair = HAIR_COLORS[a.hairColor];
-    const hairSh = darken(hair, 0.28);
-    const hairHi = lighten(hair, 0.28);
+    const hairSh = darken(hair, 0.30);
+    const hairDeep = darken(hair, 0.44);
+    const hairHi = lighten(hair, 0.30);
     const outfit = OUTFITS[a.outfit];
-    const outfitSh = darken(outfit, 0.28);
-    const outfitHi = lighten(outfit, 0.2);
-    const ol = opts.outline || '#141722';
+    const outfitSh = darken(outfit, 0.26);
+    const outfitDeep = darken(outfit, 0.40);
+    const outfitHi = lighten(outfit, 0.22);
+    // Warm deep tinted outline (never harsh pure black!)
+    const ol = opts.outline && opts.outline !== '#141722' ? opts.outline : '#1d1629';
 
     const t = opts.frame || 0;
     const isStudying = Boolean(opts.isStudying);
-    const bob = isStudying ? (Math.floor(t / 6) % 2) : (Math.floor(t / 12) % 2);
+    const seated = Boolean(opts.seated);
+    const bob = isStudying ? (Math.floor(t / 7) % 2) : (Math.floor(t / 13) % 2);
+    const breathe = Math.sin(t * 0.22) > 0.35 ? 1 : 0;
     const blink = (t + (opts.seed || 0) * 7) % 34 === 0;
     const x = Math.round(cx - 8);
-    const y = Math.round(by - 22 + (isStudying ? bob : 0));
+    // Seated lifts character 7px higher so chest, clothes, scarf & arms sit clearly above desk!
+    const y = Math.round((seated ? by - 29 : by - 24) + (isStudying ? bob : 0));
 
     ctx.save();
-    if (opts.dim) ctx.globalAlpha = 0.62;
+    if (opts.dim) ctx.globalAlpha = 0.68;
 
-    if (!opts.seated) px(ctx, cx - 6, by - 1, 12, 3, 'rgba(0,0,0,0.34)');
+    // Ground contact shadow (standing/preview) OR cozy wooden chair backrest (seated!)
+    if (!seated) {
+      drawSoftDisc(ctx, cx, by - 1, 7, 'rgba(0,0,0,0.28)');
+      px(ctx, cx - 5, by - 1, 10, 2, 'rgba(0,0,0,0.34)');
+    } else {
+      // Cozy rounded oak chair backrest behind shoulders
+      px(ctx, x + 2, y + 12, 12, 10, '#2c180c');
+      px(ctx, x + 3, y + 13, 10, 8, '#5c361c');
+      px(ctx, x + 4, y + 13, 8, 2, '#7d4d2a');
+      px(ctx, x + 3, y + 13, 1, 8, '#422613');
+      px(ctx, x + 12, y + 13, 1, 8, '#422613');
+    }
 
-    // Back hair silhouettes with outline
-    if (a.hairStyle === 1) {
+    // --- 1. Back Hair Silhouettes (layered & organic) ---
+    if (a.hairStyle === 1) { // Long wavy hair draping over shoulders
+      px(ctx, x + 0, y + 3, 16, 11, ol);
       px(ctx, x + 1, y + 4, 14, 12, ol);
-      px(ctx, x + 2, y + 4, 12, 11, hair);
-      px(ctx, x + 2, y + 12, 12, 3, hairSh);
-    } else if (a.hairStyle === 3) { // Ponytail
-      px(ctx, x + 12, y + 4 + bob, 4, 7, ol);
-      px(ctx, x + 13, y + 5 + bob, 2, 5, hair);
-      px(ctx, x + 12, y + 4, 2, 2, '#f43f5e');
-    } else if (a.hairStyle === 5) { // Bun
-      px(ctx, x + 5, y - 4, 6, 5, ol);
-      px(ctx, x + 6, y - 3, 4, 3, hair);
-      px(ctx, x + 6, y - 1, 4, 1, '#f472b6');
+      px(ctx, x + 1, y + 3, 14, 10, hair);
+      px(ctx, x + 2, y + 11, 12, 4, hairSh);
+      px(ctx, x + 1, y + 13, 3, 2, hairDeep); px(ctx, x + 12, y + 13, 3, 2, hairDeep);
+    } else if (a.hairStyle === 3) { // High bouncy ponytail with crimson tie
+      const sw = bob;
+      px(ctx, x + 12, y + 1 + sw, 4, 3, ol);
+      px(ctx, x + 13, y + 3 + sw, 4, 7, ol);
+      px(ctx, x + 13, y + 2 + sw, 2, 2, hair);
+      px(ctx, x + 14, y + 4 + sw, 2, 5, hair);
+      px(ctx, x + 15, y + 7 + sw, 1, 2, hairSh);
+      px(ctx, x + 12, y + 2 + sw, 2, 2, '#f43f5e');
+      px(ctx, x + 12, y + 2 + sw, 1, 1, '#fda4af');
+    } else if (a.hairStyle === 5) { // Plush top bun with golden pin
+      px(ctx, x + 5, y - 5, 6, 5, ol);
+      px(ctx, x + 6, y - 4, 4, 3, hair);
+      px(ctx, x + 6, y - 4, 3, 1, hairHi);
+      px(ctx, x + 5, y - 2, 6, 1, '#f472b6');
+      px(ctx, x + 10, y - 4, 2, 1, '#fde047'); // hairpin
+    } else if (a.hairStyle === 7) { // Wolf Cut feathered back spikes!
+      px(ctx, x + 0, y + 5, 3, 9, ol); px(ctx, x + 13, y + 5, 3, 9, ol);
+      px(ctx, x + 1, y + 6, 2, 7, hairSh); px(ctx, x + 13, y + 6, 2, 7, hairSh);
+      px(ctx, x + 0, y + 12, 2, 2, hairDeep); px(ctx, x + 14, y + 12, 2, 2, hairDeep);
+    } else if (a.hairStyle === 8) { // Twin Braids draped over both shoulders!
+      px(ctx, x + 0, y + 5, 3, 11, ol); px(ctx, x + 13, y + 5, 3, 11, ol);
+      for (let by0 = 6; by0 <= 13; by0 += 2) {
+        px(ctx, x + 1, y + by0, 1, 2, (by0 / 2) % 2 === 0 ? hair : hairSh);
+        px(ctx, x + 14, y + by0, 1, 2, (by0 / 2) % 2 === 0 ? hair : hairSh);
+      }
+      px(ctx, x + 1, y + 14, 1, 1, '#f472b6'); px(ctx, x + 14, y + 14, 1, 1, '#f472b6');
+      px(ctx, x + 1, y + 15, 1, 1, hairHi); px(ctx, x + 14, y + 15, 1, 1, hairHi);
+    } else if (a.hairStyle === 10) { // LEGENDARY «ولف کات کارگر» — dramatic windswept wolf-mullet back layers + electric anime flow!
+      const sw = Math.sin(t * 0.34) > 0.25 ? 1 : (Math.sin(t * 0.34) < -0.25 ? -1 : 0);
+      // Soft mythic aura behind legendary hair!
+      drawGlow(ctx, cx, y + 4, 13, 'rgba(250,204,21,0.22)');
+      // Sculpted layered mullet/wolf-tail cascading dramatically past BOTH shoulders!
+      px(ctx, x - 1, y + 4, 4, 10, ol); px(ctx, x + 13, y + 4, 4, 10, ol);
+      px(ctx, x - 2 + sw, y + 10, 4, 5, ol); px(ctx, x + 14 + sw, y + 10, 4, 5, ol);
+      px(ctx, x + 0, y + 5, 3, 8, hairSh); px(ctx, x + 13, y + 5, 3, 8, hairSh);
+      px(ctx, x - 1 + sw, y + 11, 2, 3, hair); px(ctx, x + 15 + sw, y + 11, 2, 3, hair);
+      px(ctx, x - 1 + sw, y + 13, 1, 1, '#fde047'); px(ctx, x + 16 + sw, y + 13, 1, 1, '#38bdf8');
+      px(ctx, x + 1, y + 13, 2, 2, hairDeep); px(ctx, x + 13, y + 13, 2, 2, hairDeep);
     }
 
-    // Legs & sneakers (standing/preview)
-    if (!opts.seated) {
-      px(ctx, x + 4, y + 17, 4, 5, ol); px(ctx, x + 8, y + 17, 4, 5, ol);
-      px(ctx, x + 5, y + 17, 2, 4, '#293042'); px(ctx, x + 9, y + 17, 2, 4, '#293042');
-      px(ctx, x + 4, y + 20, 3, 2, '#f1f5f9'); px(ctx, x + 9, y + 20, 3, 2, '#f1f5f9');
-      px(ctx, x + 4, y + 21, 3, 1, '#475569'); px(ctx, x + 9, y + 21, 3, 1, '#475569');
+    // --- 2. Legs & Sneakers (standing / preview only!) ---
+    if (!seated) {
+      px(ctx, x + 3, y + 18, 4, 6, ol); px(ctx, x + 9, y + 18, 4, 6, ol);
+      px(ctx, x + 4, y + 18, 2, 4, '#293245'); px(ctx, x + 10, y + 18, 2, 4, '#293245');
+      px(ctx, x + 4, y + 18, 1, 3, '#3b4863'); px(ctx, x + 10, y + 18, 1, 3, '#3b4863');
+      // Crisp white & accent sneakers
+      px(ctx, x + 3, y + 21, 4, 3, ol); px(ctx, x + 9, y + 21, 4, 3, ol);
+      px(ctx, x + 3, y + 21, 3, 2, '#f8fafc'); px(ctx, x + 10, y + 21, 3, 2, '#f8fafc');
+      px(ctx, x + 4, y + 21, 1, 1, outfit); px(ctx, x + 11, y + 21, 1, 1, outfit);
+      px(ctx, x + 3, y + 23, 4, 1, '#64748b'); px(ctx, x + 9, y + 23, 4, 1, '#64748b');
     }
 
-    // Torso outline + shaded garment
-    px(ctx, x + 2, y + 9, 12, 9, ol);
-    px(ctx, x + 3, y + 10, 10, 7, outfit);
+    // --- 3. Sculpted Torso, Shoulders, Sleeves & Neck ---
+    const isHoodie = a.outfitStyle === 0;
+    const isStriped = a.outfitStyle === 1;
+    const isBlazer = a.outfitStyle === 2;
+    const isVarsity = a.outfitStyle === 3;
+    const isCoat = a.outfitStyle === 4;
+    const isOvershirt = a.outfitStyle === 5;
+
+    // Hoodie bunched hood behind neck
+    if (isHoodie) {
+      px(ctx, x + 2, y + 8, 12, 3, ol);
+      px(ctx, x + 3, y + 9, 10, 2, outfitSh);
+      px(ctx, x + 4, y + 9, 8, 1, outfit);
+    }
+
+    // Rounded shoulder silhouette (14px wide torso + tucked sleeves!)
+    px(ctx, x + 2, y + 10, 12, 9 + (isCoat && !seated ? 2 : 0), ol);
+    px(ctx, x + 1, y + 11, 14, 7 + (isCoat && !seated ? 1 : 0), ol);
+    px(ctx, x + 3, y + 10, 10, 8, outfit);
     px(ctx, x + 3, y + 10, 10, 1, outfitHi);
-    px(ctx, x + 3, y + 15, 10, 2, outfitSh);
-    // Arms + writing hands
-    px(ctx, x + 1, y + 10, 2, 6, ol); px(ctx, x + 13, y + 10, 2, 6, ol);
-    px(ctx, x + 2, y + 11, 1, 4, outfitSh); px(ctx, x + 13, y + 11, 1, 4, outfitSh);
-    px(ctx, x + 2, y + 14 + (isStudying && t % 4 < 2 ? 1 : 0), 1, 2, skin);
-    px(ctx, x + 13, y + 14 + (isStudying && t % 4 >= 2 ? 1 : 0), 1, 2, skin);
-
-    if (a.outfitStyle === 0) { // Hoodie drawstrings + pocket
-      px(ctx, x + 6, y + 10, 1, 3, '#f8fafc');
-      px(ctx, x + 9, y + 10, 1, 2, '#f8fafc');
-      px(ctx, x + 5, y + 14, 6, 2, outfitSh);
-    } else if (a.outfitStyle === 1) { // Striped cozy sweater
-      px(ctx, x + 3, y + 12, 10, 1, 'rgba(255,255,255,0.68)');
-      px(ctx, x + 3, y + 14, 10, 1, 'rgba(255,255,255,0.52)');
-    } else { // Blazer / Formal shirt + tie
-      px(ctx, x + 6, y + 10, 4, 6, '#f8fafc');
-      px(ctx, x + 7, y + 11, 2, 5, '#e11d48');
-      px(ctx, x + 5, y + 10, 1, 2, '#cbd5e1'); px(ctx, x + 10, y + 10, 1, 2, '#cbd5e1');
+    px(ctx, x + 3, y + 16, 10, 2, outfitSh);
+    px(ctx, x + 3, y + 17, 10, 1, outfitDeep);
+    // Arms / Sleeves
+    const sleeveCol = isVarsity ? '#f8fafc' : outfit;
+    const sleeveSh = isVarsity ? '#cbd5e1' : outfitSh;
+    px(ctx, x + 2, y + 11, 1, 5, sleeveCol); px(ctx, x + 13, y + 11, 1, 5, sleeveCol);
+    px(ctx, x + 2, y + 14, 1, 2, sleeveSh); px(ctx, x + 13, y + 14, 1, 2, sleeveSh);
+    // Soft moving hands (visible standing or holding resting pos)
+    if (!seated) {
+      px(ctx, x + 2, y + 16, 1, 2, skin); px(ctx, x + 13, y + 16, 1, 2, skin);
+      px(ctx, x + 2, y + 17, 1, 1, skinSh); px(ctx, x + 13, y + 17, 1, 1, skinSh);
     }
 
-    // Scarf
+    // Outfit-specific AAA details!
+    if (isHoodie) {
+      // Ribbed waist cuff, 3D white drawstrings + aglets, kangaroo pocket
+      px(ctx, x + 5, y + 10, 1, 4, '#f8fafc');
+      px(ctx, x + 10, y + 10, 1, 3, '#f8fafc');
+      px(ctx, x + 5, y + 14, 1, 1, '#94a3b8'); px(ctx, x + 10, y + 13, 1, 1, '#94a3b8');
+      px(ctx, x + 4, y + 14, 8, 2, outfitSh);
+      px(ctx, x + 5, y + 14, 6, 1, outfitDeep);
+    } else if (isStriped) {
+      // Cozy knit crew collar + crisp shaded double stripes across torso & sleeves!
+      px(ctx, x + 5, y + 10, 6, 1, '#f8fafc');
+      px(ctx, x + 2, y + 12, 12, 1, 'rgba(255,255,255,0.78)');
+      px(ctx, x + 2, y + 15, 12, 1, 'rgba(255,255,255,0.62)');
+      px(ctx, x + 3, y + 17, 10, 1, outfitDeep);
+    } else if (isBlazer) {
+      // Tailored suit lapels, white dress shirt, crimson shaded tie, gold buttons!
+      const jacketCol = a.outfit === 7 ? '#334155' : outfit;
+      const lapelCol = darken(jacketCol, 0.25);
+      px(ctx, x + 3, y + 10, 10, 8, jacketCol);
+      px(ctx, x + 5, y + 10, 6, 7, '#f8fafc');
+      px(ctx, x + 7, y + 10, 2, 6, '#e11d48');
+      px(ctx, x + 7, y + 10, 2, 1, '#9f1239');
+      px(ctx, x + 7, y + 15, 2, 1, '#be123c');
+      px(ctx, x + 4, y + 10, 1, 3, lapelCol); px(ctx, x + 11, y + 10, 1, 3, lapelCol);
+      px(ctx, x + 5, y + 14, 1, 2, lapelCol); px(ctx, x + 10, y + 14, 1, 2, lapelCol);
+      px(ctx, x + 5, y + 16, 1, 1, '#fbbf24'); px(ctx, x + 10, y + 16, 1, 1, '#fbbf24');
+    } else if (isVarsity) {
+      // Classic collegiate jacket: cream sleeves, striped ribbed collar/cuffs, gold emblem patch!
+      px(ctx, x + 5, y + 10, 6, 1, '#fde047');
+      px(ctx, x + 7, y + 10, 2, 8, '#f8fafc');
+      px(ctx, x + 7, y + 13, 1, 1, outfitSh); px(ctx, x + 7, y + 15, 1, 1, outfitSh);
+      px(ctx, x + 4, y + 12, 2, 2, '#fbbf24');
+      px(ctx, x + 4, y + 12, 1, 1, '#fef08a');
+      px(ctx, x + 2, y + 16, 1, 1, outfit); px(ctx, x + 13, y + 16, 1, 1, outfit);
+      px(ctx, x + 3, y + 17, 10, 1, '#fde047');
+    } else if (isCoat) {
+      // Dramatic trench / scholar coat with flared hem, waist belt & gleaming gold buckle!
+      px(ctx, x + 2, y + 10, 12, 2, outfitHi);
+      px(ctx, x + 6, y + 10, 4, 2, '#f8fafc');
+      px(ctx, x + 3, y + 15, 10, 1, '#3b1d0a');
+      px(ctx, x + 7, y + 15, 2, 1, '#fbbf24');
+      px(ctx, x + 7, y + 12, 2, 2, outfitDeep);
+      if (!seated) {
+        px(ctx, x + 3, y + 18, 4, 2, outfitSh);
+        px(ctx, x + 9, y + 18, 4, 2, outfitSh);
+      }
+    } else if (isOvershirt) {
+      // Open flannel/street overshirt over graphic white tee + tiny silver chain!
+      px(ctx, x + 5, y + 10, 6, 8, '#f8fafc');
+      px(ctx, x + 6, y + 11, 4, 1, '#cbd5e1'); // chain glint
+      px(ctx, x + 6, y + 13, 4, 2, lighten(outfit, 0.08)); // mini chest graphic
+      px(ctx, x + 7, y + 13, 2, 1, '#fbbf24');
+      px(ctx, x + 3, y + 10, 2, 8, outfit); px(ctx, x + 11, y + 10, 2, 8, outfit);
+      px(ctx, x + 3, y + 13, 2, 1, outfitHi); px(ctx, x + 11, y + 13, 2, 1, outfitHi);
+    }
+
+    // Neck connecting head cleanly to shoulders
+    px(ctx, x + 6, y + 8, 4, 3, ol);
+    px(ctx, x + 6, y + 9, 4, 2, skinSh);
+    px(ctx, x + 7, y + 9, 2, 1, skin);
+
+    // Scarf accessory (layered cleanly over neck & collar!)
     if (a.accessory === 5) {
-      px(ctx, x + 3, y + 9, 10, 3, ol);
-      px(ctx, x + 3, y + 10, 10, 2, '#ef4444');
-      px(ctx, x + 4, y + 10, 8, 1, '#fca5a5');
-      px(ctx, x + 9 + (bob ? 1 : 0), y + 11, 2, 5, '#b91c1c');
+      px(ctx, x + 3, y + 8, 10, 3, ol);
+      px(ctx, x + 3, y + 9, 10, 2, '#dc2626');
+      px(ctx, x + 4, y + 9, 8, 1, '#fca5a5');
+      // Swaying fringed scarf tail!
+      const sw = bob ? 1 : 0;
+      px(ctx, x + 9 + sw, y + 11, 3, 5, ol);
+      px(ctx, x + 10 + sw, y + 11, 1, 4, '#ef4444');
+      px(ctx, x + 10 + sw, y + 15, 1, 1, '#fecaca');
     }
 
-    // Head outline + shaded face
-    px(ctx, x + 2, y + 1, 12, 9, ol);
-    px(ctx, x + 3, y + 2, 10, 7, skin);
-    px(ctx, x + 3, y + 8, 10, 1, skinSh);
-    px(ctx, x + 4, y + 2, 8, 1, skinHi);
-    // Warm blush
-    px(ctx, x + 3, y + 6, 2, 1, 'rgba(244,114,182,0.52)');
-    px(ctx, x + 11, y + 6, 2, 1, 'rgba(244,114,182,0.52)');
+    // --- 4. Rounded Sculpted Head, Ears & Warm Face Shading ---
+    px(ctx, x + 2, y + 0, 12, 9, ol);
+    px(ctx, x + 1, y + 2, 14, 6, ol); // soft round cheeks + ears!
+    px(ctx, x + 2, y + 4, 1, 2, skinSh); px(ctx, x + 13, y + 4, 1, 2, skinSh); // tiny cute ears
+    px(ctx, x + 3, y + 1, 10, 7, skin);
+    px(ctx, x + 2, y + 2, 12, 5, skin);
+    px(ctx, x + 4, y + 1, 8, 1, skinHi); // forehead sunlight arc
+    px(ctx, x + 3, y + 7, 10, 1, skinSh); // soft chin shadow
+    px(ctx, x + 4, y + 8, 8, 1, skinDeep);
+    // Warm rosy cheeks
+    const blushCol = a.eyes === 2 || a.eyes === 4 ? 'rgba(244,114,182,0.72)' : 'rgba(244,114,182,0.46)';
+    px(ctx, x + 3, y + 6, 2, 1, blushCol);
+    px(ctx, x + 11, y + 6, 2, 1, blushCol);
 
-    // Crisp expressive eyes
-    if (blink || a.eyes === 3) {
-      px(ctx, x + 4, y + 6, 3, 1, '#1e1b26');
-      px(ctx, x + 9, y + 6, 3, 1, '#1e1b26');
-    } else if (a.eyes === 1) { // Determined
-      px(ctx, x + 4, y + 4, 3, 1, '#1e1b26'); px(ctx, x + 9, y + 4, 3, 1, '#1e1b26');
-      px(ctx, x + 5, y + 5, 2, 2, '#1e1b26'); px(ctx, x + 9, y + 5, 2, 2, '#1e1b26');
-      px(ctx, x + 5, y + 5, 1, 1, '#ffffff'); px(ctx, x + 9, y + 5, 1, 1, '#ffffff');
-    } else if (a.eyes === 2) { // Happy ^ ^
-      px(ctx, x + 4, y + 6, 1, 1, '#1e1b26'); px(ctx, x + 5, y + 5, 1, 1, '#1e1b26'); px(ctx, x + 6, y + 6, 1, 1, '#1e1b26');
-      px(ctx, x + 9, y + 6, 1, 1, '#1e1b26'); px(ctx, x + 10, y + 5, 1, 1, '#1e1b26'); px(ctx, x + 11, y + 6, 1, 1, '#1e1b26');
-    } else { // Standard sparkling anime-pixel eyes
-      px(ctx, x + 5, y + 5, 2, 2, '#1e1b26'); px(ctx, x + 9, y + 5, 2, 2, '#1e1b26');
-      px(ctx, x + 5, y + 5, 1, 1, '#ffffff'); px(ctx, x + 9, y + 5, 1, 1, '#ffffff');
+    // --- 5. Expressive Animated Eyes (6 Styles!) ---
+    if (blink || a.eyes === 3) { // Blink OR Cozy Sleepy
+      px(ctx, x + 4, y + 5, 3, 1, '#1e1b26');
+      px(ctx, x + 9, y + 5, 3, 1, '#1e1b26');
+      if (a.eyes === 3 && t % 16 < 9) {
+        const zy = y - 2 - Math.floor((t % 16) / 3);
+        px(ctx, x + 13, zy, 2, 1, '#bae6fd');
+        px(ctx, x + 14, zy + 1, 1, 1, '#38bdf8');
+      }
+    } else if (a.eyes === 1) { // Determined focused brows
+      px(ctx, x + 4, y + 3, 3, 1, '#1e1b26'); px(ctx, x + 9, y + 3, 3, 1, '#1e1b26');
+      px(ctx, x + 6, y + 4, 1, 1, '#1e1b26'); px(ctx, x + 9, y + 4, 1, 1, '#1e1b26');
+      px(ctx, x + 4, y + 4, 2, 2, '#1e1b26'); px(ctx, x + 10, y + 4, 2, 2, '#1e1b26');
+      px(ctx, x + 4, y + 4, 1, 1, '#ffffff'); px(ctx, x + 10, y + 4, 1, 1, '#ffffff');
+      px(ctx, x + 5, y + 5, 1, 1, '#60a5fa'); px(ctx, x + 11, y + 5, 1, 1, '#60a5fa');
+    } else if (a.eyes === 2) { // Happy ^ ^ + tiny smile
+      px(ctx, x + 4, y + 5, 1, 1, '#1e1b26'); px(ctx, x + 5, y + 4, 1, 1, '#1e1b26'); px(ctx, x + 6, y + 5, 1, 1, '#1e1b26');
+      px(ctx, x + 9, y + 5, 1, 1, '#1e1b26'); px(ctx, x + 10, y + 4, 1, 1, '#1e1b26'); px(ctx, x + 11, y + 5, 1, 1, '#1e1b26');
+      px(ctx, x + 7, y + 7, 2, 1, '#be123c');
+    } else if (a.eyes === 4) { // Starry-Eyed Hype!
+      px(ctx, x + 4, y + 4, 2, 2, '#1e1b26'); px(ctx, x + 10, y + 4, 2, 2, '#1e1b26');
+      px(ctx, x + 4, y + 4, 1, 1, '#fde047'); px(ctx, x + 10, y + 4, 1, 1, '#fde047');
+      px(ctx, x + 5, y + 5, 1, 1, '#ffffff'); px(ctx, x + 11, y + 5, 1, 1, '#ffffff');
+      px(ctx, x + 7, y + 7, 2, 1, '#fb7185');
+    } else if (a.eyes === 5) { // Confident Wink + Smirk!
+      px(ctx, x + 4, y + 4, 2, 2, '#1e1b26'); px(ctx, x + 4, y + 4, 1, 1, '#ffffff');
+      px(ctx, x + 9, y + 5, 3, 1, '#1e1b26');
+      px(ctx, x + 10, y + 4, 1, 1, '#1e1b26');
+      px(ctx, x + 7, y + 7, 2, 1, skinDeep); px(ctx, x + 9, y + 6, 1, 1, skinDeep);
+    } else { // Standard anime-pixel sparkling eyes
+      px(ctx, x + 4, y + 4, 2, 2, '#1e1b26'); px(ctx, x + 10, y + 4, 2, 2, '#1e1b26');
+      px(ctx, x + 4, y + 4, 1, 1, '#ffffff'); px(ctx, x + 10, y + 4, 1, 1, '#ffffff');
+      px(ctx, x + 5, y + 5, 1, 1, '#818cf8'); px(ctx, x + 11, y + 5, 1, 1, '#818cf8');
     }
 
-    // Hair with outline + shine arc
-    px(ctx, x + 2, y - 1, 12, 4, ol);
-    if (a.hairStyle === 0) { // Short classic
-      px(ctx, x + 3, y + 0, 10, 3, hair);
+    // --- 6. Sculpted Multi-Tone Hair Front (10 Styles!) ---
+    const drawCrownBase = () => {
+      px(ctx, x + 2, y - 2, 12, 4, ol);
+      px(ctx, x + 1, y + 0, 14, 3, ol);
+      px(ctx, x + 3, y - 1, 10, 3, hair);
+      px(ctx, x + 2, y + 0, 12, 2, hair);
+      px(ctx, x + 4, y - 1, 5, 1, hairHi);
+      px(ctx, x + 10, y - 1, 2, 1, hairHi);
+    };
+    if (a.hairStyle === 0) { // Short textured
+      drawCrownBase();
       px(ctx, x + 2, y + 2, 2, 3, hair); px(ctx, x + 12, y + 2, 2, 3, hair);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
-    } else if (a.hairStyle === 1) { // Long
-      px(ctx, x + 3, y + 0, 10, 3, hair);
-      px(ctx, x + 2, y + 2, 2, 5, hair); px(ctx, x + 12, y + 2, 2, 5, hair);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
-    } else if (a.hairStyle === 2) { // Curly fluffy
-      px(ctx, x + 3, y - 2, 10, 2, ol); px(ctx, x + 4, y - 1, 8, 2, hair);
-      px(ctx, x + 1, y + 1, 14, 4, hair); px(ctx, x + 2, y + 4, 1, 1, hairSh); px(ctx, x + 13, y + 4, 1, 1, hairSh);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
+      px(ctx, x + 5, y + 2, 2, 1, hairSh); px(ctx, x + 9, y + 2, 1, 1, hairSh);
+    } else if (a.hairStyle === 1) { // Long front locks
+      drawCrownBase();
+      px(ctx, x + 2, y + 2, 2, 6, hair); px(ctx, x + 12, y + 2, 2, 6, hair);
+      px(ctx, x + 2, y + 6, 1, 2, hairSh); px(ctx, x + 13, y + 6, 1, 2, hairSh);
+    } else if (a.hairStyle === 2) { // Curly voluminous cloud!
+      px(ctx, x + 2, y - 3, 12, 3, ol);
+      px(ctx, x + 0, y - 1, 16, 6, ol);
+      px(ctx, x + 3, y - 2, 10, 3, hair);
+      px(ctx, x + 1, y + 0, 14, 4, hair);
+      px(ctx, x + 4, y - 2, 3, 1, hairHi); px(ctx, x + 9, y - 1, 2, 1, hairHi);
+      px(ctx, x + 1, y + 3, 2, 1, hairSh); px(ctx, x + 13, y + 3, 2, 1, hairSh);
     } else if (a.hairStyle === 3) { // Ponytail front
-      px(ctx, x + 3, y + 0, 10, 3, hair); px(ctx, x + 2, y + 2, 1, 3, hair);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
-    } else if (a.hairStyle === 4) { // Modern spiky
-      px(ctx, x + 3, y - 2, 3, 2, ol); px(ctx, x + 8, y - 2, 3, 2, ol);
-      px(ctx, x + 4, y - 1, 2, 2, hair); px(ctx, x + 8, y - 1, 2, 2, hair);
-      px(ctx, x + 3, y + 1, 10, 2, hair); px(ctx, x + 5, y + 0, 4, 1, hairHi);
+      drawCrownBase();
+      px(ctx, x + 2, y + 2, 1, 4, hair); px(ctx, x + 13, y + 2, 1, 3, hair);
+    } else if (a.hairStyle === 4) { // Modern anime spiky
+      px(ctx, x + 2, y - 3, 4, 2, ol); px(ctx, x + 8, y - 3, 4, 2, ol);
+      drawCrownBase();
+      px(ctx, x + 3, y - 2, 2, 2, hair); px(ctx, x + 9, y - 2, 2, 2, hair);
+      px(ctx, x + 4, y - 2, 1, 1, hairHi); px(ctx, x + 10, y - 2, 1, 1, hairHi);
+      px(ctx, x + 5, y + 2, 2, 1, hair); px(ctx, x + 9, y + 2, 1, 1, hair);
     } else if (a.hairStyle === 5) { // Bun front
-      px(ctx, x + 3, y + 0, 10, 3, hair); px(ctx, x + 2, y + 2, 1, 3, hair); px(ctx, x + 13, y + 2, 1, 3, hair);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
-    } else { // Bangs
-      px(ctx, x + 3, y + 0, 10, 3, hair);
-      px(ctx, x + 4, y + 3, 2, 1, hair); px(ctx, x + 8, y + 3, 2, 1, hair); px(ctx, x + 11, y + 3, 1, 1, hair);
-      px(ctx, x + 5, y + 0, 4, 1, hairHi);
+      drawCrownBase();
+      px(ctx, x + 2, y + 2, 1, 4, hair); px(ctx, x + 13, y + 2, 1, 4, hair);
+    } else if (a.hairStyle === 6) { // Blunt textured bangs
+      drawCrownBase();
+      px(ctx, x + 2, y + 2, 2, 5, hair); px(ctx, x + 12, y + 2, 2, 5, hair);
+      px(ctx, x + 4, y + 2, 2, 1, hair); px(ctx, x + 7, y + 2, 2, 1, hair); px(ctx, x + 10, y + 2, 2, 1, hair);
+    } else if (a.hairStyle === 7) { // Wolf Cut swoopy crown + layered bangs
+      px(ctx, x + 1, y - 3, 5, 2, ol); px(ctx, x + 9, y - 3, 4, 2, ol);
+      drawCrownBase();
+      px(ctx, x + 2, y - 2, 3, 2, hair); px(ctx, x + 10, y - 2, 2, 2, hair);
+      px(ctx, x + 3, y + 2, 2, 2, hair); px(ctx, x + 11, y + 2, 2, 2, hair);
+      px(ctx, x + 7, y + 2, 2, 1, hairHi);
+    } else if (a.hairStyle === 8) { // Twin Braids parted top
+      drawCrownBase();
+      px(ctx, x + 7, y - 1, 2, 1, hairDeep);
+      px(ctx, x + 2, y + 2, 2, 4, hair); px(ctx, x + 12, y + 2, 2, 4, hair);
+    } else if (a.hairStyle === 9) { // Wavy Side-Part (9)
+      px(ctx, x + 3, y - 3, 9, 2, ol);
+      drawCrownBase();
+      px(ctx, x + 4, y - 2, 7, 2, hair);
+      px(ctx, x + 5, y - 2, 4, 1, hairHi);
+      px(ctx, x + 3, y + 2, 4, 1, hair); px(ctx, x + 11, y + 2, 3, 3, hair);
+    } else { // LEGENDARY «ولف کات کارگر» (10) — ultra-cool anime protagonist wolf cut!
+      const sw = Math.sin(t * 0.34) > 0.35 ? 1 : 0;
+      // Windswept tall crown plumes with crisp outlines
+      px(ctx, x + 1, y - 4, 5, 3, ol); px(ctx, x + 6, y - 5, 5, 3, ol); px(ctx, x + 11, y - 3, 4, 3, ol);
+      drawCrownBase();
+      // Multi-tone windswept locks
+      px(ctx, x + 2, y - 3, 3, 3, hair); px(ctx, x + 7, y - 4, 3, 4, hair); px(ctx, x + 11, y - 2, 3, 2, hair);
+      px(ctx, x + 0, y - 1, 3, 5, hair); px(ctx, x + 13, y - 1, 3, 5, hair);
+      // Iconic glossy anime crown highlight + silver-gold wolf streak!
+      px(ctx, x + 3, y - 2, 3, 1, hairHi); px(ctx, x + 8, y - 3, 2, 1, hairHi);
+      px(ctx, x + 1, y + 0, 1, 4, '#fde047'); // legendary golden streak!
+      px(ctx, x + 14, y + 0, 1, 3, '#38bdf8'); // cool cyan rim streak!
+      // Dramatic asymmetrical curtain bangs framing the eyes
+      px(ctx, x + 2, y + 2, 2, 4, ol); px(ctx, x + 12, y + 2, 2, 4, ol);
+      px(ctx, x + 2, y + 2, 2, 3, hair); px(ctx, x + 12, y + 2, 2, 3, hair);
+      px(ctx, x + 4, y + 2, 2, 2, hair); px(ctx, x + 6, y + 2, 1, 3, hairSh);
+      px(ctx, x + 9, y + 2, 3, 2, hair); px(ctx, x + 10, y + 3, 1, 1, hairHi);
+      // Shimmering floating legendary skin glint!
+      if (t % 12 < 4) {
+        px(ctx, x - 2 + sw, y - 3, 1, 1, '#fef08a');
+        px(ctx, x + 16, y - 4, 1, 1, '#7dd3fc');
+      } else if (t % 12 < 8) {
+        px(ctx, x + 5, y - 6, 1, 1, '#ffffff');
+      }
     }
 
-    // Accessories
-    if (a.accessory === 1) { // Studio Headphones
-      px(ctx, x + 3, y - 2, 10, 2, '#1e293b');
-      px(ctx, x + 1, y + 1, 2, 6, '#334155'); px(ctx, x + 13, y + 1, 2, 6, '#334155');
-      px(ctx, x + 0, y + 3, 2, 4, '#38bdf8'); px(ctx, x + 14, y + 3, 2, 4, '#38bdf8');
-      px(ctx, x + 0, y + 3, 1, 2, '#bae6fd'); px(ctx, x + 14, y + 3, 1, 2, '#bae6fd');
-    } else if (a.accessory === 2) { // Round Glasses
-      px(ctx, x + 4, y + 5, 3, 2, 'rgba(186,230,253,0.45)'); px(ctx, x + 9, y + 5, 3, 2, 'rgba(186,230,253,0.45)');
-      px(ctx, x + 4, y + 4, 3, 1, '#0f172a'); px(ctx, x + 9, y + 4, 3, 1, '#0f172a'); px(ctx, x + 7, y + 5, 2, 1, '#0f172a');
-    } else if (a.accessory === 3) { // Cozy Knit Beanie
-      px(ctx, x + 2, y - 3, 12, 4, ol);
-      px(ctx, x + 3, y - 2, 10, 3, '#ef4444');
-      px(ctx, x + 3, y + 1, 10, 1, '#fecaca');
-      px(ctx, x + 6, y - 4, 4, 2, '#fef2f2');
-    } else if (a.accessory === 4) { // Cute Cat Ears
-      px(ctx, x + 2, y - 4, 4, 4, ol); px(ctx, x + 10, y - 4, 4, 4, ol);
-      px(ctx, x + 3, y - 3, 2, 3, '#f472b6'); px(ctx, x + 11, y - 3, 2, 3, '#f472b6');
-      px(ctx, x + 3, y - 2, 1, 2, '#fce7f3'); px(ctx, x + 12, y - 2, 1, 2, '#fce7f3');
-    } else if (a.accessory === 6) { // Sunglasses with glint
-      px(ctx, x + 3, y + 4, 5, 3, '#0f172a'); px(ctx, x + 8, y + 4, 5, 3, '#0f172a');
-      px(ctx, x + 4, y + 5, 1, 1, '#94a3b8'); px(ctx, x + 9, y + 5, 1, 1, '#94a3b8');
-      px(ctx, x + 7, y + 5, 2, 1, '#0f172a');
-    } else if (a.accessory === 7) { // Sakura Flower clip
-      px(ctx, x + 11, y - 1, 3, 3, '#fb7185');
-      px(ctx, x + 12, y + 0, 1, 1, '#fde047');
+    // --- 7. Iconic AAA Accessories (11 Items!) ---
+    if (a.accessory === 1) { // Studio Neon Headphones
+      px(ctx, x + 2, y - 3, 12, 2, '#1e293b');
+      px(ctx, x + 4, y - 3, 8, 1, '#475569');
+      px(ctx, x + 0, y + 1, 2, 6, ol); px(ctx, x + 14, y + 1, 2, 6, ol);
+      px(ctx, x + 0, y + 2, 2, 4, '#0284c7'); px(ctx, x + 14, y + 2, 2, 4, '#0284c7');
+      const glowCup = t % 12 < 6 ? '#7dd3fc' : '#38bdf8';
+      px(ctx, x + 0, y + 3, 1, 2, glowCup); px(ctx, x + 15, y + 3, 1, 2, glowCup);
+    } else if (a.accessory === 2) { // Round Scholar Glasses
+      px(ctx, x + 3, y + 4, 4, 3, 'rgba(186,230,253,0.42)'); px(ctx, x + 9, y + 4, 4, 3, 'rgba(186,230,253,0.42)');
+      px(ctx, x + 3, y + 3, 4, 1, '#1e293b'); px(ctx, x + 9, y + 3, 4, 1, '#1e293b');
+      px(ctx, x + 7, y + 4, 2, 1, '#1e293b');
+      px(ctx, x + 4, y + 4, 1, 1, '#ffffff'); px(ctx, x + 10, y + 4, 1, 1, '#ffffff');
+    } else if (a.accessory === 3) { // Cozy Ribbed Knit Beanie + Pom-Pom!
+      px(ctx, x + 2, y - 4, 12, 5, ol);
+      px(ctx, x + 3, y - 3, 10, 3, '#e11d48');
+      px(ctx, x + 4, y - 3, 2, 2, '#fb7185'); px(ctx, x + 8, y - 3, 2, 2, '#fb7185');
+      px(ctx, x + 2, y + 0, 12, 2, '#f8fafc');
+      px(ctx, x + 6, y - 6, 4, 2, '#f8fafc');
+      px(ctx, x + 7, y - 6, 2, 1, '#ffffff');
+    } else if (a.accessory === 4) { // Plush Velvet Cat Ears
+      px(ctx, x + 1, y - 5, 5, 5, ol); px(ctx, x + 10, y - 5, 5, 5, ol);
+      px(ctx, x + 2, y - 4, 3, 4, '#f472b6'); px(ctx, x + 11, y - 4, 3, 4, '#f472b6');
+      px(ctx, x + 3, y - 3, 1, 3, '#fce7f3'); px(ctx, x + 12, y - 3, 1, 3, '#fce7f3');
+    } else if (a.accessory === 6) { // Sunglasses with animated Mobin lens sweep!
+      px(ctx, x + 2, y + 4, 5, 2, '#0f172a'); px(ctx, x + 9, y + 4, 5, 2, '#0f172a');
+      px(ctx, x + 7, y + 4, 2, 1, '#0f172a');
+      px(ctx, x + 3, y + 4, 1, 1, '#38bdf8'); px(ctx, x + 10, y + 4, 1, 1, '#38bdf8');
+      const sw = t % 16;
+      if (sw < 4) {
+        px(ctx, x + 3 + sw, y + 4, 1, 2, '#ffffff');
+        px(ctx, x + 10 + sw, y + 4, 1, 2, '#ffffff');
+      }
+    } else if (a.accessory === 7) { // 5-Petal Blooming Sakura Flower
+      px(ctx, x + 10, y - 1, 4, 4, '#fda4af');
+      px(ctx, x + 11, y - 2, 2, 1, '#fb7185'); px(ctx, x + 11, y + 3, 2, 1, '#fb7185');
+      px(ctx, x + 11, y + 0, 2, 2, '#fde047');
+    } else if (a.accessory === 8) { // Mini Royal Gold Crown with Ruby Gem!
+      px(ctx, x + 4, y - 5, 8, 4, '#451a03');
+      px(ctx, x + 4, y - 4, 1, 2, '#fbbf24'); px(ctx, x + 7, y - 5, 2, 3, '#fde047'); px(ctx, x + 11, y - 4, 1, 2, '#fbbf24');
+      px(ctx, x + 5, y - 3, 6, 2, '#f59e0b');
+      px(ctx, x + 7, y - 3, 2, 1, '#e11d48');
+      if (t % 10 < 3) px(ctx, x + 7, y - 6, 2, 1, '#ffffff');
+    } else if (a.accessory === 9) { // Sleek Cyber Tech Mask with glowing cyan visor strip!
+      px(ctx, x + 3, y + 5, 10, 4, ol);
+      px(ctx, x + 4, y + 6, 8, 2, '#1e293b');
+      px(ctx, x + 5, y + 6, 6, 1, t % 10 < 5 ? '#22d3ee' : '#38bdf8');
+      px(ctx, x + 6, y + 8, 4, 1, '#334155');
+    } else if (a.accessory === 10) { // Backwards Urban Street Cap!
+      px(ctx, x + 1, y - 3, 14, 4, ol);
+      px(ctx, x + 2, y - 2, 10, 3, outfit === '#e2e8f0' ? '#e11d48' : darken(outfit, 0.1));
+      px(ctx, x + 3, y - 2, 6, 1, lighten(outfit, 0.25));
+      px(ctx, x + 11, y - 1, 4, 2, '#f8fafc'); // backwards visor rim
+      px(ctx, x + 6, y - 4, 2, 1, '#fde047');
     }
 
     // Companion Pet
     if (a.pet > 0 && !opts.hidePet) {
-      drawPet(ctx, opts.seated ? cx - 19 : cx + 9, opts.seated ? by + 1 : by - 1, a.pet, t);
+      drawPet(ctx, seated ? cx - 22 : cx + 14, seated ? by + 2 : by - 1, a.pet, t, { centered: true, royalSpark: true });
     }
 
-    // Sparkling #1 Crown
+    // Sparkling #1 King Crown (floats cleanly above any hat/ears!)
     if (opts.isKing) {
-      const cy = y - (a.accessory === 3 || a.accessory === 4 || a.hairStyle === 5 ? 8 : 6);
+      const cy = y - (a.accessory === 3 || a.accessory === 4 || a.accessory === 8 || a.hairStyle === 5 ? 9 : 7);
       px(ctx, x + 4, cy + 1, 8, 4, '#451a03');
       px(ctx, x + 5, cy + 2, 6, 2, '#f59e0b');
       px(ctx, x + 5, cy, 1, 2, '#fde047'); px(ctx, x + 7, cy - 1, 2, 3, '#fde047'); px(ctx, x + 10, cy, 1, 2, '#fde047');
@@ -809,7 +1292,7 @@
       px(ctx, cx + 9, ry - 1, 1, 4, '#fda4af');
       px(ctx, cx + 7, ry + 1, 4, 1, '#fda4af');
     }
-
+    void breathe;
     ctx.restore();
   }
 
@@ -2661,43 +3144,118 @@
       }
     }
 
-    // 2. Ground shadows + living golden seed sprout beside him!
+    // 2. Ground shadows + living golden seed -> 5-stage Golden Apple Tree beside him!
     px(ctx, cx - 10, by - 1, 20, 3, 'rgba(0,0,0,0.44)');
     px(ctx, cx - 8, by, 16, 2, 'rgba(0,0,0,0.28)');
 
-    const sx = Math.round(cx + 16);
+    const sx = Math.round(cx + 18);
     const sy = by - 2;
-    const spGlow = isWater && sproutBoost > 0 ? 0.34 : 0.18 + Math.sin(tick * 0.25) * 0.04;
-    drawGlow(ctx, sx, sy - 4 - sproutBoost, 10 + sproutBoost * 2, `rgba(250,204,21,${spGlow.toFixed(2)})`);
-    px(ctx, sx - 6, sy + 1, 12, 3, 'rgba(0,0,0,0.40)');
-    // Layered soil mound with pebbles (darkens when watered!)
-    px(ctx, sx - 5, sy + 1, 10, 3, isWater && sub >= 14 ? '#1e1209' : '#2d1a0d');
-    px(ctx, sx - 4, sy, 8, 2, isWater && sub >= 14 ? '#352010' : '#4a2e19');
-    px(ctx, sx - 2, sy - 1, 4, 1, '#6b4226');
-    px(ctx, sx - 3, sy + 1, 1, 1, '#78350f');
-    px(ctx, sx + 2, sy + 2, 1, 1, '#78350f');
-    // Glowing golden seed core
-    px(ctx, sx - 1, sy - 2, 3, 2, '#b45309');
-    px(ctx, sx - 1, sy - 1, 2, 1, '#facc15');
-    px(ctx, sx, sy - 2, 1, 1, '#fef08a');
-    // Living emerald sprout (sways gently & grows taller during water_sprout!)
-    const stemH = 6 + sproutBoost * 2;
-    const leafSway = isHype && sub >= 10 && sub < 32 ? ((sub % 4 < 2) ? 1 : -1) : sway;
-    px(ctx, sx, sy - stemH - 1, 1, stemH, '#15803d');
-    px(ctx, sx - 3 + leafSway, sy - stemH - 2, 3, 2, '#16a34a');
-    px(ctx, sx - 2 + leafSway, sy - stemH - 2, 2, 1, '#4ade80');
-    px(ctx, sx + 1 + leafSway, sy - stemH - 1, 3, 2, '#16a34a');
-    px(ctx, sx + 1 + leafSway, sy - stemH - 1, 2, 1, '#86efac');
-    px(ctx, sx - 1 + leafSway, sy - stemH - 3, 1, 1, '#bbf7d0');
-    if (sproutBoost >= 2) {
-      // Tiny golden bud bloom celebrating growth!
-      px(ctx, sx + leafSway, sy - stemH - 4, 1, 2, '#facc15');
-      px(ctx, sx - 1 + leafSway, sy - stemH - 4, 3, 1, '#fef08a');
+    const seedStage = Math.max(0, Math.min(4, Number(st.seedStage) || 0));
+    const waterBurst = Number(st.waterBurst) || 0;
+    const burstActive = waterBurst > 0;
+    const hoverSeed = Boolean(st.hoverSeed);
+    const spGlow = burstActive ? 0.42 : (seedStage === 4 ? 0.30 + Math.sin(tick * 0.22) * 0.06 : (isWater ? 0.32 : 0.18 + Math.sin(tick * 0.25) * 0.04));
+    drawGlow(ctx, sx, sy - 6 - seedStage * 3, 10 + seedStage * 4, seedStage === 4 ? `rgba(250,204,21,${spGlow.toFixed(2)})` : (burstActive ? `rgba(56,189,248,${spGlow.toFixed(2)})` : `rgba(250,204,21,${spGlow.toFixed(2)})`));
+    px(ctx, sx - 7, sy + 1, 14, 3, 'rgba(0,0,0,0.42)');
+    if (hoverSeed) {
+      px(ctx, sx - 10, sy - 10 - seedStage * 5, 20, 1, '#34d399');
+      px(ctx, sx - 10, sy + 4, 20, 1, '#34d399');
+      px(ctx, sx - 10, sy - 10 - seedStage * 5, 1, 15 + seedStage * 5, '#34d399');
+      px(ctx, sx + 9, sy - 10 - seedStage * 5, 1, 15 + seedStage * 5, '#34d399');
     }
-    // Floating animated golden motes around sprout
+    // Layered soil mound with pebbles (darkens when watered!)
+    px(ctx, sx - 6, sy + 1, 12, 3, (isWater && sub >= 14) || burstActive ? '#1e1209' : '#2d1a0d');
+    px(ctx, sx - 5, sy, 10, 2, (isWater && sub >= 14) || burstActive ? '#352010' : '#4a2e19');
+    px(ctx, sx - 3, sy - 1, 6, 1, '#6b4226');
+    px(ctx, sx - 4, sy + 1, 1, 1, '#78350f');
+    px(ctx, sx + 3, sy + 2, 1, 1, '#78350f');
+
+    const leafSway = isHype && sub >= 10 && sub < 32 ? ((sub % 4 < 2) ? 1 : -1) : sway;
+    if (seedStage === 0) {
+      // Stage 0: Glowing Golden Seed Mound
+      px(ctx, sx - 2, sy - 2, 4, 2, '#b45309');
+      px(ctx, sx - 1, sy - 2, 3, 1, '#facc15');
+      px(ctx, sx, sy - 3, 1, 1, '#fef08a');
+      px(ctx, sx - 1, sy - 4, 1, 1, '#4ade80');
+      px(ctx, sx + 1, sy - 4, 1, 1, '#22c55e');
+    } else if (seedStage === 1) {
+      // Stage 1: Twin-Leaf Emerald Sprout
+      const stemH = 7 + (isWater && sub >= 18 ? 2 : 0);
+      px(ctx, sx, sy - stemH, 1, stemH, '#15803d');
+      px(ctx, sx - 3 + leafSway, sy - stemH - 1, 3, 2, '#16a34a');
+      px(ctx, sx - 2 + leafSway, sy - stemH - 1, 2, 1, '#4ade80');
+      px(ctx, sx + 1 + leafSway, sy - stemH, 3, 2, '#16a34a');
+      px(ctx, sx + 1 + leafSway, sy - stemH, 2, 1, '#86efac');
+      px(ctx, sx - 1 + leafSway, sy - stemH - 2, 1, 1, '#bbf7d0');
+    } else if (seedStage === 2) {
+      // Stage 2: Leafy Young Sapling
+      px(ctx, sx - 1, sy - 11, 2, 11, '#5c3c24');
+      px(ctx, sx, sy - 10, 1, 9, '#7c4d2b');
+      drawSoftDisc(ctx, sx + leafSway, sy - 13, 5, '#15803d');
+      drawSoftDisc(ctx, sx - 2 + leafSway, sy - 15, 3, '#22c55e');
+      drawSoftDisc(ctx, sx + 2 + leafSway, sy - 14, 3, '#16a34a');
+      px(ctx, sx - 2 + leafSway, sy - 17, 3, 1, '#86efac');
+      px(ctx, sx + 2 + leafSway, sy - 12, 1, 1, '#4ade80');
+    } else if (seedStage === 3) {
+      // Stage 3: Flowering Blossom Tree
+      px(ctx, sx - 2, sy - 14, 4, 14, '#452b18');
+      px(ctx, sx - 1, sy - 13, 1, 12, '#6b4226');
+      drawSoftDisc(ctx, sx - 4 + leafSway, sy - 17, 6, '#14532d');
+      drawSoftDisc(ctx, sx + 5 + leafSway, sy - 16, 5, '#14532d');
+      drawSoftDisc(ctx, sx + leafSway, sy - 20, 7, '#16a34a');
+      drawSoftDisc(ctx, sx - 2 + leafSway, sy - 22, 4, '#4ade80');
+      // Pink & golden blossoms
+      px(ctx, sx - 5 + leafSway, sy - 18, 2, 2, '#f9a8d4');
+      px(ctx, sx + 3 + leafSway, sy - 19, 2, 2, '#fbcfe8');
+      px(ctx, sx - 1 + leafSway, sy - 24, 2, 2, '#fef08a');
+      px(ctx, sx + 5 + leafSway, sy - 15, 1, 1, '#f472b6');
+      px(ctx, sx - 4 + leafSway, sy - 15, 1, 1, '#fef08a');
+      // Gentle falling blossom petal
+      px(ctx, sx - 6 + (tick % 12), sy - 12 + (tick % 10), 1, 1, '#fbcfe8');
+    } else {
+      // Stage 4: Legendary Golden Apple Tree («باز درخت سیبم را خواهم کاشت! 🌱»)
+      px(ctx, sx - 3, sy - 17, 6, 17, '#3f2718');
+      px(ctx, sx - 2, sy - 16, 2, 15, '#6b4226');
+      px(ctx, sx - 4, sy - 1, 2, 2, '#3f2718');
+      px(ctx, sx + 2, sy - 1, 2, 2, '#3f2718');
+      drawSoftDisc(ctx, sx - 6 + leafSway, sy - 20, 7, '#14532d');
+      drawSoftDisc(ctx, sx + 6 + leafSway, sy - 19, 7, '#14532d');
+      drawSoftDisc(ctx, sx + leafSway, sy - 24, 9, '#16a34a');
+      drawSoftDisc(ctx, sx - 3 + leafSway, sy - 26, 6, '#22c55e');
+      drawSoftDisc(ctx, sx + 3 + leafSway, sy - 26, 4, '#4ade80');
+      px(ctx, sx - 2 + leafSway, sy - 31, 5, 1, '#bbf7d0');
+      // Glowing Golden Apples!
+      const apples = [
+        [sx - 7 + leafSway, sy - 19],
+        [sx + 4 + leafSway, sy - 21],
+        [sx - 1 + leafSway, sy - 26],
+        [sx + 7 + leafSway, sy - 16],
+        [sx - 3 + leafSway, sy - 16],
+      ];
+      apples.forEach(([ax, ay], ai) => {
+        px(ctx, ax, ay, 3, 3, '#b45309');
+        px(ctx, ax, ay, 2, 2, '#facc15');
+        if ((tick + ai * 3) % 10 < 5) px(ctx, ax, ay, 1, 1, '#fef9c3');
+        px(ctx, ax + 1, ay - 1, 1, 1, '#15803d');
+      });
+      // Golden shimmer sparks orbiting canopy
+      if (tick % 8 < 4) px(ctx, sx - 10, sy - 26 + (tick % 4), 1, 2, '#fef08a');
+      if (tick % 10 < 5) px(ctx, sx + 11, sy - 23 - (tick % 3), 2, 1, '#fde047');
+    }
+    // Floating animated golden motes + sparkling water-burst celebration!
     const moteOff = Math.round(Math.sin(tick * 0.28) * 1.2);
-    px(ctx, sx + 4, sy - 9 - sproutBoost + moteOff, 1, 1, '#fef08a');
-    px(ctx, sx - 4, sy - 5 - moteOff, 1, 1, '#fde047');
+    px(ctx, sx + 5, sy - 9 - seedStage * 4 + moteOff, 1, 1, '#fef08a');
+    px(ctx, sx - 5, sy - 5 - seedStage * 2 - moteOff, 1, 1, '#fde047');
+    if (burstActive) {
+      const bp = 1 - Math.max(0, Math.min(1, waterBurst / 36));
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + bp * 1.4;
+        const rr = 4 + bp * (10 + seedStage * 2);
+        const bxP = Math.round(sx + Math.cos(ang) * rr);
+        const byP = Math.round(sy - 8 - seedStage * 3 + Math.sin(ang) * rr * 0.65 - bp * 8);
+        px(ctx, bxP, byP, 2, 2, i % 3 === 0 ? '#38bdf8' : (i % 3 === 1 ? '#fef08a' : '#4ade80'));
+      }
+    }
 
     // 3. Lower body: slim graphite-indigo chino joggers + crisp white/teal sneakers
     const legShift = isHype && sub >= 10 && sub < 32 ? 1 : 0;
@@ -3043,51 +3601,105 @@
     }
   }
 
-  function renderAvatarPreview(canvas, avatar, allowPetId = 0) {
+  function renderAvatarPreview(canvas, avatar, allowPetId = 0, previewOpts = {}) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
+    const f = previewOpts.frame != null ? previewOpts.frame : Math.floor(Date.now() / 180);
+    const isDeskMode = previewOpts.mode === 'desk';
+    const unlocks = previewOpts.unlocks || null;
     const off = document.createElement('canvas');
-    off.width = 34; off.height = 32;
+    off.width = 48; off.height = 44;
     const ox = off.getContext('2d');
     ox.imageSmoothingEnabled = false;
-    // Cozy meadow pedestal
-    drawSoftDisc(ox, 16, 28, 10, 'rgba(34,197,94,0.22)');
-    px(ox, 8, 27, 16, 2, 'rgba(52,211,153,0.34)');
-    drawCharacter(ox, 14, 28, avatar, { frame: Math.floor(Date.now() / 180), isStudying: true, seated: false, allowPetId: Number(allowPetId) || 0 });
+    if (isDeskMode) {
+      drawSoftDisc(ox, 24, 38, 16, 'rgba(52,211,153,0.18)');
+      drawCharacter(ox, 24, 37, avatar, { frame: f, isStudying: true, seated: true, allowPetId: Number(allowPetId) || 0, hidePet: true, unlocks });
+      const safe = clampAvatar(avatar, allowPetId, unlocks);
+      drawDesk(ox, 24, 34, { pal: { lampGlow: 0.25 }, empty: false, isStudying: true, isMe: true, goalPct: 75, frame: f, avatarSkin: SKINS[safe.skin] });
+      if (safe.pet > 0) drawPet(ox, 8, 37, safe.pet, f, { centered: true, haloRing: true, royalSpark: true });
+    } else {
+      // Cozy meadow pedestal
+      drawSoftDisc(ox, 22, 38, 14, 'rgba(34,197,94,0.22)');
+      px(ox, 10, 37, 24, 2, 'rgba(52,211,153,0.34)');
+      drawCharacter(ox, 21, 38, avatar, { frame: f, isStudying: true, seated: false, allowPetId: Number(allowPetId) || 0, unlocks });
+    }
     ctx.drawImage(off, 0, 0, W, H);
   }
 
-  function renderPetPreview(canvas, petId, frame = null) {
+  function renderPetPreview(canvas, petId, frame = null, opts = {}) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
+    const id = Math.max(1, Math.min(4, Number(petId) || 1));
+    const th = PET_THEMES[id];
     const off = document.createElement('canvas');
-    off.width = 16; off.height = 16;
+    off.width = 28; off.height = 28;
     const ox = off.getContext('2d');
     ox.imageSmoothingEnabled = false;
     const f = frame != null ? frame : Math.floor(Date.now() / 160);
-    drawGlow(ox, 8, 10, 7, 'rgba(251,191,36,0.28)');
-    drawPet(ox, 5, 13, Math.max(1, Math.min(4, Number(petId) || 1)), f);
+
+    // Rich themed radiant aura behind the prize pet
+    drawGlow(ox, 14, 15, 13, th.glow);
+    if (opts.pedestal !== false) {
+      // Royal crimson & gold velvet exhibition cushion!
+      px(ox, 6, 23, 16, 4, 'rgba(0,0,0,0.35)');
+      px(ox, 6, 21, 16, 4, '#451a03');
+      px(ox, 7, 22, 14, 2, '#9f1239');
+      px(ox, 7, 21, 14, 1, '#fbbf24');
+      px(ox, 8, 22, 12, 1, '#e11d48');
+      px(ox, 5, 22, 1, 2, '#fde047');
+      px(ox, 22, 22, 1, 2, '#fde047');
+    }
+    drawPet(ox, 14, opts.pedestal === false ? 24 : 21, id, f, { centered: true, aura: false, royalSpark: true });
+    // Orbiting ambient star sparkles
+    const sp = f % 14;
+    if (sp < 8) {
+      px(ox, 3, 7 + (sp % 3), 1, 1, th.spark);
+      px(ox, 24, 9 - (sp % 3), 1, 1, '#ffffff');
+    }
+    if (sp >= 4 && sp < 11) {
+      px(ox, 21, 3, 1, 1, th.ring);
+      px(ox, 6, 4, 1, 1, th.spark);
+    }
     ctx.drawImage(off, 0, 0, W, H);
   }
 
-  // Glowing golden cushion + rotating prize pet beside the Abadi campfire so everyone sees Mr. Abadi's pet giveaway!
-  function drawPrizePedestal(ctx, cx, by, frame = 0) {
-    const petId = (Math.floor(frame / 28) % 4) + 1;
-    drawGlow(ctx, cx, by - 5, 17, 'rgba(251,191,36,0.32)');
-    px(ctx, cx - 7, by + 1, 14, 3, 'rgba(0,0,0,0.42)');
-    px(ctx, cx - 6, by - 2, 12, 4, '#78350f');
-    px(ctx, cx - 5, by - 3, 10, 2, '#f59e0b');
-    px(ctx, cx - 4, by - 4, 8, 1, '#fef08a');
-    drawPet(ctx, cx - 3, by - 4, petId, frame);
-    if (frame % 10 < 5) {
-      px(ctx, cx - 6, by - 11, 1, 1, '#fde047');
-      px(ctx, cx + 6, by - 9, 1, 1, '#ffffff');
+  // Royal crimson & gold velvet exhibition stage + rotating AAA prize pet right in the heart of Abadi Park!
+  function drawPrizePedestal(ctx, cx, by, frame = 0, hovered = false) {
+    const petId = (Math.floor(frame / 26) % 4) + 1;
+    const th = PET_THEMES[petId];
+    // Radiant multi-layer pulsing stage glow!
+    drawGlow(ctx, cx, by - 10, hovered ? 26 : 21, th.glow);
+    if (hovered) {
+      px(ctx, cx - 15, by - 27, 30, 1, '#fde047');
+      px(ctx, cx - 15, by + 4, 30, 1, '#fde047');
+      px(ctx, cx - 15, by - 27, 1, 32, '#fde047');
+      px(ctx, cx + 14, by - 27, 1, 32, '#fde047');
+    }
+    // Ornate carved stone + royal crimson velvet carpet cushion + golden corner studs!
+    px(ctx, cx - 13, by + 1, 26, 4, 'rgba(0,0,0,0.42)');
+    px(ctx, cx - 12, by - 2, 24, 4, '#3b1d0a');
+    px(ctx, cx - 11, by - 3, 22, 4, '#78350f');
+    px(ctx, cx - 10, by - 4, 20, 3, '#f59e0b');
+    px(ctx, cx - 9, by - 5, 18, 3, '#9f1239');
+    px(ctx, cx - 8, by - 5, 16, 1, '#e11d48');
+    px(ctx, cx - 10, by - 3, 1, 2, '#fde047');
+    px(ctx, cx + 9, by - 3, 1, 2, '#fde047');
+    px(ctx, cx - 1, by - 2, 2, 1, '#fef08a');
+    // Draw the full crisp 16×16 AAA Prize Pet!
+    drawPet(ctx, cx, by - 5, petId, frame, { centered: true, aura: false, royalSpark: true });
+    // Floating animated celebration sparkles around the stage!
+    if (frame % 8 < 4) {
+      px(ctx, cx - 11, by - 20, 1, 1, th.spark);
+      px(ctx, cx + 10, by - 16, 1, 1, '#ffffff');
+    } else {
+      px(ctx, cx + 11, by - 21, 1, 1, '#fde047');
+      px(ctx, cx - 10, by - 13, 1, 1, th.ring);
     }
   }
 
@@ -3123,7 +3735,16 @@
     drawSoftDisc(ctx, x - 2 + sway, by - 23, 4, pal.cherryHi);
   }
 
-  function drawBulletinBoard(ctx, x, y) {
+  function drawBulletinBoard(ctx, x, y, opts = {}) {
+    const hov = Boolean(opts.hovered);
+    const f = Number(opts.frame) || 0;
+    if (hov) {
+      drawGlow(ctx, x, y - 9, 18, 'rgba(251,191,36,0.34)');
+      px(ctx, x - 12, y - 18, 24, 1, '#fbbf24');
+      px(ctx, x - 12, y - 3, 24, 1, '#fbbf24');
+      px(ctx, x - 12, y - 18, 1, 16, '#fbbf24');
+      px(ctx, x + 11, y - 18, 1, 16, '#fbbf24');
+    }
     px(ctx, x - 10, y + 1, 20, 3, 'rgba(0,0,0,0.3)');
     px(ctx, x - 8, y - 6, 2, 8, '#452b18'); px(ctx, x + 6, y - 6, 2, 8, '#452b18');
     px(ctx, x - 10, y - 16, 20, 12, '#3f2718');
@@ -3133,6 +3754,10 @@
     px(ctx, x - 7, y - 13, 5, 5, '#fef3c7'); px(ctx, x - 5, y - 13, 1, 1, '#ef4444');
     px(ctx, x - 1, y - 12, 6, 4, '#d1fae5'); px(ctx, x + 2, y - 12, 1, 1, '#10b981');
     px(ctx, x + 5, y - 13, 2, 5, '#bae6fd');
+    if (opts.hasBroadcast || (f % 16 < 5)) {
+      px(ctx, x + 8, y - 17, 2, 2, '#fbbf24');
+      if (f % 16 < 3) px(ctx, x + 8, y - 18, 1, 1, '#ffffff');
+    }
   }
 
   function drawBench(ctx, x, y) {
@@ -3164,65 +3789,72 @@
     }
 
     // Ground shadow
-    px(ctx, x - 14, y + 2, 28, 3, 'rgba(0,0,0,0.34)');
-    // Modesty panel & side drawer with brass knob
-    px(ctx, x - 12, y - 2, 24, 5, '#3b2213');
-    px(ctx, x + 4, y - 1, 7, 3, '#58341e'); px(ctx, x + 7, y, 1, 1, '#fbbf24');
+    px(ctx, x - 15, y + 3, 30, 3, 'rgba(0,0,0,0.34)');
+    // Modesty panel & side drawer with brass knob (lowered 2px so seated student's chest shines!)
+    px(ctx, x - 13, y - 1, 26, 5, '#3b2213');
+    px(ctx, x + 5, y, 7, 3, '#58341e'); px(ctx, x + 8, y + 1, 1, 1, '#fbbf24');
     // Legs
-    px(ctx, x - 12, y - 1, 2, 5, '#2b180d'); px(ctx, x + 10, y - 1, 2, 5, '#2b180d');
-    // Beveled oak tabletop
-    px(ctx, x - 14, y - 8, 28, 7, '#2b180d');
-    px(ctx, x - 13, y - 7, 26, 5, '#7c4d2b');
-    px(ctx, x - 13, y - 7, 26, 2, '#a36a3c');
-    px(ctx, x - 12, y - 7, 10, 1, '#bd8252'); // woodgrain highlight
-    px(ctx, x - 13, y - 3, 26, 1, '#54321a');
+    px(ctx, x - 13, y, 2, 5, '#2b180d'); px(ctx, x + 11, y, 2, 5, '#2b180d');
+    // Beveled oak tabletop (open panoramic front!)
+    px(ctx, x - 15, y - 6, 30, 6, '#2b180d');
+    px(ctx, x - 14, y - 5, 28, 4, '#7c4d2b');
+    px(ctx, x - 14, y - 5, 28, 1, '#bd8252');
+    px(ctx, x - 14, y - 4, 28, 1, '#a36a3c');
+    px(ctx, x - 14, y - 2, 28, 1, '#54321a');
 
     if (opts.isStudying) {
-      // Warm additive lamp light pool!
-      if (pal.lampGlow > 0) {
-        const grd = ctx.createRadialGradient(x - 8, y - 11, 2, x - 8, y - 8, 24);
-        grd.addColorStop(0, `rgba(253,224,71,${pal.lampGlow + 0.16})`);
-        grd.addColorStop(0.55, `rgba(251,191,36,${pal.lampGlow * 0.4})`);
+      // Soft warm corner lamp pool (doesn't wash out face!)
+      if (pal && pal.lampGlow > 0) {
+        const grd = ctx.createRadialGradient(x - 13, y - 10, 1, x - 11, y - 6, 20);
+        grd.addColorStop(0, `rgba(253,224,71,${pal.lampGlow + 0.14})`);
+        grd.addColorStop(0.55, `rgba(251,191,36,${pal.lampGlow * 0.35})`);
         grd.addColorStop(1, 'rgba(253,224,71,0)');
         ctx.fillStyle = grd;
-        ctx.fillRect(x - 32, y - 32, 48, 48);
+        ctx.fillRect(x - 32, y - 28, 44, 42);
       }
-      // Articulated brass swing-arm desk lamp
-      px(ctx, x - 11, y - 8, 4, 2, '#92400e');
-      px(ctx, x - 10, y - 12, 1, 4, '#cbd5e1');
-      px(ctx, x - 9, y - 14, 3, 1, '#cbd5e1');
-      px(ctx, x - 8, y - 13, 4, 2, '#f59e0b');
-      px(ctx, x - 7, y - 11, 2, 1, '#fef08a');
+      // Corner brass swing-arm desk lamp tucked cleanly to far-LEFT edge!
+      px(ctx, x - 14, y - 6, 3, 2, '#92400e');
+      px(ctx, x - 14, y - 11, 1, 5, '#cbd5e1');
+      px(ctx, x - 13, y - 12, 3, 1, '#cbd5e1');
+      px(ctx, x - 11, y - 11, 3, 2, '#f59e0b');
+      px(ctx, x - 10, y - 9, 2, 1, '#fef08a');
 
-      // Open spiral notebook + page flutter
-      px(ctx, x - 3, y - 7, 9, 4, '#e2e8f0');
-      px(ctx, x + 1, y - 7, 1, 4, '#64748b');
-      px(ctx, x - 2, y - 6, 2, 1, '#94a3b8'); px(ctx, x + 3, y - 6, 2, 1, '#94a3b8');
-      if (opts.frame % 22 < 3) px(ctx, x + 2, y - 8, 4, 1, '#ffffff');
+      // Low flat open spiral notebook centered on tabletop (leaves full torso visible above!)
+      px(ctx, x - 5, y - 5, 10, 3, '#e2e8f0');
+      px(ctx, x, y - 5, 1, 3, '#64748b');
+      px(ctx, x - 4, y - 4, 3, 1, '#94a3b8'); px(ctx, x + 2, y - 4, 2, 1, '#94a3b8');
+      if (opts.frame % 22 < 3) px(ctx, x + 1, y - 6, 4, 1, '#ffffff');
 
-      // Stacked mini textbooks on right corner
-      px(ctx, x + 7, y - 7, 4, 2, '#e11d48');
-      px(ctx, x + 7, y - 9, 4, 2, '#2563eb');
-      px(ctx, x + 8, y - 10, 3, 1, '#10b981');
+      // Tiny stacked books tucked cleanly at far-RIGHT corner!
+      px(ctx, x + 8, y - 5, 5, 2, '#e11d48');
+      px(ctx, x + 9, y - 7, 4, 2, '#2563eb');
+      px(ctx, x + 9, y - 8, 3, 1, '#10b981');
 
-      // Steaming tea mug
-      px(ctx, x - 5, y - 7, 2, 3, '#f8fafc');
-      const sy = Math.floor(opts.frame / 4) % 4;
-      px(ctx, x - 5, y - 9 - sy, 1, 1, 'rgba(255,255,255,0.68)');
-      px(ctx, x - 4, y - 10 - ((sy + 1) % 3), 1, 1, 'rgba(255,255,255,0.42)');
+      // Animated student hands & stylus writing on desk front edge!
+      if (opts.avatarSkin) {
+        const pw = Math.round(Math.sin((opts.frame || 0) * 0.55));
+        px(ctx, x - 4, y - 6, 2, 2, opts.avatarSkin);
+        px(ctx, x + 2 + pw, y - 6, 2, 2, opts.avatarSkin);
+        px(ctx, x + 3 + pw, y - 8, 1, 2, '#38bdf8');
+      }
+
+      // Steaming mini tea mug on left edge
+      px(ctx, x - 9, y - 5, 2, 2, '#f8fafc');
+      const sy = Math.floor((opts.frame || 0) / 4) % 3;
+      px(ctx, x - 9, y - 7 - sy, 1, 1, 'rgba(255,255,255,0.62)');
     }
 
-    // Personal Focus Bonsai/Plant growing on YOUR desk (0% -> 100%)
+    // Personal Focus Bonsai/Plant moved to OUTER RIGHT corner so right shoulder stays clear!
     if (opts.isMe && opts.goalPct >= 0) {
       const p = opts.goalPct;
-      const px0 = x + 11;
-      px(ctx, px0, y - 10, 4, 3, '#b84c28'); px(ctx, px0 - 1, y - 11, 6, 1, '#de744b');
-      if (p < 15) px(ctx, px0 + 1, y - 12, 2, 1, '#a3e635');
-      else if (p < 45) { px(ctx, px0 + 1, y - 14, 1, 3, '#15803d'); px(ctx, px0, y - 14, 2, 1, '#4ade80'); px(ctx, px0 + 2, y - 13, 1, 1, '#22c55e'); }
-      else if (p < 80) { px(ctx, px0 + 1, y - 16, 1, 5, '#15803d'); drawSoftDisc(ctx, px0 + 1, y - 17, 3, '#22c55e'); px(ctx, px0, y - 18, 2, 2, '#86efac'); }
+      const px0 = x + 13;
+      px(ctx, px0, y - 7, 4, 3, '#b84c28'); px(ctx, px0 - 1, y - 8, 6, 1, '#de744b');
+      if (p < 15) px(ctx, px0 + 1, y - 9, 2, 1, '#a3e635');
+      else if (p < 45) { px(ctx, px0 + 1, y - 11, 1, 3, '#15803d'); px(ctx, px0, y - 11, 2, 1, '#4ade80'); px(ctx, px0 + 2, y - 10, 1, 1, '#22c55e'); }
+      else if (p < 80) { px(ctx, px0 + 1, y - 13, 1, 5, '#15803d'); drawSoftDisc(ctx, px0 + 1, y - 14, 3, '#22c55e'); px(ctx, px0, y - 15, 2, 2, '#86efac'); }
       else {
-        px(ctx, px0 + 1, y - 17, 1, 6, '#5c3c24');
-        drawSoftDisc(ctx, px0 + 1, y - 19, 4, p >= 100 ? '#16a34a' : '#22c55e');
+        px(ctx, px0 + 1, y - 14, 1, 6, '#5c3c24');
+        drawSoftDisc(ctx, px0 + 1, y - 16, 4, p >= 100 ? '#16a34a' : '#22c55e');
         drawSoftDisc(ctx, px0, y - 20, 2, p >= 100 ? '#86efac' : '#4ade80');
         px(ctx, px0 - 2, y - 19, 1, 1, p >= 100 ? '#fde047' : '#f472b6');
         px(ctx, px0 + 4, y - 18, 1, 1, p >= 100 ? '#fde047' : '#f472b6');
@@ -3255,9 +3887,20 @@
       this.selectedName = '';
       this.hoveredSeat = -1;
       this.hoveredUser = '';
+      this.hoveredProp = '';
+      this.seedGrowth = 0;
+      this.seedStage = 0;
+      this.waterDrops = 0;
+      this.hasBroadcast = false;
+      this.lastEmittedWeather = '';
       this.onSelectUser = opts.onSelectUser || (() => {});
       this.onSelectSeat = opts.onSelectSeat || (() => {});
       this.onWhipSfx = typeof opts.onWhipSfx === 'function' ? opts.onWhipSfx : null;
+      this.onWaterSeed = typeof opts.onWaterSeed === 'function' ? opts.onWaterSeed : null;
+      this.onOpenBoard = typeof opts.onOpenBoard === 'function' ? opts.onOpenBoard : null;
+      this.onOpenContest = typeof opts.onOpenContest === 'function' ? opts.onOpenContest : null;
+      this.onWeatherChange = typeof opts.onWeatherChange === 'function' ? opts.onWeatherChange : null;
+      this.onClickNpc = typeof opts.onClickNpc === 'function' ? opts.onClickNpc : null;
 
       this.abadi = {
         x: ABADI_VIP_POS.x, y: ABADI_VIP_POS.y,
@@ -3268,13 +3911,16 @@
         order: Array.from({ length: ABADI_MATIN_DIALOGUES.length }, (_, i) => i).sort(() => Math.random() - 0.5),
         orderPos: 0,
         dialogTick: 0,
+        forcedTicks: 0,
+        lastFlinchPair: -1,
         qLine: '', mLine: '', ch: '', isFun: false, isExam: false,
       };
-      this.matin = { pose: 'idle_chill', tick: 0, cycleIdx: 0, sub: 0 };
+      this.matin = { pose: 'idle_chill', tick: 0, cycleIdx: 0, sub: 0, flinchTicks: 0, flinchText: '' };
       this.mobin = {
         mode: 'live_code', tick: 0, cycleIdx: 0, sub: 0,
         dialogOrder: Array.from({ length: MOBIN_DIALOGUES.length }, (_, i) => i).sort(() => Math.random() - 0.5),
         orderPos: 0, dialogTick: 0, line: '', cat: '',
+        forcedTicks: 0, waterBurst: 0, waterPopText: '', waterPopTicks: 0, seedStage: 0, hoverSeed: false,
       };
       this.hosseinkhani = {
         x: 354, y: 126, facing: 1, visible: false,
@@ -3325,15 +3971,25 @@
         const hit = this._hitTest(x, y);
         this.hoveredUser = hit?.kind === 'user' ? hit.user.name : '';
         this.hoveredSeat = hit?.kind === 'seat' ? hit.seatId : -1;
+        this.hoveredProp = (hit?.kind === 'seed' || hit?.kind === 'board' || hit?.kind === 'pedestal') ? hit.kind : '';
         this.canvas.style.cursor = hit ? 'pointer' : 'default';
       });
-      this.canvas.addEventListener('mouseleave', () => { this.hoveredUser = ''; this.hoveredSeat = -1; });
+      this.canvas.addEventListener('mouseleave', () => { this.hoveredUser = ''; this.hoveredSeat = -1; this.hoveredProp = ''; });
       this.canvas.addEventListener('click', (e) => {
         const { x, y } = this._getCanvasCoords(e);
         const hit = this._hitTest(x, y);
         if (!hit) { this.selectedName = ''; this.onSelectUser(null); return; }
-        if (hit.kind === 'user') { this.selectedName = hit.user.name; this.onSelectUser(hit.user); }
-        else if (hit.kind === 'seat') { this.onSelectSeat(hit.seatId); }
+        if (hit.kind === 'board') { this.onOpenBoard(); return; }
+        if (hit.kind === 'seed') { this.onWaterSeed(); return; }
+        if (hit.kind === 'pedestal') { if (this.onOpenContest) this.onOpenContest(); return; }
+        if (hit.kind === 'user') {
+          this.selectedName = hit.user.name;
+          if (hit.user.isNpc || hit.user.isMatinHero) {
+            const npcId = hit.user.npcId || (isMatinName(hit.user.name) ? 'matin' : '');
+            if (npcId) { this.triggerNpc(npcId); this.onClickNpc(npcId, hit.user); }
+          }
+          this.onSelectUser(hit.user);
+        } else if (hit.kind === 'seat') { this.onSelectSeat(hit.seatId); }
       });
     }
 
@@ -3382,6 +4038,93 @@
       if (typeof next.mySeat === 'number') this.mySeat = next.mySeat >= 0 ? (next.mySeat % 10) : -1;
       if (typeof next.goalPct === 'number') this.goalPct = next.goalPct;
       if (next.selectedName !== undefined) this.selectedName = next.selectedName;
+      if (typeof next.seedGrowth === 'number') {
+        this.seedGrowth = Math.max(0, Math.floor(next.seedGrowth));
+        this.seedStage = getSeedStage(this.seedGrowth).stage;
+        this.mobin.seedStage = this.seedStage;
+      }
+      if (typeof next.waterDrops === 'number') this.waterDrops = Math.max(0, Math.floor(next.waterDrops));
+      if (typeof next.hasBroadcast === 'boolean') this.hasBroadcast = next.hasBroadcast;
+      this.renderOnce();
+    }
+
+    triggerMatinFlinch(ticks = 30, text = 'یا خدا! الان می‌خونم!') {
+      this.matin.flinchTicks = Math.max(this.matin.flinchTicks || 0, ticks);
+      this.matin.flinchText = text;
+      this.matin.pose = 'panic_flinch';
+      this.matin.sub = 0;
+    }
+
+    waterSeedPlot(newGrowth = null, leveledUp = false) {
+      if (typeof newGrowth === 'number') {
+        this.seedGrowth = Math.max(0, Math.floor(newGrowth));
+        const info = getSeedStage(this.seedGrowth);
+        this.seedStage = info.stage;
+        this.mobin.seedStage = info.stage;
+        this.mobin.waterPopText = leveledUp ? `ارتقا! ${info.label} 🌱` : '+۱ رشد!';
+      } else {
+        this.mobin.waterPopText = '+۱ رشد!';
+      }
+      this.mobin.mode = 'water_sprout';
+      this.mobin.sub = 12;
+      this.mobin.forcedTicks = 54;
+      this.mobin.waterBurst = 38;
+      this.mobin.waterPopTicks = 44;
+      this.mobin.line = 'هر روز یه قطره، یه روزی جنگل! 🌱';
+      this.mobin.cat = 'seed';
+      this.mobin.dialogTick = 0;
+      this.renderOnce();
+    }
+
+    triggerNpc(npcId) {
+      if (npcId === 'abadi') {
+        const ab = this.abadi;
+        const modes = ['whip_flourish', 'glasses_push', 'code_terminal', 'english_chalk', 'konkoor_strategy', 'motivational_salute'];
+        const nextMode = modes[(modes.indexOf(ab.mode) + 1) % modes.length];
+        ab.mode = nextMode;
+        ab.sub = nextMode === 'whip_flourish' ? 8 : 2;
+        ab.forcedTicks = 54;
+        if (ABADI_MATIN_DIALOGUES.length > 0) {
+          ab.orderPos = (ab.orderPos + 1) % ABADI_MATIN_DIALOGUES.length;
+          ab.dialogIdx = (ab.dialogIdx + 1) % ABADI_MATIN_DIALOGUES.length;
+          ab.dialogTick = 0;
+        }
+        if (nextMode === 'whip_flourish') this.triggerMatinFlinch(30, 'یا خدا! الان می‌خونم!');
+      } else if (npcId === 'matin') {
+        if (this.matin.pose === 'panic_flinch') {
+          this.matin.flinchTicks = 0;
+          this.matin.pose = 'eureka_idea';
+          this.matin.sub = 12;
+        } else {
+          this.triggerMatinFlinch(32, 'چشم استاد، حله! 😅');
+        }
+      } else if (npcId === 'hosseinkhani') {
+        const h = this.hosseinkhani;
+        const modes = ['whip_combo', 'whip_twirl', 'super_stomp', 'japan_dream'];
+        const curIdx = modes.indexOf(h.mode);
+        const nextMode = modes[(curIdx + 1) % modes.length];
+        h.mode = nextMode;
+        h.cycleIdx = nextMode === 'whip_combo' ? 0 : (nextMode === 'whip_twirl' ? 1 : (nextMode === 'super_stomp' ? 6 : 2));
+        h.sub = nextMode === 'whip_combo' ? 9 : 0;
+        h.lastSfxKey = '';
+      } else if (npcId === 'farhangian') {
+        const o = this.farhangian;
+        if (FARHANGIAN_DIALOGUES.length > 0) {
+          o.orderPos = (o.orderPos + 1) % FARHANGIAN_DIALOGUES.length;
+          o.dialogIdx = (o.dialogIdx + 1) % FARHANGIAN_DIALOGUES.length;
+          o.tick = 18;
+          o.isPatting = true;
+          o.pose = 'patting';
+        }
+      } else if (npcId === 'mobin') {
+        const m = this.mobin;
+        m.orderPos = (m.orderPos + 1) % MOBIN_DIALOGUES.length;
+        m.dialogTick = 0;
+        const modes = ['hype_war_cry', 'shades_adjust', 'holo_deploy', 'live_code', 'coffee_break'];
+        m.mode = modes[(modes.indexOf(m.mode) + 1) % modes.length];
+        m.sub = m.mode === 'hype_war_cry' ? 10 : 6;
+        m.forcedTicks = 52;
+      }
       this.renderOnce();
     }
 
@@ -3519,11 +4262,16 @@
           { mode: 'motivational_salute', len: 44 },
         ];
       const cur = PLAYLIST[ab.cycleIdx % PLAYLIST.length];
-      ab.mode = cur.mode;
-      ab.sub++;
-      if (ab.sub >= cur.len) {
-        ab.sub = 0;
-        ab.cycleIdx = (ab.cycleIdx + 1) % PLAYLIST.length;
+      if (ab.forcedTicks > 0) {
+        ab.forcedTicks--;
+        ab.sub = (ab.sub + 1) % 60;
+      } else {
+        ab.mode = cur.mode;
+        ab.sub++;
+        if (ab.sub >= cur.len) {
+          ab.sub = 0;
+          ab.cycleIdx = (ab.cycleIdx + 1) % PLAYLIST.length;
+        }
       }
 
       // Module 3 English→Persian dialogues (690 pairs!) — REAL 16-FPS adaptive reading timer (6.5s–20s per bubble!)
@@ -3552,6 +4300,13 @@
           ab.qLine = pair.q;
           ab.mLine = '';
           ab.isSpeaking = true;
+          // Wake up Matin's pre-rigged `panic_flinch` whenever Mr. Abadi drops an exam question or whip flourish!
+          if ((ab.isExam || ab.isFun) && phase === 4 && ab.lastFlinchPair !== rawIdx) {
+            ab.lastFlinchPair = rawIdx;
+            if ((rawIdx % 3 === 0) || ab.isFun) {
+              this.triggerMatinFlinch(28, ab.isFun ? 'هاها یا خدا استاد!' : 'یا خدا! سؤال امتحانی!');
+            }
+          }
         } else if (phase < qTicks + aTicks) {
           ab.qLine = '';
           ab.mLine = pair.a;
@@ -3560,6 +4315,9 @@
           ab.qLine = '';
           ab.mLine = '';
           ab.isSpeaking = false;
+        }
+        if (ab.mode === 'whip_flourish' && ab.sub === 15) {
+          this.triggerMatinFlinch(26, 'الان می‌خونم استاد! 😅');
         }
         ab.dialogTick++;
         if (ab.dialogTick >= pairLen) {
@@ -3902,8 +4660,8 @@
           px(ctx, lx, 61 + sag, 2, 2, lc);
         }
 
-        // Storytelling Props: Bulletin board + cozy wooden bench clear of Seat 2 & BOTH VIP terraces!
-        drawBulletinBoard(ctx, 310, 86);
+        // Storytelling Props: Interactive Bulletin board + cozy wooden bench clear of Seat 2 & BOTH VIP terraces!
+        drawBulletinBoard(ctx, 310, 86, { hovered: this.hoveredProp === 'board', hasBroadcast: this.hasBroadcast, frame: f });
         drawBench(ctx, 344, 86);
 
         // Grand Stone-Ring Campfire in the central plaza
@@ -3928,8 +4686,8 @@
           const sl = (f + sm.life) % 20;
           px(ctx, fx + Math.round(Math.sin(sl * 0.5) * 3), fy - 12 - sl, 3, 2, `rgba(203,213,225,${Math.max(0.05, 0.24 - sl * 0.011)})`);
         }
-        // Mr. Abadi's 7-Day Contest Prize Pet Cushion right next to the campfire!
-        drawPrizePedestal(ctx, 190, 142, f);
+        // Mr. Abadi's Royal 7-Day Contest Prize Pet Stage right next to the campfire!
+        drawPrizePedestal(ctx, 186, 144, f, this.hoveredProp === 'pedestal');
       } else {
         // Panoramic Lakeside Public Study Park (Organic wide pond + koi + lotus + wooden pier + streetlamps!)
         px(ctx, 24, 118, 92, 74, pal.bank); px(ctx, 14, 130, 112, 50, pal.bank);
@@ -3994,6 +4752,10 @@
       const seatToUser = new Map(placed.map((p) => [p.seat.id, p.user]));
       const orderedSeats = seats.slice().sort((a, b) => a.y - b.y);
       this.hitBoxes = [];
+      if (this.parkId === 'abadi') {
+        this.hitBoxes.push({ kind: 'board', x: 296, y: 66, w: 28, h: 24 });
+        this.hitBoxes.push({ kind: 'pedestal', x: 170, y: 118, w: 32, h: 32 });
+      }
 
       for (const seat of orderedSeats) {
         const user = seatToUser.get(seat.id) || null;
@@ -4012,33 +4774,42 @@
         const resolvedAvatar = user.avatar || defaultAvatarFor(user.name);
         const isMatinHero = this.parkId === 'abadi' && seat.id === MATIN_LOCKED_SEAT && isMatinName(user.name);
         if (isMatinHero) {
-          // 16-FPS Master v2 hero playlist (NO Abadi whip-hit animation yet!)
+          // 16-FPS Master v2 hero playlist + woke `panic_flinch` reaction!
           this.matin.tick = (this.matin.tick || 0) + 1;
-          const mStudy = Boolean(user.isStudying);
-          const mList = mStudy
-            ? [
-              { pose: 'study_focus', len: 52 },
-              { pose: 'headphone_jam', len: 46 },
-              { pose: 'eureka_idea', len: 44 },
-              { pose: 'check_notes', len: 44 },
-              { pose: 'coffee_sip', len: 44 },
-            ]
-            : [
-              { pose: 'pen_spin', len: 46 },
-              { pose: 'look_abadi', len: 44 },
-              { pose: 'coffee_sip', len: 44 },
-              { pose: 'headphone_jam', len: 42 },
-              { pose: 'check_notes', len: 40 },
-            ];
-          const mCur = mList[this.matin.cycleIdx % mList.length];
-          this.matin.pose = mCur.pose;
-          this.matin.sub++;
-          if (this.matin.sub >= mCur.len) {
-            this.matin.sub = 0;
-            this.matin.cycleIdx = (this.matin.cycleIdx + 1) % mList.length;
+          if (this.matin.flinchTicks > 0) {
+            this.matin.flinchTicks--;
+            this.matin.pose = 'panic_flinch';
+            this.matin.sub++;
+          } else {
+            this.matin.flinchText = '';
+            const mStudy = Boolean(user.isStudying);
+            const mList = mStudy
+              ? [
+                { pose: 'study_focus', len: 52 },
+                { pose: 'headphone_jam', len: 46 },
+                { pose: 'eureka_idea', len: 44 },
+                { pose: 'check_notes', len: 44 },
+                { pose: 'coffee_sip', len: 44 },
+              ]
+              : [
+                { pose: 'pen_spin', len: 46 },
+                { pose: 'look_abadi', len: 44 },
+                { pose: 'coffee_sip', len: 44 },
+                { pose: 'headphone_jam', len: 42 },
+                { pose: 'check_notes', len: 40 },
+              ];
+            const mCur = mList[this.matin.cycleIdx % mList.length];
+            this.matin.pose = mCur.pose;
+            this.matin.sub++;
+            if (this.matin.sub >= mCur.len) {
+              this.matin.sub = 0;
+              this.matin.cycleIdx = (this.matin.cycleIdx + 1) % mList.length;
+            }
           }
+          user.isMatinHero = true;
+          user.npcId = 'matin';
           drawMatinAmirbiki(ctx, seat.x, seat.y + 4, this.animTick, {
-            isStudying: mStudy,
+            isStudying: Boolean(user.isStudying),
             pose: this.matin.pose,
             sub: this.matin.sub,
             seated: true,
@@ -4048,13 +4819,13 @@
           drawCharacter(ctx, seat.x, seat.y + 4, resolvedAvatar, {
             frame: f, seed: seat.id, seated: true, isStudying: Boolean(user.isStudying), dim: !user.isStudying,
             isKing: user.rank === 1 && (user.todayMinutes || 0) > 0, isRival: Boolean(user.isRival), outline: pal.outline,
-            allowPetId: userAllowPet, hidePet: true,
+            allowPetId: userAllowPet, hidePet: true, unlocks: user.avatarUnlocks || null,
           });
         }
-        drawDesk(ctx, seat.x, seat.y, { pal, empty: false, rank: user.rank || 0, isStudying: Boolean(user.isStudying), isMe: Boolean(user.isMe), goalPct: this.goalPct, frame: f });
+        drawDesk(ctx, seat.x, seat.y, { pal, empty: false, rank: user.rank || 0, isStudying: Boolean(user.isStudying), isMe: Boolean(user.isMe), goalPct: this.goalPct, frame: f, avatarSkin: isMatinHero ? '' : SKINS[clampAvatar(resolvedAvatar, userAllowPet).skin] });
         const safeUserAvatar = clampAvatar(resolvedAvatar, userAllowPet);
         if (safeUserAvatar.pet > 0) {
-          drawPet(ctx, seat.x - 20, seat.y + 2, safeUserAvatar.pet, f);
+          drawPet(ctx, seat.x - 23, seat.y + 3, safeUserAvatar.pet, f, { centered: true, haloRing: true, royalSpark: true });
         }
 
         if (this.selectedName === user.name || this.hoveredUser === user.name) {
@@ -4071,7 +4842,7 @@
         drawMrAbadi(ctx, this.abadi.x, this.abadi.y, f, this.abadi.crack, this.abadi.facing, this.abadi.stationary, this.abadi);
         this.hitBoxes.push({
           kind: 'user',
-          user: { name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'مشاور کنکور • دبیر انگلیسی و کامپیوتر', todayMinutes: 0, lessonsText: 'ثابت در جایگاه ویژه کنار محمد متین امیربیکی — مشاور، معلم انگلیسی و کامپیوتر کلاس! 💻🇬🇧🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
+          user: { npcId: 'abadi', quizDeck: 'english', name: 'آقای ابدی', isNpc: true, isStudying: true, activeLesson: 'مشاور کنکور • دبیر انگلیسی و کامپیوتر', todayMinutes: 0, lessonsText: 'ثابت در جایگاه ویژه کنار محمد متین امیربیکی — کلیک کن تا یه حرکت جدید بزنه یا کوییز پودمان ۳ شروع شه! 💻🇬🇧🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 2, pet: 0 } },
           x: this.abadi.x - 12, y: this.abadi.y - 30, w: 24, h: 32,
         });
         if (this.hosseinkhani.visible) {
@@ -4087,7 +4858,7 @@
           }
           this.hitBoxes.push({
             kind: 'user',
-            user: { name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'مربی شلاق و رؤیای ژاپن 🇯🇵', todayMinutes: 0, lessonsText: HOSSEINKHANI_FIXED_TEXT, streakDays: 0, avatar: { skin: 1, hairStyle: 1, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
+            user: { npcId: 'hosseinkhani', quizDeck: 'dini', name: 'آقای حسینخانی', isNpc: true, isStudying: true, activeLesson: 'مربی شلاق و رؤیای ژاپن 🇯🇵', todayMinutes: 0, lessonsText: `${HOSSEINKHANI_FIXED_TEXT} — کلیک کن تا یه دور شلاق جدید بزنه!`, streakDays: 0, avatar: { skin: 1, hairStyle: 1, hairColor: 0, outfit: 6, outfitStyle: 2, eyes: 1, accessory: 6, pet: 0 } },
             x: this.hosseinkhani.x - 11, y: this.hosseinkhani.y - 28, w: 22, h: 30,
           });
         }
@@ -4095,7 +4866,7 @@
           drawOstadeFarhangian(ctx, this.farhangian.x, this.farhangian.y, f, this.farhangian.facing, this.farhangian.pose || (this.farhangian.isPatting ? 'patting' : 'asking'), this.farhangian.kargarX, this.farhangian.kargarY - 17);
           this.hitBoxes.push({
             kind: 'user',
-            user: { name: 'استاد فرهنگیان', isNpc: true, isStudying: true, activeLesson: 'دبیر دینی دوازدهم (درس ۱ تا ۵)', todayMinutes: 0, lessonsText: 'همیشه بالای سر کارگره، سرشو ناز می‌کنه و با دیالوگ‌های فان دینی ۳ درس می‌ده!', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 5, outfit: 0, outfitStyle: 2, eyes: 2, accessory: 2, pet: 0 } },
+            user: { npcId: 'farhangian', quizDeck: 'dini', name: 'استاد فرهنگیان', isNpc: true, isStudying: true, activeLesson: 'دبیر دینی دوازدهم (درس ۱ تا ۵)', todayMinutes: 0, lessonsText: 'کلیک کن تا سر کارگر رو ناز کنه و یه سؤال دینی جدید بپرسه — یا کوییز دینی ۳ رو شروع کن! 📖', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 5, outfit: 0, outfitStyle: 2, eyes: 2, accessory: 2, pet: 0 } },
             x: this.farhangian.x - 10, y: this.farhangian.y - 25, w: 20, h: 27,
           });
         }
@@ -4105,8 +4876,10 @@
         const mItem = MOBIN_DIALOGUES[this.mobin.dialogOrder[this.mobin.orderPos % MOBIN_DIALOGUES.length]];
         const mCycle = 160; // Real 16 FPS => 10s per line (8s shown + 2s breather)
         const mPhase = this.mobin.dialogTick % mCycle;
-        this.mobin.cat = mItem.c || 'catch';
-        this.mobin.line = mPhase < 128 ? mItem.t : '';
+        if (this.mobin.forcedTicks <= 0) {
+          this.mobin.cat = mItem.c || 'catch';
+          this.mobin.line = mPhase < 128 ? mItem.t : '';
+        }
         this.mobin.dialogTick++;
         if (this.mobin.dialogTick >= mCycle) {
           this.mobin.dialogTick = 0;
@@ -4133,29 +4906,50 @@
           faith: 'chill_mentor',
         };
         this.mobin.tick = (this.mobin.tick || 0) + 1;
-        const wantMode = (this.mobin.line && mPhase < 88) ? (catToMode[this.mobin.cat] || 'chill_mentor') : null;
-        if (wantMode) {
-          if (this.mobin.mode !== wantMode) { this.mobin.mode = wantMode; this.mobin.sub = 0; }
-          this.mobin.sub = (this.mobin.sub + 1) % 52;
+        if (this.mobin.waterBurst > 0) this.mobin.waterBurst--;
+        if (this.mobin.waterPopTicks > 0) this.mobin.waterPopTicks--;
+        this.mobin.seedStage = this.seedStage;
+        this.mobin.hoverSeed = this.hoveredProp === 'seed';
+        if (this.mobin.forcedTicks > 0) {
+          this.mobin.forcedTicks--;
+          this.mobin.sub = (this.mobin.sub + 1) % 54;
         } else {
-          const mobCur = mPlay[this.mobin.cycleIdx % mPlay.length];
-          this.mobin.mode = mobCur.mode;
-          this.mobin.sub++;
-          if (this.mobin.sub >= mobCur.len) {
-            this.mobin.sub = 0;
-            this.mobin.cycleIdx = (this.mobin.cycleIdx + 1) % mPlay.length;
+          const wantMode = (this.mobin.line && mPhase < 88) ? (catToMode[this.mobin.cat] || 'chill_mentor') : null;
+          if (wantMode) {
+            if (this.mobin.mode !== wantMode) { this.mobin.mode = wantMode; this.mobin.sub = 0; }
+            this.mobin.sub = (this.mobin.sub + 1) % 52;
+          } else {
+            const mobCur = mPlay[this.mobin.cycleIdx % mPlay.length];
+            this.mobin.mode = mobCur.mode;
+            this.mobin.sub++;
+            if (this.mobin.sub >= mobCur.len) {
+              this.mobin.sub = 0;
+              this.mobin.cycleIdx = (this.mobin.cycleIdx + 1) % mPlay.length;
+            }
           }
         }
         drawMobinPiri(ctx, mx, my, this.animTick, this.mobin);
         this.hitBoxes.push({
           kind: 'user',
-          user: { name: 'مبین پیری', isNpc: true, isStudying: true, activeLesson: 'معلم کامپیوتر کنار بذر! 💻🕶️🌱', todayMinutes: 0, lessonsText: 'معلم ۲۱ ساله کامپیوتر با عینک دودی ثابت گوشه پارک کنار بذر — همیشه آماده کد و انگیزه! 💻🔥', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 0, outfitStyle: 0, eyes: 2, accessory: 6, pet: 0 } },
-          x: mx - 15, y: my - 35, w: 38, h: 37,
+          user: { npcId: 'mobin', quizDeck: 'all', name: 'مبین پیری', isNpc: true, isStudying: true, activeLesson: 'معلم کامپیوتر کنار بذر! 💻🕶️🌱', todayMinutes: 0, lessonsText: 'روی بذر کنارش بزن یا دکمه «آبیاری بذر» رو بزن تا درخت سیب طلایی رشد کنه! هر ۲۵ دقیقه مطالعه = ۱ قطره آب 💧', streakDays: 0, avatar: { skin: 1, hairStyle: 0, hairColor: 0, outfit: 0, outfitStyle: 0, eyes: 2, accessory: 6, pet: 0 } },
+          x: mx - 15, y: my - 35, w: 26, h: 37,
+        });
+        // Dedicated generous hitbox on Mobin's seed / growing Golden Apple Tree!
+        this.hitBoxes.push({
+          kind: 'seed',
+          x: mx + 10, y: my - 36, w: 24, h: 39,
         });
       }
 
       // 7. Real-Time + Random Dynamic Weather (clear / rain / snow / wind / fog) & Fireflies
       const effWeather = this._getEffectiveWeather();
+      const weatherKey = `${effWeather}:${tod}:${this.parkId}`;
+      if (weatherKey !== this.lastEmittedWeather) {
+        this.lastEmittedWeather = weatherKey;
+        if (this.onWeatherChange) {
+          try { this.onWeatherChange({ weather: effWeather, tod, parkId: this.parkId }); } catch { /* ignore */ }
+        }
+      }
       if (effWeather === 'rain') {
         px(ctx, 0, 0, VW, VH, pal.isNight ? 'rgba(15,23,42,0.16)' : 'rgba(51,65,85,0.14)');
         for (const d of this.rain) {
@@ -4229,6 +5023,18 @@
           parts.push(`<div class="pk-ov-hover" style="left:${clampPct((hs.x / VW) * 100, 10, 90).toFixed(2)}%;top:${pctY(hs.y - 16)}%;">${hLabel}</div>`);
         }
       }
+      // Hovered interactive Bulletin Board or Mobin Seed/Tree!
+      if (this.parkId === 'abadi' && this.hoveredProp === 'board') {
+        parts.push(`<div class="pk-ov-hover board" style="left:${pctX(310)}%;top:${pctY(62)}%;">📋 تابلوی اعلانات • پیام و کوییز</div>`);
+      } else if (this.parkId === 'abadi' && this.hoveredProp === 'pedestal') {
+        parts.push(`<div class="pk-ov-hover board" style="left:${pctX(186)}%;top:${pctY(156)}%;">🎁 پت‌های جایزه آقای ابدی • کلیک برای مشاهده</div>`);
+      } else if (this.parkId === 'abadi' && this.hoveredProp === 'seed') {
+        const sInfo = getSeedStage(this.seedGrowth);
+        const sLbl = this.waterDrops > 0
+          ? `💧 آبیاری ${sInfo.label} (${fa(this.waterDrops)} قطره)`
+          : `🌱 ${sInfo.label} • مرحله ${fa(sInfo.stage)}/۴`;
+        parts.push(`<div class="pk-ov-hover seed" style="left:${pctX(80)}%;top:${pctY(201)}%;transform:translate(0,-50%);">${sLbl}</div>`);
+      }
 
       // Seated users: ultra-crisp micro name pill BELOW desk + micro study chip HIGH above head
       for (const { seat, user } of placed) {
@@ -4256,7 +5062,7 @@
           ? ['مکث', user.activeLesson, faTime].filter(Boolean).join(' • ')
           : faTime;
         if (topLabel) {
-          const topY = isVipSeat ? seat.y - 40 : seat.y - 29;
+          const topY = isVipSeat ? seat.y - 42 : seat.y - 38;
           const topCls = `pk-ov-top${user.isStudying ? ' is-studying' : ''}`;
           parts.push(`<div class="${topCls}" data-ov="top" style="left:${clampPct((seat.x / VW) * 100, 9, 91).toFixed(2)}%;top:${pctY(topY)}%;">${esc(topLabel)}</div>`);
         }
@@ -4413,6 +5219,15 @@
           const mCls = this.mobin.line.length > 36 ? 'mobin is-mlong' : 'mobin';
           placeBubble({ cls: mCls, text: this.mobin.line, anchorVx: mx + 2, bottomVy: my - 39, lockLeft: true });
         }
+        // Floating watering growth pop!
+        if (this.mobin.waterPopTicks > 0 && this.mobin.waterPopText) {
+          const lift = Math.round(((44 - this.mobin.waterPopTicks) / 44) * 18);
+          parts.push(`<div class="pk-ov-water-pop" data-ov="sfx" style="left:${pctX(mx + 20)}%;top:${pctY(my - 26 - lift)}%;">${esc(this.mobin.waterPopText)}</div>`);
+        }
+        // Floating comic `panic_flinch` pop above Matin!
+        if (this.matin.flinchTicks > 0 && this.matin.flinchText) {
+          parts.push(`<div class="pk-ov-flinch" data-ov="sfx" style="left:${pctX(mxAnchor)}%;top:${pctY(SEATS_ABADI[MATIN_LOCKED_SEAT].y - 31)}%;">${esc(this.matin.flinchText)}</div>`);
+        }
       }
 
       const nextHtml = parts.join('');
@@ -4495,11 +5310,28 @@
     return `\u2066${fa(s.replace(/^00:/, ''))}\u2069`;
   };
 
+  const SEED_STAGES = [
+    { stage: 0, min: 0, next: 2, label: 'بذر طلایی' },
+    { stage: 1, min: 2, next: 5, label: 'جوانه زمردی' },
+    { stage: 2, min: 5, next: 10, label: 'نهال سبز' },
+    { stage: 3, min: 10, next: 18, label: 'درخت شکوفه' },
+    { stage: 4, min: 18, next: null, label: 'درخت سیب طلایی' },
+  ];
+  function getSeedStage(growth) {
+    const g = Math.max(0, Math.floor(Number(growth) || 0));
+    let cur = SEED_STAGES[0];
+    for (const s of SEED_STAGES) if (g >= s.min) cur = s;
+    const pct = cur.next ? Math.max(0, Math.min(100, Math.round(((g - cur.min) / (cur.next - cur.min)) * 100))) : 100;
+    return { ...cur, growth: g, pct };
+  }
+
   window.PixelPark = {
-    PixelPark, renderAvatarPreview, renderPetPreview, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
-    KARGAR_LOCKED_SEAT, isKargarName, MATIN_LOCKED_SEAT, isMatinName, ABADI_MATIN_DIALOGUES,
+    PixelPark, renderAvatarPreview, renderPetPreview, PET_THEMES, defaultAvatarFor, clampAvatar, serializeAvatar, parseAvatar,
+    KARGAR_LOCKED_SEAT, isKargarName, MATIN_LOCKED_SEAT, isMatinName, ABADI_MATIN_DIALOGUES, FARHANGIAN_DIALOGUES,
+    SEED_STAGES, getSeedStage,
     drawMrAbadi, drawMatinAmirbiki, drawMobinPiri, MOBIN_DIALOGUES, drawMrHosseinkhani, HOSSEINKHANI_FIXED_TEXT,
     SKINS, SKIN_LABELS, HAIR_STYLES, HAIR_COLORS, HAIR_COLOR_LABELS,
-    OUTFITS, OUTFIT_LABELS, OUTFIT_STYLES, EYE_STYLES, ACCESSORIES, PETS, PETS_LOCKED,
+    OUTFITS, OUTFIT_LABELS, OUTFIT_STYLES, EYE_STYLES, ACCESSORIES, PETS, PETS_LOCKED, AVATAR_VERSION,
+    WOLF_HAIR_ID, LOCKED_HAIR_STYLES, LOCKED_OUTFIT_STYLES, LOCKED_ACCESSORIES,
   };
 })();
