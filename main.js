@@ -683,8 +683,14 @@ function computeMergedToday(st) {
   let mergedByLesson = {};
   let effectiveToday = 0;
 
+  const wolfEventSec = (key === '2026-12-27')
+    ? Math.max(0, Math.floor(Number(loadEventState().seconds) || 0))
+    : 0;
+  const verifiedInAppSec = Math.min(maxSec, Math.max(0, Math.round(Number(today.inAppActiveSeconds) || 0), wolfEventSec));
+
   if (hasFreshServerStats) {
-    // Single source of truth from Studyfa /statistics ("امروز") + genuinely uncounted active session
+    // Authoritative Studyfa /statistics ("امروز") + uncounted live session, NEVER below verified in-app active time!
+    // Uses Math.max (never +), so zero double-counting while protecting against partial/502 Studyfa drops!
     for (const [k, v] of Object.entries(socialCache.todayByLesson || {})) {
       if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
     }
@@ -693,10 +699,10 @@ function computeMergedToday(st) {
     if (addSec > 0 && addLesson) {
       mergedByLesson[addLesson] = (mergedByLesson[addLesson] || 0) + addSec;
     }
-    effectiveToday = Math.min(maxSec, serverTodaySec + addSec);
+    effectiveToday = Math.min(maxSec, Math.max(serverTodaySec + addSec, verifiedInAppSec));
     mergedByLesson = capLessonsMap(mergedByLesson, effectiveToday);
   } else {
-    // Fallback before first /statistics sync today (e.g. offline / Chrome mode)
+    // Fallback before first /statistics sync today (e.g. offline / 502 / Chrome mode)
     for (const [k, v] of Object.entries(today.byLesson || {})) {
       if (isCleanLesson(k) && Number(v) > 0) mergedByLesson[k] = Number(v);
     }
@@ -711,7 +717,7 @@ function computeMergedToday(st) {
       mergedByLesson[addLesson] = Math.max(mergedByLesson[addLesson] || 0, addSec);
     }
     const localSafe = Math.min(maxSec, Math.max(0, Number(today.totalSeconds) || 0));
-    effectiveToday = Math.min(maxSec, Math.max(localSafe, serverTodaySec + addSec));
+    effectiveToday = Math.min(maxSec, Math.max(localSafe, serverTodaySec + addSec, verifiedInAppSec));
     mergedByLesson = capLessonsMap(mergedByLesson, effectiveToday);
   }
 
@@ -723,13 +729,17 @@ function loadStats() {
   return s && typeof s.daily === 'object' ? s : { daily: {} };
 }
 
-function recordStudySeconds(seconds, lessonName = '', isNewSession = false) {
+function recordStudySeconds(seconds, lessonName = '', isNewSession = false, isActiveTick = false) {
   const sec = Math.max(0, Math.round(Number(seconds) || 0));
   if (sec <= 0 && !isNewSession) return;
   const st = loadStats();
   const key = todayKey();
-  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
+  if (!st.daily[key]) st.daily[key] = { totalSeconds: 0, inAppActiveSeconds: 0, byLesson: {}, sessions: 0, distractions: 0, pauses: 0, longestBlockSec: 0 };
   st.daily[key].totalSeconds += sec;
+  if (isActiveTick && sec > 0) {
+    const cap = maxPossibleSecToday();
+    st.daily[key].inAppActiveSeconds = Math.min(cap, Math.round((Number(st.daily[key].inAppActiveSeconds) || 0) + Math.min(6, sec)));
+  }
   const lesson = String(lessonName || 'مطالعه آزاد').trim() || 'مطالعه آزاد';
   st.daily[key].byLesson[lesson] = (st.daily[key].byLesson[lesson] || 0) + sec;
   if (isNewSession) st.daily[key].sessions += 1;
@@ -1050,9 +1060,9 @@ function pushPayload() {
 
 function handleIncomingState(next, source, opts = {}) {
   const isBg = Boolean(opts.isBackgroundSync);
-  if (next.pageType === 'login') {
+  if (next.pageType === 'login' || next.pageType === 'server_error') {
     if (!isBg) {
-      liveState = { ...liveState, connected: false, source, pageType: 'login' };
+      liveState = { ...liveState, connected: false, source, pageType: next.pageType };
       pushPayload();
     }
     return;
@@ -1070,7 +1080,7 @@ function handleIncomingState(next, source, opts = {}) {
     if (next.timerRunning && !next.timerPaused && !next.needsVerification) {
       continuousStudySec += dtSec;
       if (dtSec >= 0.8) {
-        recordStudySeconds(dtSec, safeNextLesson || safePrevLesson || 'مطالعه آزاد', false);
+        recordStudySeconds(dtSec, safeNextLesson || safePrevLesson || 'مطالعه آزاد', false, true);
         // Pure in-app active study time ONLY for the 24h «ولف کات کارگر» event!
         recordWolfEventSeconds(dtSec);
       }
@@ -1119,11 +1129,24 @@ function handleIncomingState(next, source, opts = {}) {
     const tk = todayKey();
     ensureTehranCacheFresh(tk);
     const maxSec = maxPossibleSecToday();
-    const safeSrvSec = Math.min(maxSec, Math.max(0, Number(next.statsToday.todaySeconds || 0)));
+    const rawIncomingSrv = Math.min(maxSec, Math.max(0, Number(next.statsToday.todaySeconds || 0)));
+    const prevSrv = (socialCache.todayDateKey === tk) ? Math.max(0, Number(socialCache.todaySeconds || 0)) : 0;
+    const prevValidSrv = prevSrv <= maxSec ? prevSrv : 0;
+    // Same Tehran day totals are monotonically non-decreasing: never let a partial/502/stale /statistics drop erase hours!
+    const incomingShrank = prevValidSrv > 0 && rawIncomingSrv < prevValidSrv - 90;
+    const safeSrvSec = incomingShrank ? prevValidSrv : rawIncomingSrv;
     socialCache.todayDateKey = tk;
     socialCache.todaySeconds = safeSrvSec;
-    if (next.statsToday.totalText) socialCache.todayText = next.statsToday.totalText;
-    socialCache.todayByLesson = capLessonsMap(next.statsToday.byLesson, safeSrvSec);
+    if (!incomingShrank && next.statsToday.totalText) socialCache.todayText = next.statsToday.totalText;
+    if (incomingShrank) {
+      const mergedMap = { ...(socialCache.todayByLesson || {}) };
+      for (const [k, v] of Object.entries(next.statsToday.byLesson || {})) {
+        if (isCleanLesson(k) && Number(v) > 0) mergedMap[k] = Math.max(Number(mergedMap[k] || 0), Number(v));
+      }
+      socialCache.todayByLesson = capLessonsMap(mergedMap, safeSrvSec);
+    } else {
+      socialCache.todayByLesson = capLessonsMap(next.statsToday.byLesson, safeSrvSec);
+    }
     socialCache.statsTodaySyncedAt = Date.now();
     // Keep historical stats.json synced accurately using the overlap-safe merge (never server + raw liveSec!)
     const st = loadStats();
@@ -1343,7 +1366,21 @@ function createStudyfaWindow(showNow = false) {
     return { action: 'deny' };
   });
 
-  studyfaWin.webContents.on('did-finish-load', () => injectDriver(studyfaWin.webContents));
+  studyfaWin.webContents.on('did-finish-load', () => {
+    injectDriver(studyfaWin.webContents);
+    studyfaWin.webContents.executeJavaScript(`(() => {
+      const t = (document.title || '') + '\\n' + (document.body?.innerText || '').slice(0, 600);
+      if (/(?:^|\\b)(502\\s*bad\\s*gateway|503\\s*service\\s*(?:temporarily\\s*)?unavailable|504\\s*gateway\\s*time-?out|error\\s*code\\s*50[234])(?:\\b|$)/i.test(t) && !document.getElementById('sf-island-502')) {
+        const b = document.createElement('div');
+        b.id = 'sf-island-502';
+        b.dir = 'rtl';
+        b.style.cssText = 'position:fixed;inset:16px 16px auto 16px;z-index:2147483647;background:#1e1b24;color:#fff;border:1px solid #ef4444;border-radius:14px;padding:16px 18px;font-family:Tahoma,sans-serif;box-shadow:0 16px 40px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:space-between;gap:12px;';
+        b.innerHTML = '<div><div style="font-weight:700;color:#fca5a5;margin-bottom:4px;">سرور استادیفا الان موقتاً خطای ۵۰۲ می‌دهد (از سمت سایت استادیفا)</div><div style="font-size:12px;color:#d1d5db;">مشکل از حساب تو یا برنامه نیست؛ ساعت مطالعه‌ات لوکال محفوظ می‌ماند. چند لحظه صبر کن و دوباره امتحان کن.</div></div><button type="button" style="background:#ef4444;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;white-space:nowrap;">تلاش مجدد</button>';
+        b.querySelector('button').onclick = () => location.reload();
+        document.body.appendChild(b);
+      }
+    })()`, true).catch(() => {});
+  });
   studyfaWin.webContents.on('did-navigate-in-page', () => injectDriver(studyfaWin.webContents));
   studyfaWin.loadURL(STUDYFA_APP_URL);
   return studyfaWin;
@@ -1389,7 +1426,7 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
         }
         await injectDriver(win.webContents);
         const stSnap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.runAction({ action: 'ensure_stats_today' })`, true).catch(() => null);
-        if (stSnap && stSnap.pageType !== 'login') {
+        if (stSnap && stSnap.pageType !== 'login' && stSnap.pageType !== 'server_error') {
           handleIncomingState({ ...stSnap, connected: true }, 'embedded', { isBackgroundSync: true });
         }
         continue;
@@ -1402,7 +1439,7 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
         }
         await injectDriver(win.webContents);
         const frSnap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
-        if (frSnap && frSnap.pageType !== 'login') {
+        if (frSnap && frSnap.pageType !== 'login' && frSnap.pageType !== 'server_error') {
           handleIncomingState({ ...frSnap, connected: true }, 'embedded', { isBackgroundSync: true });
         }
         continue;
@@ -1410,7 +1447,7 @@ async function runBackgroundSocialSync(routes = ['app', 'statistics', 'leaderboa
       await wait(r === 'leaderboard' ? 5200 : 3800);
       await injectDriver(win.webContents);
       const snap = await win.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
-      if (snap && snap.pageType !== 'login') {
+      if (snap && snap.pageType !== 'login' && snap.pageType !== 'server_error') {
         handleIncomingState({ ...snap, connected: true }, 'embedded', { isBackgroundSync: true });
       }
     }

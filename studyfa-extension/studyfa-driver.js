@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.5.2') return;
-  window.__studyfaIslandDriverVersion = '8.5.2';
+  if (window.__studyfaIslandDriverVersion === '8.5.3') return;
+  window.__studyfaIslandDriverVersion = '8.5.3';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -43,13 +43,13 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function parsePersianDurationSeconds(text) {
-    const s = toEn(String(text || ''));
+    const s = toEn(String(text || '')).replace(/٫/g, '.');
     let total = 0;
-    const h = s.match(/(\d+)\s*ساعت/);
-    const m = s.match(/(\d+)\s*دقیقه/);
+    const h = s.match(/(\d+(?:\.\d+)?)\s*ساعت/);
+    const m = s.match(/(\d+(?:\.\d+)?)\s*دقیقه/);
     const sec = s.match(/(\d+)\s*ثانیه/);
-    if (h) total += parseInt(h[1], 10) * 3600;
-    if (m) total += parseInt(m[1], 10) * 60;
+    if (h) total += Math.round(parseFloat(h[1]) * 3600);
+    if (m) total += Math.round(parseFloat(m[1]) * 60);
     if (sec) total += parseInt(sec[1], 10);
     if (total > 0) return total;
     const colon = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
@@ -88,7 +88,14 @@
     return false;
   }
 
+  function isServerErrorPage() {
+    const sample = `${document.title || ''}\n${String(document.body?.innerText || '').slice(0, 600)}`;
+    if (sample.length > 900) return false;
+    return /(?:^|\b)(502\s*bad\s*gateway|503\s*service\s*(?:temporarily\s*)?unavailable|504\s*gateway\s*time-?out|error\s*code\s*50[234])(?:\b|$)/i.test(sample);
+  }
+
   function detectPageType() {
+    if (isServerErrorPage()) return 'server_error';
     if (isLoginWall()) return 'login';
     const p = location.pathname.toLowerCase();
     if (p.includes('/timer')) return 'timer';
@@ -1119,10 +1126,10 @@
   function parseStatisticsToday() {
     if (detectPageType() === 'login') return { isToday: false, todaySeconds: 0, totalText: '', byLesson: {} };
     const bodyTxt = document.body.innerText || '';
-    const isToday = /مجموع مطالعه\s*[·•]\s*امروز/.test(bodyTxt);
+    const isToday = /مجموع مطالعه\s*[·•\-–:|]?\s*امروز/.test(bodyTxt);
     let todaySeconds = 0;
     let totalText = '';
-    const totalMatch = bodyTxt.match(/مجموع مطالعه\s*[·•]\s*امروز[\s\r\n]+([^\n]+)/);
+    const totalMatch = bodyTxt.match(/مجموع مطالعه\s*[·•\-–:|]?\s*امروز[\s\r\n]+([^\n]+)/);
     if (totalMatch) {
       totalText = clean(totalMatch[1]);
       todaySeconds = parsePersianDurationSeconds(totalText);

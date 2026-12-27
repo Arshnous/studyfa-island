@@ -1,8 +1,9 @@
 /**
- * Studyfa Island v8.5 — Google Sheets Backend (by Arshnous)
+ * Studyfa Island v8.5.1 — Google Sheets Backend (by Arshnous)
  * - Adds Asia/Tehran (+03:30) physical wall-clock firewall on todayMinutes & byLessonMinutes
  * - Adds shared class calendar events (`classEvents` / `set_class_events`)
  * - Adds 24h «ولف کات کارگر» live in-app event leaderboard (`wolfEventBoard` / `wolfEventMinutes`)
+ * - One-time bug-compensation exception: ONLY Hadi Kargar (`WOLF_KARGAR_DEVICE_ID`) counts from his Studyfa total on 2026-12-27
  * - Backwards-compatible with v6/v7 (`board` unchanged)
  * - Adds `Settings` tab for Admin daily homework/broadcast note (`set_broadcast`)
  * - Returns `broadcast`, `yesterday`, and `last7Days` in `doGet()` for dual PDFs
@@ -98,37 +99,106 @@ function sanitizeClassEvents(list) {
 }
 
 var WOLF_EVENT_ID = 'wolfcut-kargar-24h';
+var WOLF_EVENT_DATE = '2026-12-27';
 var WOLF_START_MS = Date.parse('2026-12-27T00:00:00+03:30');
 var WOLF_END_MS = Date.parse('2026-12-28T00:00:00+03:30');
+// One-time fair bug-compensation exception strictly pinned to Hadi Kargar's deviceId (unspoofable!)
+var WOLF_KARGAR_DEVICE_ID = 'eed27608-008d-40e0-80d5-e0e708a227e3';
 
-function readWolfEventBoard(ss) {
-  var sh = ss.getSheetByName(SETTINGS_SHEET);
-  if (!sh) return [];
-  var vals = sh.getDataRange().getValues();
-  for (var i = 1; i < vals.length; i++) {
-    if (String(vals[i][0] || '') === 'wolfEventBoardJson') {
-      try {
-        var obj = JSON.parse(String(vals[i][1] || '{}'));
-        if (!obj || typeof obj !== 'object') return [];
-        var list = Object.keys(obj).map(function (k) {
-          var r = obj[k] || {};
-          return {
-            deviceId: k,
-            displayName: String(r.displayName || '').trim(),
-            minutes: clampInt(r.minutes, 0, 1440),
-            updatedAt: String(r.updatedAt || ''),
-            isAbadi: Boolean(r.isAbadi),
-          };
-        }).filter(function (x) { return x.displayName && x.minutes > 0; });
-        list.sort(function (a, b) { return b.minutes - a.minutes; });
-        return list.slice(0, 100);
-      } catch (e) { return []; }
-    }
-  }
-  return [];
+function isWolfKargarException(deviceId, isAbadi) {
+  return Boolean(isAbadi) && String(deviceId || '').trim() === WOLF_KARGAR_DEVICE_ID;
 }
 
-function recordWolfEventScore(ss, deviceId, displayName, isAbadi, rawMinutes, nowMs, stampStr) {
+function getWolfElapsedCap(nowMs) {
+  if (nowMs < WOLF_START_MS) return 0;
+  var refMs = Math.min(nowMs, WOLF_END_MS);
+  return clampInt(Math.floor((refMs - WOLF_START_MS) / 60000) + 1, 0, 1440);
+}
+
+function readWolfEventBoard(ss, tz, nowMs, usersVals, dailyVals) {
+  var obj = {};
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (sh) {
+    var vals = sh.getDataRange().getValues();
+    for (var i = 1; i < vals.length; i++) {
+      if (String(vals[i][0] || '') === 'wolfEventBoardJson') {
+        try {
+          var parsed = JSON.parse(String(vals[i][1] || '{}'));
+          if (parsed && typeof parsed === 'object') obj = parsed;
+        } catch (e) { obj = {}; }
+        break;
+      }
+    }
+  }
+
+  // Apply Studyfa fallback ONLY for Hadi Kargar on 2026-12-27 (persists post-midnight via DailyLog!)
+  var capMin = getWolfElapsedCap(nowMs || Date.now());
+  if (capMin > 0) {
+    var kMin = 0;
+    var kName = '';
+    var kUpd = '';
+    var uRows = Array.isArray(usersVals) ? usersVals : [];
+    for (var u = 1; u < uRows.length; u++) {
+      var uId = String(uRows[u][8] || '').trim();
+      var uIsAbadi = String(uRows[u][9] || '').indexOf('ابدی') >= 0;
+      if (!isWolfKargarException(uId, uIsAbadi)) continue;
+      if (normDateStr(uRows[u][0], tz) !== WOLF_EVENT_DATE) continue;
+      var um = clampInt(uRows[u][2], 0, capMin);
+      if (um >= kMin) {
+        kMin = um;
+        kName = String(uRows[u][1] || 'محمد هادی کارگر').trim();
+        var rawTs = uRows[u][0];
+        kUpd = (rawTs && typeof rawTs.getTime === 'function')
+          ? Utilities.formatDate(rawTs, tz, 'yyyy-MM-dd HH:mm')
+          : String(rawTs || '').trim();
+      }
+    }
+    var dRows = Array.isArray(dailyVals) ? dailyVals : [];
+    for (var d = 1; d < dRows.length; d++) {
+      var dId = String(dRows[d][7] || '').trim();
+      var dIsAbadi = String(dRows[d][8] || '').indexOf('ابدی') >= 0;
+      if (!isWolfKargarException(dId, dIsAbadi)) continue;
+      if (normDateStr(dRows[d][0], tz) !== WOLF_EVENT_DATE) continue;
+      var dm = clampInt(dRows[d][2], 0, capMin);
+      if (dm > kMin) {
+        kMin = dm;
+        if (!kName) kName = String(dRows[d][1] || 'محمد هادی کارگر').trim();
+        if (!kUpd) kUpd = WOLF_EVENT_DATE + ' 23:59';
+      }
+    }
+    if (kMin > 0) {
+      var existing = obj[WOLF_KARGAR_DEVICE_ID] && typeof obj[WOLF_KARGAR_DEVICE_ID] === 'object'
+        ? obj[WOLF_KARGAR_DEVICE_ID]
+        : {};
+      var prevMin = clampInt(existing.minutes, 0, 1440);
+      obj[WOLF_KARGAR_DEVICE_ID] = {
+        displayName: kName || String(existing.displayName || 'محمد هادی کارگر').trim(),
+        minutes: Math.max(prevMin, kMin),
+        isAbadi: true,
+        updatedAt: kUpd || String(existing.updatedAt || ''),
+        source: 'studyfa_exception',
+      };
+    }
+  }
+
+  var list = Object.keys(obj).map(function (k) {
+    var r = obj[k] || {};
+    var isExc = isWolfKargarException(k, r.isAbadi) && (r.source === 'studyfa_exception' || capMin > 0);
+    return {
+      deviceId: k,
+      displayName: String(r.displayName || '').trim(),
+      minutes: clampInt(r.minutes, 0, 1440),
+      updatedAt: String(r.updatedAt || ''),
+      isAbadi: Boolean(r.isAbadi),
+      source: isExc ? 'studyfa_exception' : 'in_app',
+      exceptionNote: isExc ? 'استثنای باگ برنامه (از استادیفا)' : '',
+    };
+  }).filter(function (x) { return x.displayName && x.minutes > 0; });
+  list.sort(function (a, b) { return b.minutes - a.minutes; });
+  return list.slice(0, 100);
+}
+
+function recordWolfEventScore(ss, deviceId, displayName, isAbadi, rawMinutes, nowMs, stampStr, sourceTag) {
   if (!deviceId || !isAbadi) return;
   if (nowMs < WOLF_START_MS || nowMs >= WOLF_END_MS) return;
   var elapsedCap = clampInt(Math.floor((nowMs - WOLF_START_MS) / 60000) + 1, 0, 1440);
@@ -143,12 +213,15 @@ function recordWolfEventScore(ss, deviceId, displayName, isAbadi, rawMinutes, no
       break;
     }
   }
-  var prev = mapObj[deviceId] && Number(mapObj[deviceId].minutes) || 0;
+  var prevEntry = mapObj[deviceId] && typeof mapObj[deviceId] === 'object' ? mapObj[deviceId] : {};
+  var prev = Number(prevEntry.minutes) || 0;
+  var finalSource = (sourceTag === 'studyfa_exception' || prevEntry.source === 'studyfa_exception') ? 'studyfa_exception' : 'in_app';
   mapObj[deviceId] = {
     displayName: safeCell(displayName).slice(0, 40),
     minutes: Math.max(prev, safeMin),
     isAbadi: true,
     updatedAt: stampStr,
+    source: finalSource,
   };
   writeSetting(ss, 'wolfEventBoardJson', JSON.stringify(mapObj));
 }
@@ -394,9 +467,14 @@ function doPost(e) {
     if (foundDailyRow > 0) dailySh.getRange(foundDailyRow, 1, 1, dailyRow.length).setValues([dailyRow]);
     else dailySh.appendRow(dailyRow);
 
-    // Record pure in-app 24h «ولف کات کارگر» event score (never Studyfa web total!)
-    if (data.wolfEventId === WOLF_EVENT_ID && Number(data.wolfEventMinutes) > 0) {
-      recordWolfEventScore(ss, deviceId, displayName, isAbadi, data.wolfEventMinutes, now.getTime(), stampStr);
+    // Record pure in-app 24h «ولف کات کارگر» event score (never Studyfa web total — EXCEPT Hadi Kargar bug compensation!)
+    var isKargarExc = isWolfKargarException(deviceId, isAbadi);
+    var wolfCandidateMin = (data.wolfEventId === WOLF_EVENT_ID) ? (Number(data.wolfEventMinutes) || 0) : 0;
+    if (isKargarExc && dateStr === WOLF_EVENT_DATE && todayMinutes > wolfCandidateMin) {
+      wolfCandidateMin = todayMinutes;
+    }
+    if (wolfCandidateMin > 0 && (data.wolfEventId === WOLF_EVENT_ID || (isKargarExc && dateStr === WOLF_EVENT_DATE))) {
+      recordWolfEventScore(ss, deviceId, displayName, isAbadi, wolfCandidateMin, now.getTime(), stampStr, isKargarExc ? 'studyfa_exception' : 'in_app');
     }
 
     return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr, counselor: counselorLabel });
@@ -413,9 +491,11 @@ function doGet() {
   var now = new Date();
   var todayKey = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var sh = ss.getSheetByName(USERS_SHEET);
+  var usersVals = [];
   var board = [];
   if (sh) {
     var vals = sh.getDataRange().getValues();
+    usersVals = vals;
     for (var i = 1; i < vals.length; i++) {
       var counselor = String(vals[i][9] || 'سایر');
       var rowDate = normDateStr(vals[i][0], tz);
@@ -459,8 +539,10 @@ function doGet() {
 
   var dailyDedup = {};
   var dSh = ss.getSheetByName(DAILY_SHEET);
+  var dailyVals = [];
   if (dSh) {
     var dVals = dSh.getDataRange().getValues();
+    dailyVals = dVals;
     for (var j = 1; j < dVals.length; j++) {
       var dk = normDateStr(dVals[j][0], tz);
       if (!dk || (!weekSet[dk] && dk !== yesterdayKey)) continue;
@@ -528,12 +610,12 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.5',
+    apiVersion: '8.5.1',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),
     classEvents: readClassEvents(ss),
-    wolfEventBoard: readWolfEventBoard(ss),
+    wolfEventBoard: readWolfEventBoard(ss, tz, now.getTime(), usersVals, dailyVals),
     board: board.slice(0, 200),
     yesterdayKey: yesterdayKey,
     yesterday: yesterday.slice(0, 200),

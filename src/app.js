@@ -1267,14 +1267,25 @@
     const targetMs = phase === 'upcoming' ? WOLF_EVENT.startMs : WOLF_EVENT.endMs;
     const clock = phase === 'ended' ? 'پایان یافت' : fmtWolfCountdown(targetMs);
     const label = phase === 'upcoming' ? 'تا شروع ۱۲ امشب' : (phase === 'active' ? 'تا ۱۲ شب فردا' : 'وضعیت ایونت');
-    const sec = Math.floor(Math.max(Number(stats?.wolfEventSeconds) || 0, Number(eventState?.seconds) || 0));
+    const isMeKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName || '') || window.PixelPark.isKargarName(social.userName || '')));
+    const inAppSec = Math.floor(Math.max(Number(stats?.wolfEventSeconds) || 0, Number(eventState?.seconds) || 0));
+    const kargarBoardRow = isMeKargar
+      ? wolfEventBoard.find((r) => window.PixelPark?.isKargarName?.(r.displayName))
+      : null;
+    const sec = isMeKargar
+      ? (phase === 'active'
+        ? Math.floor(Math.max(inAppSec, Number(stats?.totalSeconds) || 0, (Number(kargarBoardRow?.minutes) || 0) * 60))
+        : (phase === 'ended' ? Math.floor(Math.max(inAppSec, (Number(kargarBoardRow?.minutes) || 0) * 60)) : inAppSec))
+      : inAppSec;
     const minTxt = `${toFa(Math.floor(sec / 60))}د`;
     if ($('wolfBannerClock')) $('wolfBannerClock').textContent = phase === 'upcoming' ? `شروع: ${clock}` : (phase === 'active' ? `زنده: ${clock}` : 'پایان یافت');
     if ($('wolfBannerMeta')) {
       $('wolfBannerMeta').textContent = phase === 'upcoming'
         ? 'از ۱۲ امشب تا ۱۲ شب فردا • فقط تایمر آنلاین همین برنامه حساب می‌شه!'
         : (phase === 'active'
-          ? `تایمر ثبت‌شده تو: ${minTxt} • فقط داخل Studyfa Island حساب می‌شه!`
+          ? (isMeKargar
+            ? `استثنای باگ برنامه (از استادیفا): ${minTxt}`
+            : `تایمر ثبت‌شده تو: ${minTxt} • فقط داخل Studyfa Island حساب می‌شه!`)
           : 'نتیجه نهایی ثبت شده — ببین کی برنده شد!');
     }
     if ($('wolfClockLbl')) $('wolfClockLbl').textContent = label;
@@ -1317,7 +1328,10 @@
           r.className = `contest-row${idx === 0 ? ' is-leader' : ''}${tightFa(row.displayName) === myTight ? ' is-me' : ''}`;
           r.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${shortDurFa(row.minutes)}</span><span class="contest-badge ${idx === 0 ? 'owner' : 'chaser'}">${idx === 0 ? 'صاحب فعلی ولف کات 🐺' : 'در تعقیب'}</span></div>`;
           r.querySelector('strong').textContent = row.displayName;
-          r.querySelector('.contest-row-copy span').textContent = 'فقط تایمر داخل برنامه';
+          const isStudyfaExc = row.source === 'studyfa_exception';
+          r.querySelector('.contest-row-copy span').textContent = isStudyfaExc
+            ? (row.exceptionNote || 'استثنای باگ برنامه (از استادیفا)')
+            : 'فقط تایمر داخل برنامه';
           listEl.appendChild(r);
         });
       }
@@ -1352,6 +1366,7 @@
       '🎁 جایزه افسانه‌ای: مدل موی فوق‌خفن و قفل‌شده «ولف کات کارگر» که دقیقاً ساعت ۱۲ شب فردا به نفر اول تحویل داده می‌شه!',
       '',
       '⚠️ قانون طلایی: توی این ایونت **فقط آنلاین بودن با تایمر فعال داخل برنامه Studyfa Island** شمرده می‌شه — ساعت مطالعه مستقیم از سایت استادیفا حساب نمی‌شه!',
+      '⚖️ استثنای ویژه و یک‌باره: فقط محمد هادی کارگر به‌خاطر باگ برنامه از ساعت استادیفاش حساب می‌شه.',
       phase === 'active'
         ? `⏳ زمان باقی‌مانده: ${fmtWolfCountdown(WOLF_EVENT.endMs)}`
         : (phase === 'upcoming' ? `⏳ تا شروع: ${fmtWolfCountdown(WOLF_EVENT.startMs)}` : '🏁 مسابقه به پایان رسیده!'),
@@ -2075,6 +2090,9 @@
     if (liveState.connected && liveState.pageType !== 'login') {
       chip.className = 'conn-chip online';
       $('connText').textContent = config.settings.connectionMode === 'chrome' ? 'کروم متصل' : 'متصل';
+    } else if (liveState.pageType === 'server_error') {
+      chip.className = 'conn-chip';
+      $('connText').textContent = 'خطای ۵۰۲ سایت';
     } else if (liveState.pageType === 'login') {
       chip.className = 'conn-chip';
       $('connText').textContent = 'وارد شو';
@@ -3337,7 +3355,7 @@
   });
   $('btnSettings').addEventListener('click', () => setMode('settings'));
   $('btnCollapse').addEventListener('click', collapse);
-  $('connChip').addEventListener('click', () => { if (liveState.pageType === 'login') window.studyfaAPI.showStudyfa(); else setMode('settings'); });
+  $('connChip').addEventListener('click', () => { if (liveState.pageType === 'login' || liveState.pageType === 'server_error') window.studyfaAPI.showStudyfa(); else setMode('settings'); });
 
   document.querySelectorAll('.seg').forEach((b) => {
     b.addEventListener('click', () => {
@@ -3653,9 +3671,15 @@
     const myLocalElapsed = (localRunning || localPaused) ? getDisplayTimerText() : '';
     const myMinutes = Math.round((stats.totalSeconds || 0) / 60);
     const isMeKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(myDisplay) || window.PixelPark.isKargarName(social.userName)));
+    const isMeMatin = Boolean(window.PixelPark?.isMatinName && (window.PixelPark.isMatinName(myDisplay) || window.PixelPark.isMatinName(social.userName)));
     const lockedSeat = window.PixelPark?.KARGAR_LOCKED_SEAT ?? 3;
+    const matinLockedSeat = window.PixelPark?.MATIN_LOCKED_SEAT ?? 0;
     const rawMySeat = (config.settings.parkSeatChosen || (typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 && config.settings.parkSeat !== 6)) && typeof config.settings.parkSeat === 'number' && config.settings.parkSeat >= 0 ? config.settings.parkSeat : -1;
-    const mySeatNum = (parkId === 'abadi' && isMeKargar) ? lockedSeat : rawMySeat;
+    const mySeatNum = (parkId === 'abadi' && isMeKargar)
+      ? lockedSeat
+      : (parkId === 'abadi' && isMeMatin)
+      ? matinLockedSeat
+      : rawMySeat;
     const myAllowedPet = getMyAllowedPetId();
     const myGiftPet = getFreePetGrant(config.community?.displayName, social.userName);
     const myAvatar = getMyAvatar(myAllowedPet);
