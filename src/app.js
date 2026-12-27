@@ -6762,28 +6762,39 @@
     if ($('bentoStreakVal')) $('bentoStreakVal').textContent = `🔥 ${toFa(streak)} روز`;
     if ($('bentoTierPill')) $('bentoTierPill').textContent = stats.tier?.name ? `سطح ${stats.tier.name}` : 'شروع کن!';
     const topHost = $('bentoTop3Row');
+    const classSub = $('bentoClassSub');
     if (topHost) {
       topHost.innerHTML = '';
+      const top3 = (dailyBoard || []).slice(0, 3);
+      if (classSub) classSub.hidden = top3.length === 0;
       const myTight = tightFa(config.community?.displayName || '');
       const liveSet = buildOnlineSet();
-      (dailyBoard || []).slice(0, 3).forEach((row, idx) => {
-        const nm = row.displayName || 'کاربر';
+      top3.forEach((row, idx) => {
+        const nm = String(row.displayName || 'کاربر').trim();
         const isMe = Boolean(myTight && tightFa(nm) === myTight);
         const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning) || Boolean(row.isStudying);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'bento-top3-chip';
-        btn.title = `رتبه ${toFa(idx + 1)}: ${nm}`;
+        btn.className = `bento-top3-chip is-r${idx + 1}`;
+        btn.title = `رتبه ${toFa(idx + 1)} کلاس امروز: ${nm}`;
         btn.addEventListener('click', () => { activeTab = 'league'; renderHub(); });
         btn.appendChild(buildAvatar(nm, isLive, true, isMe));
         const copy = document.createElement('div');
         copy.className = 'bento-top3-copy';
         const st = document.createElement('strong');
-        st.textContent = nm.split(/\s+/)[0] || nm;
+        st.textContent = nm; // Full name — never truncate "محمد هادی کارگر" to "محمد"!
+        const meta = document.createElement('div');
+        meta.className = 'bt3-meta';
+        const rk = document.createElement('span');
+        rk.className = 'bt3-rank';
+        rk.textContent = toFa(idx + 1);
         const tm = document.createElement('span');
-        tm.textContent = `#${toFa(idx + 1)} • ${shortDurFa(row.todayMinutes || 0)}`;
+        tm.className = 'bt3-time';
+        tm.textContent = shortDurFa(row.todayMinutes || 0);
+        meta.appendChild(rk);
+        meta.appendChild(tm);
         copy.appendChild(st);
-        copy.appendChild(tm);
+        copy.appendChild(meta);
         btn.appendChild(copy);
         topHost.appendChild(btn);
       });

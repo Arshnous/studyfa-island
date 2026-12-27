@@ -321,7 +321,7 @@
                 </div>
               </div>
 
-              <!-- Bento Tile B: Smart Unified Carousel Dock -->
+              <!-- Bento Tile B: Broadcast & Exam Reminders Carousel -->
               <div class="smart-dock" id="smartTickerDock" hidden>
                 <div class="smart-dock-stage">
                   <div id="broadcastBanner" class="broadcast-banner" data-dock-key="broadcast" data-dock-label="اعلان" hidden>
@@ -342,38 +342,43 @@
                     </button>
                     <button id="calReminderDismissBtn" class="cal-rem-x" type="button" title="بستن امروز">×</button>
                   </div>
-                  <button id="contestBanner" class="contest-banner" data-dock-key="pet" data-dock-label="جام پت" type="button" hidden>
-                    <canvas id="cbPetCv" width="56" height="56" class="cb-pet-cv" aria-hidden="true"></canvas>
-                    <div class="cb-copy">
-                      <div class="cb-title-row">
-                        <strong id="cbTitle">جام ۷ روزه پت آقای ابدی!</strong>
-                        <span class="cb-countdown" id="cbCountdown">—</span>
-                      </div>
-                      <span class="cb-meta" id="cbMeta">نفر اول تا پایان مسابقه یکی از ۴ پت رو جایزه می‌گیره!</span>
-                    </div>
-                    <span class="cb-cta" id="cbCta">رقابت ←</span>
-                  </button>
-                  <button id="wolfEventBanner" class="wolf-banner" data-dock-key="wolf" data-dock-label="ولف‌کات" type="button" hidden>
-                    <canvas id="wolfBannerCv" width="60" height="56" class="wolf-banner-cv" aria-hidden="true"></canvas>
-                    <div class="cb-copy">
-                      <div class="cb-title-row">
-                        <strong id="wolfBannerTitle">🐺 جام ۲۴ ساعته «ولف کات کارگر»!</strong>
-                        <span class="wolf-countdown" id="wolfBannerClock">—</span>
-                      </div>
-                      <span class="cb-meta" id="wolfBannerMeta">فقط تایمر آنلاین داخل همین برنامه حساب می‌شه (نه استادیفا!)</span>
-                    </div>
-                    <span class="wolf-cta">بپر تو!</span>
-                  </button>
                 </div>
-                <div class="smart-dock-tabs" id="smartDockTabs" aria-label="سوییچ اعلان‌ها و ایونت‌ها"></div>
+                <div class="smart-dock-tabs" id="smartDockTabs" aria-label="سوییچ اعلان‌ها"></div>
               </div>
 
-              <!-- Bento Tile C: Live League Top-3 Profile Photos + Rival Duel -->
+              <!-- Separate Always-Visible Event Cards (Pet Cup & Wolf Cut NEVER merged!) -->
+              <div class="bento-events-stack" id="bentoEventsStack">
+                <button id="contestBanner" class="contest-banner" type="button" hidden>
+                  <canvas id="cbPetCv" width="56" height="56" class="cb-pet-cv" aria-hidden="true"></canvas>
+                  <div class="cb-copy">
+                    <div class="cb-title-row">
+                      <strong id="cbTitle">جام ۷ روزه پت آقای ابدی!</strong>
+                      <span class="cb-countdown" id="cbCountdown">—</span>
+                    </div>
+                    <span class="cb-meta" id="cbMeta">نفر اول تا پایان مسابقه یکی از ۴ پت رو جایزه می‌گیره!</span>
+                  </div>
+                  <span class="cb-cta" id="cbCta">رقابت ←</span>
+                </button>
+                <button id="wolfEventBanner" class="wolf-banner" type="button" hidden>
+                  <canvas id="wolfBannerCv" width="60" height="56" class="wolf-banner-cv" aria-hidden="true"></canvas>
+                  <div class="cb-copy">
+                    <div class="cb-title-row">
+                      <strong id="wolfBannerTitle">🐺 جام ۲۴ ساعته «ولف کات کارگر»!</strong>
+                      <span class="wolf-countdown" id="wolfBannerClock">—</span>
+                    </div>
+                    <span class="cb-meta" id="wolfBannerMeta">فقط تایمر آنلاین داخل همین برنامه حساب می‌شه (نه استادیفا!)</span>
+                  </div>
+                  <span class="wolf-cta">بپر تو!</span>
+                </button>
+              </div>
+
+              <!-- Bento Tile C: Live League + Class Top-3 Full Names + Rival Duel -->
               <div class="bento-tile bento-league-tile">
                 <button id="hubLeagueStrip" class="info-row bento-lg-head" type="button">
                   <span class="info-label" id="hubLeagueLabel">لیگ هفتگی</span>
                   <span class="info-val accent" id="hubLeagueVal">در حال خواندن…</span>
                 </button>
+                <div class="bento-class-sub" id="bentoClassSub" hidden>برترین‌های امروز کلاس آقای ابدی</div>
                 <div class="bento-top3-row" id="bentoTop3Row"></div>
                 <div id="rivalBar" class="rival-bar" hidden>
                   <div class="rival-top">

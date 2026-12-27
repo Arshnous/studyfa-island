@@ -3114,6 +3114,7 @@ html[data-theme="sage"] .island::after {
 
 /* 5. True Zen Focus Mode inside Study Tab */
 .island.zen-mode #smartTickerDock,
+.island.zen-mode #bentoEventsStack,
 .island.zen-mode #hubLeagueStrip,
 .island.zen-mode #rivalBar,
 .island.zen-mode #hubLessons,
@@ -3412,7 +3413,9 @@ html[data-theme="sage"] .pod-col.is-rank-3 .pod-plinth { color: #9a3412; }
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 14px;
   align-items: stretch;
-  min-height: 506px;
+  min-height: 0;
+  max-height: 556px;
+  overflow: hidden;
 }
 .study-hero-col {
   display: flex;
@@ -3468,18 +3471,25 @@ html[data-theme="sage"] .pod-col.is-rank-3 .pod-plinth { color: #9a3412; }
 .study-side-col {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-inline-end: 1px;
 }
+.study-side-col::-webkit-scrollbar { width: 3px; }
+.study-side-col::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 .bento-tile {
-  padding: 12px 13px;
-  border-radius: 20px;
+  padding: 8px 10px;
+  border-radius: 17px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--surface-a) 68%, var(--card)), var(--card));
   border: 1px solid var(--border-soft);
   box-shadow: inset 0 1px 0 var(--rim);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 .bento-kpi-tile {
   background:
@@ -3488,26 +3498,26 @@ html[data-theme="sage"] .pod-col.is-rank-3 .pod-plinth { color: #9a3412; }
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border-soft));
 }
 .bento-kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.bento-kicker { display: block; font-size: 9.8px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
-.bento-big-num { display: block; font-size: 26px; font-weight: 900; line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
-.bento-kpi-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.bento-kicker { display: block; font-size: 9.2px; font-weight: 700; color: var(--muted); margin-bottom: 1px; }
+.bento-big-num { display: block; font-size: 22px; font-weight: 900; line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.bento-kpi-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .bento-pill {
-  font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
   border: 1px solid var(--border-soft); background: rgba(255, 255, 255, 0.05); white-space: nowrap;
 }
 .bento-pill.tier { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 38%, transparent); background: color-mix(in srgb, var(--gold) 12%, transparent); }
 .bento-pill.streak { color: var(--text); }
-.bento-goal-row { display: flex; align-items: center; gap: 8px; font-size: 9.8px; font-weight: 700; color: var(--muted); }
-.bento-goal-track { flex: 1; height: 6px; border-radius: 99px; background: rgba(127, 127, 127, 0.18); overflow: hidden; }
+.bento-goal-row { display: flex; align-items: center; gap: 8px; font-size: 9.2px; font-weight: 700; color: var(--muted); }
+.bento-goal-track { flex: 1; height: 5px; border-radius: 99px; background: rgba(127, 127, 127, 0.18); overflow: hidden; }
 .bento-goal-track i { display: block; height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-deep), var(--accent-bright)); transition: width 360ms ease; }
-html[data-theme="christmas"] .bento-goal-track i { background: linear-gradient(90deg, #be123c, #f59e0b, #fef08a); }
+html[data-theme="christmas"] .bento-goal-track i { background: linear-gradient(90deg, #4f8f76, #c84b5c); }
 
 /* Smart Carousel Deck inside Bento Column */
-.study-side-col .smart-dock { margin-bottom: 0 !important; gap: 5px; }
+.study-side-col .smart-dock { margin-bottom: 0 !important; gap: 3px; flex-shrink: 0; }
 .study-side-col .smart-dock-stage > .is-dock-active:not([hidden]) {
-  min-height: 58px !important;
-  padding: 9px 12px 9px 10px !important;
-  border-radius: 18px !important;
+  min-height: 44px !important;
+  padding: 6px 10px !important;
+  border-radius: 14px !important;
 }
 
 /* Bento Tile C: Live Top-3 REAL Profile Photos + League Strip */
@@ -3516,22 +3526,94 @@ html[data-theme="christmas"] .bento-goal-track i { background: linear-gradient(9
   background: transparent !important; border: none !important;
   width: 100%; display: flex; align-items: center; justify-content: space-between;
 }
+/* Always-Visible Stacked Event Cards (Pet Cup & Wolf Cut — NEVER merged, FULL names!) */
+.bento-events-stack {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; flex-shrink: 0;
+}
+.bento-events-stack:empty { display: none; }
+.bento-events-stack .contest-banner,
+.bento-events-stack .wolf-banner {
+  margin-bottom: 0 !important;
+  padding: 4px 7px !important;
+  gap: 6px !important;
+  border-radius: 12px !important;
+  align-items: center !important;
+  min-height: 0 !important;
+}
+.bento-events-stack .cb-pet-cv,
+.bento-events-stack .wolf-banner-cv {
+  width: 30px !important; height: 30px !important; border-radius: 8px !important; flex-shrink: 0 !important;
+}
+.bento-events-stack .cb-copy { min-width: 0; gap: 1.5px; }
+.bento-events-stack .cb-title-row {
+  flex-wrap: wrap !important; justify-content: flex-start !important; gap: 4px !important; align-items: center !important;
+}
+.bento-events-stack .cb-title-row strong {
+  font-size: 9.5px !important; line-height: 1.24 !important;
+  white-space: normal !important; overflow: visible !important; text-overflow: unset !important;
+}
+.bento-events-stack .cb-countdown,
+.bento-events-stack .wolf-countdown {
+  font-size: 8px !important; padding: 1px 5.5px !important; white-space: nowrap !important;
+}
+.bento-events-stack .cb-meta {
+  font-size: 8.2px !important; line-height: 1.28 !important;
+  white-space: normal !important; overflow: visible !important; text-overflow: unset !important;
+}
+.bento-events-stack .cb-cta,
+.bento-events-stack .wolf-cta {
+  font-size: 8.6px !important; padding: 3.5px 8px !important; border-radius: 9px !important;
+  white-space: nowrap !important; flex-shrink: 0 !important;
+}
+html[data-theme="christmas"] .bento-events-stack .contest-banner {
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.94), rgba(212, 177, 96, 0.14)) !important;
+  border-color: rgba(180, 138, 52, 0.38) !important;
+}
+html[data-theme="christmas"] .bento-events-stack .wolf-banner {
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.94), rgba(56, 189, 248, 0.11)) !important;
+  border-color: rgba(3, 105, 161, 0.28) !important;
+}
+html[data-theme="christmas"] .bento-events-stack .cb-title-row strong { color: #182722 !important; }
+html[data-theme="christmas"] .bento-events-stack .cb-meta { color: #466056 !important; }
+html[data-theme="christmas"] .bento-events-stack .cb-countdown { color: #8c6413 !important; }
+
+.bento-class-sub {
+  font-size: 8.5px; font-weight: 800; color: var(--muted);
+  margin: 0 2px -2px; display: flex; align-items: center; gap: 4px;
+}
+.bento-class-sub[hidden] { display: none !important; }
+
 .bento-top3-row {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
 }
 .bento-top3-chip {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 6px 4px 5px; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 2.5px;
+  padding: 5px 4px 4.5px; border-radius: 13px;
   background: rgba(127, 127, 127, 0.08);
   border: 1px solid var(--border-soft);
   color: var(--text); font-family: inherit; text-align: center; cursor: pointer;
   min-width: 0; transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
 }
+.bento-top3-chip.is-r1 { border-color: rgba(180, 138, 52, 0.42); background: color-mix(in srgb, rgba(212, 177, 96, 0.16) 70%, transparent); }
 .bento-top3-chip:hover { background: var(--card-hover); border-color: var(--border); transform: translateY(-1px); }
-.bento-top3-chip .avatar-circle { width: 32px !important; height: 32px !important; font-size: 12px !important; flex-shrink: 0; }
-.bento-top3-copy { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; }
-.bento-top3-copy strong { font-size: 9.8px; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bento-top3-copy span { font-size: 8.8px; color: var(--muted); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bento-top3-chip .avatar-circle { width: 26px !important; height: 26px !important; font-size: 10px !important; flex-shrink: 0; }
+.bento-top3-copy { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; width: 100%; }
+.bento-top3-copy strong {
+  font-size: 8.3px; font-weight: 800; line-height: 1.2; max-width: 100%;
+  white-space: normal; word-break: break-word; overflow-wrap: anywhere;
+}
+.bt3-meta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3.5px; direction: rtl;
+  font-variant-numeric: tabular-nums;
+}
+.bt3-rank {
+  min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px;
+  font-size: 7.7px; font-weight: 900; line-height: 13px;
+  background: rgba(127, 127, 127, 0.16); color: var(--text);
+}
+.bento-top3-chip.is-r1 .bt3-rank { background: rgba(212, 177, 96, 0.34); color: var(--gold); }
+html[data-theme="christmas"] .bento-top3-chip.is-r1 .bt3-rank { color: #805b10; }
+.bt3-time { font-size: 8.1px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .bento-league-tile .rival-bar { margin-bottom: 0 !important; }
 
 /* Bento Tile D: Quick Lessons + Ambient Mini */
@@ -3698,6 +3780,8 @@ html[data-layout="classic"] .study-hero-col {
 html[data-layout="classic"] .study-side-col { order: 1; display: contents; }
 html[data-layout="classic"] #bentoTodayCard { display: none !important; }
 html[data-layout="classic"] #smartTickerDock { order: 1; }
+html[data-layout="classic"] #bentoEventsStack { order: 1; }
+html[data-layout="classic"] .bento-class-sub { display: none !important; }
 html[data-layout="classic"] .bento-league-tile { order: 3; padding: 7px 10px !important; border-radius: 13px !important; }
 html[data-layout="classic"] .bento-top3-row { display: none !important; }
 html[data-layout="classic"] .bento-quick-tile { order: 4; padding: 6px 8px !important; border-radius: 13px !important; }
