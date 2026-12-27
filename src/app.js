@@ -34,6 +34,8 @@
   let calSearch = '';
   let calActiveType = 'exam';
   let calEditingId = '';
+  let calComposerOpen = false;
+  let calToolsOpen = false;
   let voiceStatus = { ready: false, mode: 'needs_model', hasModel: false, hasCli: false, downloading: false };
   let updateStatus = { state: 'idle', message: '' };
   let extDir = '';
@@ -488,16 +490,31 @@
     }
     if (host.childElementCount > 0) return;
     const flakes = [
-      [5, 2.5, 13.5, -1.2, 18, 0.34], [12, 3.8, 10.5, -3.6, 26, 0.48], [20, 2.0, 15.0, -0.8, 14, 0.28],
-      [29, 3.2, 11.4, -5.2, -16, 0.42], [38, 4.2, 9.8, -2.4, 22, 0.52], [47, 2.4, 14.2, -6.3, -18, 0.30],
-      [56, 3.4, 11.0, -3.9, 20, 0.44], [65, 2.2, 15.6, -1.8, -14, 0.26], [74, 4.0, 10.2, -4.7, 24, 0.50],
-      [83, 2.8, 12.8, -6.1, -18, 0.38], [91, 3.5, 11.2, -2.9, 16, 0.46], [16, 2.6, 13.0, -7.8, 14, 0.32],
-      [43, 2.5, 13.6, -8.4, -12, 0.30], [79, 2.4, 14.4, -7.2, 16, 0.34],
+      // 20 multi-depth frosted snow orbs (crisp icy-silver halo keeps them visible on white!)
+      [3, 4.5, 11.2, -1.2, 26, 0.78], [8, 3.0, 14.0, -4.4, -18, 0.62], [13, 5.5, 9.6, -2.1, 32, 0.85],
+      [18, 2.6, 15.2, -6.5, 16, 0.56], [23, 4.2, 11.8, -0.8, -24, 0.74], [29, 3.2, 13.4, -5.2, 22, 0.66],
+      [34, 6.0, 9.0, -3.4, -20, 0.82], [40, 2.8, 14.8, -7.1, 18, 0.58], [46, 4.6, 10.6, -2.9, 28, 0.76],
+      [51, 3.4, 12.6, -8.4, -16, 0.64], [57, 5.2, 9.8, -1.7, 24, 0.80], [63, 2.5, 15.6, -4.9, -14, 0.54],
+      [68, 4.0, 11.4, -6.2, 20, 0.72], [74, 5.6, 9.4, -3.1, -26, 0.84], [79, 3.0, 13.8, -7.6, 16, 0.60],
+      [84, 4.4, 10.8, -2.3, 22, 0.75], [89, 2.8, 14.4, -5.8, -18, 0.56], [93, 5.0, 10.2, -0.5, 28, 0.80],
+      [97, 3.4, 12.2, -4.1, -22, 0.66], [37, 3.8, 11.6, -8.8, 14, 0.68],
     ];
     for (const [left, sz, dur, delay, dx, op] of flakes) {
       const f = document.createElement('i');
       f.className = 'xmas-flake';
       f.style.cssText = `left:${left}%;width:${sz}px;height:${sz}px;animation-duration:${dur}s;animation-delay:${delay}s;--sf-dx:${dx}px;--sf-op:${op};`;
+      host.appendChild(f);
+    }
+    // 6 delicate six-point crystalline micro-snowflakes drifting across the entire app!
+    const crystals = [
+      [11, 12, 13.5, -2.6, 32, 0.62], [26, 10, 16.0, -7.4, -28, 0.55], [44, 13, 12.8, -4.2, 30, 0.64],
+      [61, 11, 15.2, -9.1, -24, 0.54], [77, 13, 13.0, -1.8, 28, 0.62], [91, 10, 16.4, -5.9, -22, 0.52],
+    ];
+    for (const [left, fs, dur, delay, dx, op] of crystals) {
+      const f = document.createElement('i');
+      f.className = 'xmas-flake is-crystal';
+      f.textContent = '❄';
+      f.style.cssText = `left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;--sf-dx:${dx}px;--sf-op:${op};--sf-fs:${fs}px;`;
       host.appendChild(f);
     }
   }
@@ -518,8 +535,10 @@
 
   function applyThemeAndPlacement() {
     const t = getEffectiveTheme();
+    const layout = config.settings.uiLayout === 'classic' ? 'classic' : 'bento';
     const op = Math.max(0.65, Math.min(1, Number(config.settings.glassOpacity ?? 0.92)));
     document.documentElement.dataset.theme = t;
+    document.documentElement.dataset.layout = layout;
     document.documentElement.style.setProperty('--glass-opacity', String(op));
     stage.dataset.pos = config.settings.position || 'top-center';
     island.classList.toggle('auto-hide', Boolean(config.settings.autoHide));
@@ -528,6 +547,10 @@
     document.querySelectorAll('[data-pick-theme]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pickTheme === t);
     });
+    document.querySelectorAll('[data-pick-layout]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pickLayout === layout);
+    });
+    window.studyfaAPI?.setParkWide?.(mode === 'hub' && (layout === 'bento' || activeTab === 'park' || activeTab === 'calendar'));
     const tpl = config.settings.cardTemplate || 'emerald';
     document.querySelectorAll('[data-card-tpl]').forEach((b) => {
       b.classList.toggle('active', b.dataset.cardTpl === tpl);
@@ -569,7 +592,8 @@
     for (const [k, el] of Object.entries(views)) el.hidden = k !== next;
     const expanded = next !== 'idle' && next !== 'timer';
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
-    window.studyfaAPI.setParkWide?.(next === 'hub' && (activeTab === 'park' || activeTab === 'calendar'));
+    const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
+    window.studyfaAPI.setParkWide?.(next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar'));
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
     else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
@@ -629,11 +653,52 @@
     for (const l of [...(config.lessons || []), ...(liveState.lessons || [])]) {
       const c = String(l || '').trim();
       const n = normalizeFa(c);
-      if (!c || !n || hidden.has(n) || seen.has(n)) continue;
+      if (!c || !n || !isCleanLessonUi(c) || hidden.has(n) || seen.has(n)) continue;
       seen.add(n);
       out.push(c);
     }
     return out.slice(0, 22);
+  }
+
+  function resolveStudyfaLessonName(rawLabel) {
+    const label = String(rawLabel || '').trim();
+    if (!label) return '';
+    const n = normalizeFa(label);
+    const aliases = config.lessonAliases && typeof config.lessonAliases === 'object' ? config.lessonAliases : {};
+    const mapped = aliases[n];
+    return mapped && String(mapped).trim() ? String(mapped).trim() : label;
+  }
+
+  function isSameActiveLesson(a, b) {
+    const na = normalizeFa(a);
+    const nb = normalizeFa(b);
+    if (!na || !nb) return false;
+    if (na === nb) return true;
+    const ra = normalizeFa(resolveStudyfaLessonName(a));
+    const rb = normalizeFa(resolveStudyfaLessonName(b));
+    return Boolean(ra && rb && (ra === nb || na === rb || ra === rb));
+  }
+
+  function selectOrStartLesson(rawLabel) {
+    const label = String(rawLabel || '').trim();
+    if (!label) return;
+    const targetName = resolveStudyfaLessonName(label);
+    const hasActive = Boolean(liveState.activeLesson);
+    const sameActive = hasActive && isSameActiveLesson(liveState.activeLesson, label);
+
+    if (liveState.timerRunning && sameActive) {
+      activeTab = 'study';
+      if (mode !== 'hub') setMode('hub');
+      showStatus(`همین الان در حال مطالعه «${liveState.activeLesson}» هستی`, '', 'ok', 1800);
+      return;
+    }
+    if (liveState.timerPaused && !liveState.timerRunning && sameActive) {
+      return perform('resume_timer');
+    }
+    if ((liveState.timerRunning || liveState.timerPaused) && hasActive && !sameActive) {
+      return perform('switch_lesson', { lesson: targetName, finishPrevious: false });
+    }
+    return perform('start_timer', { lesson: targetName });
   }
 
   let ctxLessonName = '';
@@ -650,7 +715,7 @@
     if (!m) return;
     ctxLessonName = lessonName;
     $('lctxTitle').textContent = lessonName;
-    $('lctxStartLbl').textContent = liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== lessonName ? 'تعویض به این درس' : 'شروع مطالعه';
+    $('lctxStartLbl').textContent = (liveState.timerRunning || liveState.timerPaused) && liveState.activeLesson && !isSameActiveLesson(liveState.activeLesson, lessonName) ? 'تعویض به این درس' : (liveState.timerPaused && isSameActiveLesson(liveState.activeLesson, lessonName) ? 'ادامه مطالعه' : 'شروع مطالعه');
     $('lctxRenameForm').hidden = true;
     m.hidden = false;
     const ir = island.getBoundingClientRect();
@@ -664,7 +729,7 @@
   async function addQuickLesson(raw) {
     const clean = String(raw || '').trim();
     if (clean.length < 2) return false;
-    if (JUNK_LESSON_SET.has(clean)) { showStatus('این نام مجاز نیست', '', 'warn', 1800); return false; }
+    if (!isCleanLessonUi(clean)) { showStatus('این نام مجاز نیست', '', 'warn', 1800); return false; }
     const norm = normalizeFa(clean);
     config.hiddenLessons = (config.hiddenLessons || []).filter((x) => normalizeFa(x) !== norm);
     const list = Array.isArray(config.lessons) ? config.lessons.slice() : [];
@@ -675,6 +740,7 @@
     await window.studyfaAPI.saveConfig(config);
     renderHub();
     if (mode === 'ask') renderAsk();
+    if (typeof populateCalLessons === 'function') populateCalLessons();
     showStatus(`«${clean}» اضافه شد!`, 'از الان روی نوار سریع در دسترسه', 'ok', 2000);
     return true;
   }
@@ -705,7 +771,8 @@
       island.classList.toggle('is-park-tab', activeTab === 'park');
       island.classList.toggle('is-cal-tab', activeTab === 'calendar');
     }
-    window.studyfaAPI.setParkWide?.(mode === 'hub' && (activeTab === 'park' || activeTab === 'calendar'));
+    const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
+    window.studyfaAPI.setParkWide?.(mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar'));
     if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; restoreManualAmbientSound(); }
   }
 
@@ -734,7 +801,7 @@
     if ($('timerMiniGoal')) $('timerMiniGoal').style.width = `${pct}%`;
 
     $('timerDot').className = liveState.timerPaused && !liveState.timerRunning ? 'dot paused' : 'dot';
-    $('timerLesson').textContent = liveState.activeLesson || 'مطالعه';
+    $('timerLesson').textContent = isCleanLessonUi(liveState.activeLesson) ? liveState.activeLesson : 'مطالعه';
     $('timerDigits').textContent = getDisplayTimerText();
     const pIcon = $('pillPauseIcon');
     if (pIcon) pIcon.innerHTML = liveState.timerRunning ? PAUSE_SVG : PLAY_SVG;
@@ -743,51 +810,53 @@
   function renderPodiumAndRows(container, items, opts = {}) {
     container.innerHTML = '';
     if (!items.length) return;
-    // Top 3 elevated 3-column podium: RTL grid child order = #2 (right), #1 (center), #3 (left)
-    const top = items.slice(0, 3);
-    const order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : [top[0]];
-    const grid = document.createElement('div');
-    grid.className = 'podium-grid';
-    if (order.length < 3) grid.style.gridTemplateColumns = order.length === 2 ? '1fr 1.14fr' : '1fr';
-    for (const item of order) {
-      const rank = item.rank;
-      const card = document.createElement('div');
-      card.className = `pod-card${rank === 1 ? ' first' : rank === 3 ? ' r3' : ''}${item.isMe ? ' is-me' : ''}`;
-      if (rank === 1) {
-        const crown = document.createElement('div');
-        crown.className = 'pod-crown';
-        crown.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 18h20v2H2v-2Zm1.5-2L2 6l6 4 4-6 4 6 6-4-1.5 10h-17Z"/></svg>';
-        card.appendChild(crown);
-      } else {
-        const badge = document.createElement('span');
-        badge.className = `pod-rank r${rank}`;
-        badge.textContent = toFa(rank);
-        card.appendChild(badge);
+    if (!opts.listOnly) {
+      // Top 3 elevated 3-column podium: RTL grid child order = #2 (right), #1 (center), #3 (left)
+      const top = items.slice(0, 3);
+      const order = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : [top[0]];
+      const grid = document.createElement('div');
+      grid.className = 'podium-grid';
+      if (order.length < 3) grid.style.gridTemplateColumns = order.length === 2 ? '1fr 1.14fr' : '1fr';
+      for (const item of order) {
+        const rank = item.rank;
+        const card = document.createElement('div');
+        card.className = `pod-card${rank === 1 ? ' first' : rank === 3 ? ' r3' : ''}${item.isMe ? ' is-me' : ''}`;
+        if (rank === 1) {
+          const crown = document.createElement('div');
+          crown.className = 'pod-crown';
+          crown.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M2 18h20v2H2v-2Zm1.5-2L2 6l6 4 4-6 4 6 6-4-1.5 10h-17Z"/></svg>';
+          card.appendChild(crown);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = `pod-rank r${rank}`;
+          badge.textContent = toFa(rank);
+          card.appendChild(badge);
+        }
+        card.appendChild(buildAvatar(item.name, Boolean(item.isLive), false, Boolean(item.isMe)));
+        if (opts.onPinRival && !item.isMe) {
+          const pb = document.createElement('button');
+          pb.type = 'button';
+          pb.className = `rival-pin-btn pod-pin${item.isRival ? ' active' : ''}`;
+          pb.title = item.isRival ? 'لغو دوئل' : 'انتخاب به‌عنوان رقیب امروز';
+          pb.innerHTML = SWORD_SVG;
+          pb.addEventListener('click', (e) => { e.stopPropagation(); opts.onPinRival(item.name); });
+          card.appendChild(pb);
+        }
+        const nm = document.createElement('strong');
+        nm.textContent = item.isMe ? `${item.name} (شما)` : item.name;
+        if (item.sub) nm.title = item.sub;
+        const val = document.createElement('span');
+        val.className = 'pod-val';
+        val.textContent = item.valText;
+        card.appendChild(nm);
+        card.appendChild(val);
+        grid.appendChild(card);
       }
-      card.appendChild(buildAvatar(item.name, Boolean(item.isLive), false, Boolean(item.isMe)));
-      if (opts.onPinRival && !item.isMe) {
-        const pb = document.createElement('button');
-        pb.type = 'button';
-        pb.className = `rival-pin-btn pod-pin${item.isRival ? ' active' : ''}`;
-        pb.title = item.isRival ? 'لغو دوئل' : 'انتخاب به‌عنوان رقیب امروز';
-        pb.innerHTML = SWORD_SVG;
-        pb.addEventListener('click', (e) => { e.stopPropagation(); opts.onPinRival(item.name); });
-        card.appendChild(pb);
-      }
-      const nm = document.createElement('strong');
-      nm.textContent = item.isMe ? `${item.name} (شما)` : item.name;
-      if (item.sub) nm.title = item.sub;
-      const val = document.createElement('span');
-      val.className = 'pod-val';
-      val.textContent = item.valText;
-      card.appendChild(nm);
-      card.appendChild(val);
-      grid.appendChild(card);
+      container.appendChild(grid);
     }
-    container.appendChild(grid);
 
-    // Ranks 4+ sleek list rows with numeric rank & optional lesson breakdown
-    for (const item of items.slice(3, opts.maxRows || 12)) {
+    // Ranks 4+ (or ALL rows when listOnly=true — avoids duplicating the hero podium!)
+    for (const item of items.slice(opts.listOnly ? 0 : 3, opts.maxRows || 12)) {
       const row = document.createElement('div');
       row.className = `podium-row${item.isMe ? ' is-me' : ''}`;
       const rNum = document.createElement('span');
@@ -898,7 +967,28 @@
   let lastTierId = '';
   const lastAlertByKey = {};
   const SWORD_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
-  const JUNK_LESSON_SET = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
+  const JUNK_LESSON_SET = new Set([
+    'مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته',
+    'انتخاب موضوع', 'موضوع مطالعه', 'حالت ضبط', 'حالت تمرکز', 'تاریخچه', 'تاریخچه مطالعه',
+    'تاریخچه امروز', 'در حال مطالعه', 'در مکث', 'مکث شده', 'متوقف', 'وضعیت مطالعه',
+    'جلسه فعلی', 'جلسه مطالعه', 'مطالعه امروز', 'مطالعه فعال', 'گزارش امروز', 'گزارش مطالعه',
+    'فعالیت امروز', 'برنامه امروز', 'آمار امروز', 'آمار مطالعه', 'مجموع مطالعه', 'سهم موضوع',
+    'سهم موضوعات', 'اتاق مطالعه', 'بیرون از اتاق', 'دوستان آنلاین', 'تایمر', 'زمان سنج',
+    'بدون موضوع', 'بدون عنوان', 'سایر', 'تو', 'شما', 'کاربر',
+  ]);
+  const JUNK_LESSON_SUBS = [
+    'دوستان', 'دنبال', 'تاریخچه', 'در حال مطالعه', 'در مکث', 'مجموع مطالعه', 'سهم موضوع',
+    'بیرون از اتاق', 'اتاق مطالعه', 'گروه های', 'پارک تمرکز', 'وضعیت مطالعه', 'جلسه فعلی',
+    'انتخاب موضوع', 'موضوع مطالعه', 'گزارش امروز', 'فعالیت امروز', 'مطالعه امروز',
+  ];
+  function isCleanLessonUi(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s.length < 2 || s.length > 48) return false;
+    const n = normalizeFa(s);
+    if (!n || n.length < 2 || JUNK_LESSON_SET.has(n)) return false;
+    if (/^(تاریخچه|گزارش|وضعیت|لیست|مجموع|میانگین|نتایج|برنامه|تنظیمات|پروفایل|جزئیات|اعلان)\s/.test(n)) return false;
+    return !JUNK_LESSON_SUBS.some((sub) => n.includes(sub));
+  }
 
   function shortDurFa(mins) {
     const n = Math.max(0, Math.round(Number(mins) || 0));
@@ -914,7 +1004,7 @@
       const m = part.trim().match(/^(.+?)\s*[:：]\s*(.+)$/);
       if (!m) continue;
       const name = m[1].trim();
-      if (!name || name.length < 2 || JUNK_LESSON_SET.has(name)) continue;
+      if (!isCleanLessonUi(name)) continue;
       const dr = toEn(m[2]).replace('٫', '.');
       let mins = 0;
       const hM = dr.match(/(\d+(?:\.\d+)?)\s*(?:ساعت|س|h)/i);
@@ -1031,6 +1121,7 @@
     const txt = String(broadcastData?.text || '').trim();
     box.hidden = !isAbadi || !txt;
     if (!box.hidden) $('broadcastText').textContent = txt;
+    if (typeof syncSmartDock === 'function') syncSmartDock();
   }
 
   function getContestPhase() {
@@ -1498,6 +1589,7 @@
         if ($('cbMeta')) $('cbMeta').textContent = metaTxt;
         if ($('cbCta')) $('cbCta').textContent = myWin && !claimedPet ? 'دریافت ←' : 'رقابت ←';
       }
+      if (typeof syncSmartDock === 'function') syncSmartDock();
     }
 
     // 2. Tab 2 Arena Card
@@ -1851,7 +1943,8 @@
           : (r.lessonsText ? formatLessonsTextFa(r.lessonsText) : (r.streakDays ? `${toFa(r.streakDays)} روز استریک` : '')),
       };
     });
-    renderPodiumAndRows(list, boardItems, { maxRows: 12, onPinRival: toggleRival });
+    renderPodiumAndRows(list, boardItems, { maxRows: 12, listOnly: true, onPinRival: toggleRival });
+    renderLeaguePodiumStage();
     renderSubjectKings();
     renderRivalBar();
   }
@@ -1997,9 +2090,9 @@
     const ringStage = $('ringStage');
     if (ringStage) ringStage.dataset.state = liveState.timerRunning ? 'running' : liveState.timerPaused ? 'paused' : 'idle';
     $('hubStateLabel').textContent = liveState.timerRunning
-      ? `${liveState.activeLesson || 'مطالعه'} • در حال مطالعه`
+      ? `${isCleanLessonUi(liveState.activeLesson) ? liveState.activeLesson : 'مطالعه'} • در حال مطالعه`
       : liveState.timerPaused
-      ? `${liveState.activeLesson || 'مطالعه'} • متوقف شده`
+      ? `${isCleanLessonUi(liveState.activeLesson) ? liveState.activeLesson : 'مطالعه'} • متوقف شده`
       : 'آماده شروع مطالعه';
     $('hubBigDigits').textContent = active ? getDisplayTimerText() : '00:00:00';
     renderProfilePhotoUI();
@@ -2017,27 +2110,24 @@
     $('hubLeagueVal').textContent = getLeagueShortText();
     renderRivalBar();
 
-    // Voice banner & Mr. Abadi Broadcast banner
+    // Voice banner & Smart Unified Carousel Dock
     renderVoiceUI();
     renderBroadcast();
     renderCalReminderBanner();
     renderWolfEvent();
+    if (typeof syncSmartDock === 'function') syncSmartDock();
+    if (typeof syncAmbientMiniBar === 'function') syncAmbientMiniBar();
+    if (typeof renderStudyBentoKpis === 'function') renderStudyBentoKpis();
 
     const strip = $('hubLessons');
     strip.innerHTML = '';
     for (const l of getLessons().slice(0, 9)) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `l-chip${active && liveState.activeLesson === l ? ' active' : ''}`;
+      b.className = `l-chip${active && isSameActiveLesson(liveState.activeLesson, l) ? ' active' : ''}`;
       b.textContent = l;
       b.title = 'کلیک: شروع/تعویض • راست‌کلیک: پین/تغییر نام/حذف';
-      b.addEventListener('click', () => {
-        if (liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== l) {
-          perform('switch_lesson', { lesson: l, finishPrevious: false });
-        } else {
-          perform('start_timer', { lesson: l });
-        }
-      });
+      b.addEventListener('click', () => selectOrStartLesson(l));
       b.addEventListener('contextmenu', (e) => openLessonCtx(e, l));
       strip.appendChild(b);
     }
@@ -2836,9 +2926,10 @@
     } else if (res?.status === 'missing_lesson') {
       openAsk('start');
     } else if (res?.status === 'needs_finish_previous' || res?.status === 'paused_other_lesson') {
-      showStatus('نیاز به پایان جلسه فعلی', res.message || '', 'warn', 5200, 'تعویض درس', () => {
+      const pendingTarget = payload.lesson || '';
+      showStatus('نیاز به پایان جلسه فعلی', res.message || '', 'warn', 5800, 'تعویض درس', () => {
         $('askFinishPrev').checked = true;
-        openAsk('switch');
+        openAsk('switch', pendingTarget);
       });
     } else if (res?.ok) {
       showStatus(res.message || 'انجام شد', '', 'ok', 2500);
@@ -2853,11 +2944,11 @@
     }
   }
 
-  function openAsk(intent = 'start') {
+  function openAsk(intent = 'start', prefillLesson = '') {
     askIntent = intent;
-    $('askInput').value = '';
+    $('askInput').value = String(prefillLesson || '').trim();
     setMode('ask', { focus: !(lastTriggerVoice && config.settings.autoListenFollowUp) });
-    if (lastTriggerVoice && config.settings.autoListenFollowUp && voiceStatus.ready) {
+    if (lastTriggerVoice && config.settings.autoListenFollowUp && voiceStatus.ready && !prefillLesson) {
       setTimeout(() => { if (mode === 'ask') startListening('lesson'); }, 260);
     }
   }
@@ -2865,8 +2956,9 @@
   function submitAsk(lesson) {
     const clean = String(lesson || '').trim();
     if (!clean) return;
-    if (askIntent === 'switch') perform('switch_lesson', { lesson: clean, finishPrevious: $('askFinishPrev').checked });
-    else perform('start_timer', { lesson: clean });
+    const target = resolveStudyfaLessonName(clean);
+    if (askIntent === 'switch') perform('switch_lesson', { lesson: target, finishPrevious: $('askFinishPrev').checked });
+    else selectOrStartLesson(clean);
   }
 
   const faPhonetic = (s) =>
@@ -2894,6 +2986,17 @@
     return dp[m][n];
   }
 
+  const UI_LESSON_SYNONYMS = [
+    ['دینی', 'دین و زندگی', 'معارف'],
+    ['زبان', 'زبان انگلیسی', 'انگلیسی'],
+    ['فارسی', 'ادبیات', 'ادبیات فارسی'],
+    ['زیست', 'زیست شناسی'],
+  ];
+
+  function extractNumsKey(s) {
+    return (String(s || '').match(/\d+/g) || []).join(',');
+  }
+
   function findLesson(norm) {
     const cleanQ = norm.replace(/\s+/g, '');
     const pNorm = faPhonetic(norm);
@@ -2901,6 +3004,7 @@
     const pTokens = pNorm.split(' ').filter(Boolean);
     const ngrams = [...pTokens];
     for (let i = 0; i + 1 < pTokens.length; i++) ngrams.push(pTokens[i] + pTokens[i + 1]);
+    const qNums = extractNumsKey(norm);
 
     let best = '', max = 0;
     for (const l of getLessons()) {
@@ -2908,12 +3012,18 @@
       const nlTight = nl.replace(/\s+/g, '');
       const pl = faPhonetic(nl);
       const plTight = pl.replace(/\s+/g, '');
+      const lNums = extractNumsKey(nl);
+      if (qNums && lNums && qNums !== lNums) continue;
       let s = 0;
       if (norm === nl || cleanQ === nlTight) s = 100;
       else if (pNorm === pl || pTight === plTight) s = 96;
-      else if (norm.includes(nl) || cleanQ.includes(nlTight) || pNorm.includes(pl) || pTight.includes(plTight)) s = 88 + Math.min(10, nl.length);
-      else if ((nl.includes(norm) || pl.includes(pNorm)) && norm.length >= 3) s = 76;
-      else if (plTight.length >= 3) {
+      else if (UI_LESSON_SYNONYMS.some((g) => {
+        const gn = g.map(normalizeFa);
+        return gn.some((x) => norm === x || pTokens.includes(faPhonetic(x))) && gn.some((x) => nl === x || nl.startsWith(x));
+      })) s = 90;
+      else if (norm.includes(nl) || cleanQ.includes(nlTight) || pNorm.includes(pl) || pTight.includes(plTight)) s = 88 + Math.min(10, nl.length) - (lNums && !qNums ? 6 : 0);
+      else if ((nl.includes(norm) || pl.includes(pNorm)) && norm.length >= 3 && !qNums) s = 76;
+      else if (plTight.length >= 3 && !(qNums && !lNums)) {
         // Phonetic / Whisper typo tolerance on BOTH full text and individual tokens/bigrams!
         for (const cand of [pTight, ...ngrams]) {
           if (cand.length < 3) continue;
@@ -2925,7 +3035,7 @@
       }
       if (s > max) { max = s; best = l; }
     }
-    return max >= 55 ? best : '';
+    return max >= 58 ? best : '';
   }
 
   function fuzzyHas(norm, words) {
@@ -2955,24 +3065,27 @@
       const nl = normalizeFa(l);
       return nl === norm || faPhonetic(nl) === faPhonetic(norm);
     });
-    if (exactLesson) {
-      return liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== exactLesson
-        ? perform('switch_lesson', { lesson: exactLesson })
-        : perform('start_timer', { lesson: exactLesson });
-    }
+    if (exactLesson) return selectOrStartLesson(exactLesson);
     if (fuzzyHas(norm, ['تموم', 'تمام', 'پایان', 'ثبت', 'ببند', 'تمم'])) return perform('finish_session');
     if (fuzzyHas(norm, ['عوض', 'تعویض', 'تغییر', 'ببر'])) {
       const m = findLesson(norm);
-      return m ? perform('switch_lesson', { lesson: m }) : openAsk('switch');
+      return m ? selectOrStartLesson(m) : openAsk('switch');
     }
     if (fuzzyHas(norm, ['مکث', 'توقف', 'استاپ', 'استپ', 'بایست', 'مکس'])) return perform('pause_timer');
-    if (fuzzyHas(norm, ['ادامه', 'رزوم'])) return perform('resume_timer');
+    const explicitStartLesson = findLesson(norm);
+    const hasStudyVerb = fuzzyHas(norm, ['استادیفا', 'استدیفا', 'شروع', 'تایمر', 'درس', 'مطالعه', 'متالعه', 'بخون', 'بخوان']);
+    if (explicitStartLesson && hasStudyVerb) return selectOrStartLesson(explicitStartLesson);
+    if (fuzzyHas(norm, ['ادامه', 'رزوم'])) {
+      if (explicitStartLesson && liveState.activeLesson && !isSameActiveLesson(liveState.activeLesson, explicitStartLesson)) {
+        return selectOrStartLesson(explicitStartLesson);
+      }
+      return perform('resume_timer');
+    }
     if (fuzzyHas(norm, ['لیگ', 'رتبه', 'دوست', 'تشویق'])) { activeTab = 'league'; setMode('hub'); return; }
-    if (fuzzyHas(norm, ['آمار', 'برنامه', 'هدف'])) { activeTab = 'plan'; setMode('hub'); return; }
+    if (fuzzyHas(norm, ['آمار', 'برنامه', 'هدف']) && !explicitStartLesson) { activeTab = 'plan'; setMode('hub'); return; }
     if (fuzzyHas(norm, ['باران', 'بارون'])) { setAmbient('rain'); return showStatus('صدای باران روشن شد', '', 'ok', 1600); }
     if (fuzzyHas(norm, ['خاموش', 'ساکت'])) { setAmbient('none'); return showStatus('صدای پس‌زمینه خاموش شد', '', 'ok', 1600); }
-    const l = findLesson(norm);
-    if (l) return liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== l ? perform('switch_lesson', { lesson: l }) : perform('start_timer', { lesson: l });
+    if (explicitStartLesson) return selectOrStartLesson(explicitStartLesson);
     if (fuzzyHas(norm, ['استادیفا', 'استدیفا', 'شروع', 'تایمر', 'درس', 'مطالعه', 'متالعه'])) {
       if (liveState.timerPaused && !liveState.timerRunning) return perform('resume_timer');
       return openAsk('start');
@@ -2990,6 +3103,7 @@
     await window.studyfaAPI.saveConfig(config);
     renderPills();
     document.querySelectorAll('.snd-btn').forEach((b) => b.classList.toggle('active', b.dataset.sound === kind));
+    if (typeof syncAmbientMiniBar === 'function') syncAmbientMiniBar();
   }
 
   // -------------------------------------------------------------------------
@@ -3551,10 +3665,10 @@
       isMe: true,
       isStudying: myStudying,
       isPaused: myPaused,
-      activeLesson: (myStudying || myPaused) ? (liveState.activeLesson || remoteSelf?.lesson || 'مطالعه') : '',
+      activeLesson: (myStudying || myPaused) ? ((isCleanLessonUi(liveState.activeLesson) ? liveState.activeLesson : '') || (isCleanLessonUi(remoteSelf?.lesson) ? remoteSelf.lesson : '') || 'مطالعه') : '',
       elapsed: myLocalElapsed || (remoteSelf?.elapsed ? tickElapsedText(remoteSelf.elapsed, remoteSelf.elapsedAt) : ''),
       todayMinutes: myMinutes,
-      lessonsText: Object.entries(stats.byLesson || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, s]) => `${k}: ${Math.round(s / 60)}د`).join(' | '),
+      lessonsText: Object.entries(stats.byLesson || {}).filter(([k]) => isCleanLessonUi(k)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, s]) => `${k}: ${Math.round(s / 60)}د`).join(' | '),
       streakDays: stats.streak || 0,
       parkSeat: mySeatNum,
       parkSeatChosen: mySeatNum >= 0,
@@ -3630,8 +3744,10 @@
         const useSfStatus = Boolean(sfFresh && (!sheetFresh || sf.statusAt >= sheetTs - 45000));
         const finalStudying = useSfStatus ? Boolean(sf.isLive) : rStudying;
         const finalPaused = useSfStatus ? Boolean(!sf.isLive && sf.isPaused) : false;
+        const sfLesson = isCleanLessonUi(sf?.lesson) ? sf.lesson : '';
+        const rLesson = isCleanLessonUi(r.activeLesson) ? String(r.activeLesson) : '';
         const finalLesson = finalStudying || finalPaused
-          ? (useSfStatus ? (sf.lesson || (rStudying ? String(r.activeLesson || '') : '')) : (String(r.activeLesson || '') || sf?.lesson || ''))
+          ? (useSfStatus ? (sfLesson || (rStudying ? rLesson : '')) : (rLesson || sfLesson || ''))
           : '';
         const finalElapsed = (finalStudying || finalPaused) && sf?.elapsed && (useSfStatus || Math.abs(nowMs - sf.elapsedAt) <= LIVE_SOURCE_FRESH_MS)
           ? (finalStudying ? tickElapsedText(sf.elapsed, sf.elapsedAt) : String(sf.elapsed))
@@ -3704,7 +3820,7 @@
           isStudying: isLive,
           isPaused,
           activeLesson: isSelfMember && (localRunning || localPaused)
-            ? (liveState.activeLesson || String(m.lesson || ''))
+            ? ((isCleanLessonUi(liveState.activeLesson) ? liveState.activeLesson : '') || (isCleanLessonUi(m.lesson) ? String(m.lesson) : ''))
             : ((isLive || isPaused) ? String((useSf && sf.lesson) || m.lesson || sf?.lesson || '') : ''),
           elapsed: (isLive || isPaused) && elapsedBase
             ? (elapsedAt > 0 && isLive ? tickElapsedText(elapsedBase, elapsedAt) : String(elapsedBase))
@@ -5074,8 +5190,7 @@
   $('lctxStart').addEventListener('click', () => {
     const l = ctxLessonName; closeLessonCtx();
     if (!l) return;
-    if (liveState.timerRunning && liveState.activeLesson && liveState.activeLesson !== l) perform('switch_lesson', { lesson: l, finishPrevious: false });
-    else perform('start_timer', { lesson: l });
+    selectOrStartLesson(l);
   });
   $('lctxPin').addEventListener('click', async () => {
     const l = ctxLessonName; closeLessonCtx();
@@ -5097,13 +5212,22 @@
     const nextName = $('lctxRenameInput').value.trim();
     closeLessonCtx();
     if (!oldName || nextName.length < 2) return;
+    if (!isCleanLessonUi(nextName)) { showStatus('این نام مجاز نیست', '', 'warn', 1800); return; }
     const oldNorm = normalizeFa(oldName);
+    const nextNorm = normalizeFa(nextName);
+    if (!config.lessonAliases || typeof config.lessonAliases !== 'object') config.lessonAliases = {};
+    const origStudyfaName = resolveStudyfaLessonName(oldName);
+    if (oldNorm !== nextNorm) {
+      delete config.lessonAliases[oldNorm];
+      config.lessonAliases[nextNorm] = origStudyfaName;
+    }
     const list = (config.lessons || []).map((x) => (normalizeFa(x) === oldNorm ? nextName : x));
-    if (!list.some((x) => normalizeFa(x) === normalizeFa(nextName))) list.unshift(nextName);
+    if (!list.some((x) => normalizeFa(x) === nextNorm)) list.unshift(nextName);
     config.lessons = list.slice(0, 28);
-    config.hiddenLessons = [...(config.hiddenLessons || []).filter((x) => normalizeFa(x) !== normalizeFa(nextName)), ...(normalizeFa(oldName) !== normalizeFa(nextName) ? [oldName] : [])];
+    config.hiddenLessons = [...(config.hiddenLessons || []).filter((x) => normalizeFa(x) !== nextNorm), ...(oldNorm !== nextNorm ? [oldName] : [])];
     await window.studyfaAPI.saveConfig(config);
     renderHub(); if (mode === 'ask') renderAsk();
+    if (typeof populateCalLessons === 'function') populateCalLessons();
     showStatus('نام درس تغییر کرد', `${oldName} ← ${nextName}`, 'ok', 1800);
   });
   $('lctxHide').addEventListener('click', async () => {
@@ -5434,6 +5558,19 @@
 
   document.addEventListener('keydown', (e) => {
     if (updateBlocking) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('cmdPaletteOverlay')?.hidden) openCmdPalette();
+      else closeCmdPalette();
+      return;
+    }
+    if (!$('cmdPaletteOverlay')?.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeCmdPalette(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveCmdPalSelection(1); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); moveCmdPalSelection(-1); return; }
+      if (e.key === 'Enter') { e.preventDefault(); runSelectedCmdPalItem(); return; }
+      return;
+    }
     if (mode === 'quiz' && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipQuizCard(); return; }
       if (e.key === '1' && quizFlipped) { e.preventDefault(); gradeQuizCard(false); return; }
@@ -5660,6 +5797,7 @@
     $('calReminderSub').textContent = [top.time ? `ساعت ${toFa(top.time)}` : '', top.note || IC.formatJalaliShort(top.date)].filter(Boolean).join(' • ') + extra;
     box.dataset.jumpIso = top.date;
     box.hidden = false;
+    if (typeof syncSmartDock === 'function') syncSmartDock();
   }
 
   function calSelectDay(iso, syncMonth = false) {
@@ -5673,6 +5811,15 @@
     renderCalendarTab();
   }
 
+  function setCalComposerOpen(open) {
+    calComposerOpen = Boolean(open);
+    const extras = $('calAddExtras');
+    const form = $('calAddForm');
+    if (extras) extras.hidden = !calComposerOpen;
+    if (form) form.classList.toggle('is-open', calComposerOpen);
+    if ($('calEditCancelBtn')) $('calEditCancelBtn').hidden = !calComposerOpen && !calEditingId;
+  }
+
   function calResetForm() {
     calEditingId = '';
     if ($('calTitleInput')) $('calTitleInput').value = '';
@@ -5680,21 +5827,30 @@
     if ($('calNoteInput')) $('calNoteInput').value = '';
     if ($('calRepeatSel')) { $('calRepeatSel').value = 'none'; $('calRepeatSel').disabled = false; }
     if ($('calAddSubmitBtn')) $('calAddSubmitBtn').textContent = '+ افزودن';
-    if ($('calEditCancelBtn')) $('calEditCancelBtn').hidden = true;
+    setCalComposerOpen(false);
   }
 
   function buildCalEventRow(ev, opts = {}) {
     const IC = calObj();
     const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.note;
+    const evColor = ev.source === 'shared' ? '#b48a34' : (ev.type === 'exam' ? '#c84b5c' : meta.color);
     const row = document.createElement('div');
-    row.className = `cal-ev-row${ev.source === 'shared' ? ' is-shared' : ''}${ev.done ? ' is-done' : ''}`;
-    row.style.setProperty('--ev-col', meta.color);
+    row.className = `cal-ev-row${ev.source === 'shared' ? ' is-shared' : ''}${ev.done ? ' is-done' : ''}${opts.compact ? ' is-compact' : ''}`;
+    row.style.setProperty('--ev-col', evColor);
+
+    if (!opts.compact) {
+      const ico = document.createElement('div');
+      ico.className = 'cal-eico';
+      ico.textContent = ev.source === 'shared' ? '📌' : meta.icon;
+      row.appendChild(ico);
+    }
 
     if (ev.source === 'personal' && (ev.type === 'deadline' || ev.type === 'study' || ev.type === 'exam')) {
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.className = 'cal-ev-chk';
       chk.checked = Boolean(ev.done);
+      chk.title = ev.done ? 'علامت‌زدن به‌عنوان انجام‌نشده' : 'انجام شد';
       chk.addEventListener('click', (e) => e.stopPropagation());
       chk.addEventListener('change', async () => {
         const tgt = calendarState.events.find((x) => x.id === ev.id);
@@ -5712,12 +5868,12 @@
     titleRow.className = 'cal-ev-title-row';
     const ttl = document.createElement('span');
     ttl.className = 'cal-ev-title';
-    ttl.textContent = `${meta.icon} ${ev.title}`;
+    ttl.textContent = opts.compact ? `${ev.source === 'shared' ? '📌' : meta.icon} ${ev.title}` : ev.title;
     titleRow.appendChild(ttl);
     if (ev.source === 'shared') {
       const st = document.createElement('span');
       st.className = 'cal-ev-shared-tag';
-      st.textContent = 'آقای ابدی 📌';
+      st.textContent = 'آقای ابدی';
       titleRow.appendChild(st);
     } else if (ev.source === 'auto') {
       const st = document.createElement('span');
@@ -5727,16 +5883,19 @@
     }
     body.appendChild(titleRow);
 
-    const metaBits = [meta.label];
+    const metaBits = [];
+    if (ev.source === 'shared') metaBits.push('اضافه‌شده توسط آقای ابدی برای کل کلاس');
+    else metaBits.push(meta.label);
     if (ev.lesson) metaBits.push(ev.lesson);
     if (ev.time) metaBits.push(`ساعت ${toFa(ev.time)}`);
     if (opts.showDate) metaBits.push(IC.formatJalaliShort(ev.date));
+    if (ev.note && !opts.compact) metaBits.push(ev.note);
     const metaEl = document.createElement('div');
     metaEl.className = 'cal-ev-meta';
     metaEl.textContent = metaBits.join(' • ');
     body.appendChild(metaEl);
 
-    if (ev.note) {
+    if (ev.note && opts.compact) {
       const noteEl = document.createElement('div');
       noteEl.className = 'cal-ev-note';
       noteEl.textContent = ev.note;
@@ -5752,7 +5911,7 @@
       const qb = document.createElement('button');
       qb.type = 'button';
       qb.className = 'cal-act-pill quiz';
-      qb.textContent = 'مرور ⚡';
+      qb.textContent = 'مرور سریع ⚡';
       qb.title = 'باز کردن فلش‌کارت این درس';
       qb.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5766,16 +5925,18 @@
       const sb = document.createElement('button');
       sb.type = 'button';
       sb.className = 'cal-act-pill start';
-      sb.textContent = 'شروع ▶';
+      sb.textContent = 'شروع تایمر ▶';
       sb.title = `شروع تایمر ${ev.lesson}`;
       sb.addEventListener('click', (e) => {
         e.stopPropagation();
-        perform('start', { lesson: ev.lesson });
+        selectOrStartLesson(ev.lesson);
       });
       acts.appendChild(sb);
     }
 
     if (ev.source === 'personal' && !opts.compact) {
+      const tools = document.createElement('div');
+      tools.className = 'cal-ev-tools';
       const eb = document.createElement('button');
       eb.type = 'button';
       eb.className = 'cal-ico-x';
@@ -5792,10 +5953,10 @@
         if ($('calNoteInput')) $('calNoteInput').value = ev.note || '';
         if ($('calRepeatSel')) { $('calRepeatSel').value = 'none'; $('calRepeatSel').disabled = true; }
         if ($('calAddSubmitBtn')) $('calAddSubmitBtn').textContent = 'ذخیره';
-        if ($('calEditCancelBtn')) $('calEditCancelBtn').hidden = false;
+        setCalComposerOpen(true);
         $('calTitleInput')?.focus();
       });
-      acts.appendChild(eb);
+      tools.appendChild(eb);
 
       const db = document.createElement('button');
       db.type = 'button';
@@ -5810,11 +5971,108 @@
         renderCalReminderBanner();
         renderCalendarTab();
       });
-      acts.appendChild(db);
+      tools.appendChild(db);
+      acts.appendChild(tools);
     }
 
     if (acts.children.length) row.appendChild(acts);
     return row;
+  }
+
+  function renderCalWeekRibbon(IC, todayIso, byDate) {
+    const rib = $('calWeekRibbon');
+    if (!rib) return;
+    rib.innerHTML = '';
+    const selWd = IC.getIsoWeekday(calSelectedIso); // Sat=0 .. Fri=6
+    const weekStartIso = IC.addDaysIso(calSelectedIso, -selWd);
+    for (let i = 0; i < 7; i++) {
+      const iso = IC.addDaysIso(weekStartIso, i);
+      const j = IC.isoToJalali(iso);
+      if (!j) continue;
+      const info = IC.getDayInfo(j.jy, j.jm, j.jd);
+      const evs = (byDate.get(iso) || []).slice().sort((a, b) => (a.source === 'shared' ? -1 : 1));
+      const showOcc = calendarState.showOccasions !== false;
+      const isHol = info.isFriday || (showOcc && info.isHoliday);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cal-wday${iso === calSelectedIso ? ' is-active' : ''}${iso === todayIso ? ' is-today' : ''}${isHol ? ' is-holiday' : ''}`;
+      btn.title = IC.formatJalaliFull(iso);
+
+      const wk = document.createElement('small');
+      wk.textContent = IC.WEEKDAYS_FULL[i];
+      const num = document.createElement('b');
+      num.textContent = toFa(j.jd);
+      const dots = document.createElement('div');
+      dots.className = 'cal-wd-dots';
+      evs.slice(0, 3).forEach((ev) => {
+        const d = document.createElement('i');
+        d.style.background = ev.source === 'shared' ? '#b48a34' : (ev.type === 'exam' ? '#c84b5c' : (IC.EVENT_TYPES[ev.type]?.color || '#4f8f76'));
+        dots.appendChild(d);
+      });
+      btn.appendChild(wk);
+      btn.appendChild(num);
+      btn.appendChild(dots);
+      btn.addEventListener('click', () => calSelectDay(iso, true));
+      rib.appendChild(btn);
+    }
+  }
+
+  function renderCalRadar(IC, todayIso, allEvents) {
+    const listEl = $('calRadarList');
+    const badgeEl = $('calRadarBadge');
+    if (!listEl) return;
+
+    const konkurEv = allEvents.find((ev) => !ev.done && ev.date >= todayIso && /کنکور/.test(ev.title));
+    const upcoming = allEvents
+      .filter((ev) => !ev.done && ev.date >= todayIso && !/کنکور/.test(ev.title) && (ev.type === 'exam' || ev.type === 'mock' || ev.type === 'deadline' || ev.source === 'shared'))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.source === 'shared' ? -1 : 1))
+      .slice(0, 4);
+
+    if (badgeEl) {
+      if (konkurEv) {
+        badgeEl.textContent = `کنکور ${toFa(IC.diffDaysIso(todayIso, konkurEv.date))} روز`;
+      } else {
+        badgeEl.textContent = upcoming.length ? `${toFa(upcoming.length)} نزدیک` : 'آزاد';
+      }
+    }
+
+    listEl.innerHTML = '';
+    if (!upcoming.length) {
+      const em = document.createElement('div');
+      em.className = 'cal-radar-empty';
+      em.textContent = 'امتحان یا رویداد نزدیکی ثبت نشده ✨';
+      listEl.appendChild(em);
+      return;
+    }
+
+    for (const ev of upcoming) {
+      const diff = IC.diffDaysIso(todayIso, ev.date);
+      const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.exam;
+      const col = ev.source === 'shared' ? '#b48a34' : (ev.type === 'exam' ? '#c84b5c' : meta.color);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cal-rad-row${ev.date === calSelectedIso ? ' is-selected' : ''}`;
+      btn.style.setProperty('--ev-col', col);
+
+      const dot = document.createElement('i');
+      const copy = document.createElement('div');
+      const st = document.createElement('strong');
+      st.textContent = ev.title;
+      const sub = document.createElement('small');
+      sub.textContent = [IC.formatJalaliShort(ev.date), ev.time ? toFa(ev.time) : (ev.source === 'shared' ? 'آقای ابدی' : meta.label)].filter(Boolean).join(' • ');
+      copy.appendChild(st);
+      copy.appendChild(sub);
+
+      const tag = document.createElement('span');
+      tag.className = 'cal-rad-tag';
+      tag.textContent = diff === 0 ? 'امروز' : diff === 1 ? 'فردا' : `${toFa(diff)} روز`;
+
+      btn.appendChild(dot);
+      btn.appendChild(copy);
+      btn.appendChild(tag);
+      btn.addEventListener('click', () => calSelectDay(ev.date, true));
+      listEl.appendChild(btn);
+    }
   }
 
   function renderCalendarTab() {
@@ -5824,43 +6082,26 @@
     const allEvents = getMergedCalendarEvents();
     const filteredEvents = allEvents.filter(calMatchesFilterAndSearch);
 
-    // 1. Top Upcoming Countdowns Strip (exams / mocks / shared class events)
+    // 1. Legacy strip hidden inside Chronos (kept populated for safety/accessibility)
     const upEl = $('calUpcomingStrip');
-    if (upEl) {
-      const up = allEvents
-        .filter((ev) => !ev.done && ev.date >= todayIso && (ev.type === 'exam' || ev.type === 'mock' || ev.source === 'shared'))
-        .sort((a, b) => a.date.localeCompare(b.date) || (a.source === 'shared' ? -1 : 1))
-        .slice(0, 4);
-      upEl.innerHTML = '';
-      if (!up.length) {
-        upEl.hidden = true;
-      } else {
-        upEl.hidden = false;
-        for (const ev of up) {
-          const diff = IC.diffDaysIso(todayIso, ev.date);
-          const meta = IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.exam;
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = `cal-up-pill${diff <= 3 ? ' urgent' : diff <= 7 ? ' soon' : ''}${ev.source === 'shared' ? ' shared' : ''}`;
-          const tSpan = document.createElement('span');
-          tSpan.textContent = `${ev.source === 'shared' ? '📌' : meta.icon} ${ev.title}`;
-          const dSpan = document.createElement('span');
-          dSpan.className = 'cal-up-days';
-          dSpan.textContent = calRelDaysLabel(diff);
-          b.appendChild(tSpan);
-          b.appendChild(dSpan);
-          b.addEventListener('click', () => calSelectDay(ev.date, true));
-          upEl.appendChild(b);
-        }
-      }
-    }
+    if (upEl) upEl.hidden = true;
 
     // 2. Toolbar states
     document.querySelectorAll('#calViewSwitch .park-sw').forEach((b) => b.classList.toggle('active', b.dataset.calview === calViewMode));
     document.querySelectorAll('#calFilterChips .cal-chip').forEach((b) => b.classList.toggle('active', b.dataset.cfilter === calFilter));
     if ($('calOccasionsBtn')) $('calOccasionsBtn').classList.toggle('active', calendarState.showOccasions !== false);
-    if ($('calMonthWrap')) $('calMonthWrap').hidden = calViewMode !== 'month';
+    if ($('calViewBadgeLbl')) {
+      const fMap = { all: '', exam: ' • امتحان', study: ' • مطالعه', deadline: ' • تکلیف' };
+      $('calViewBadgeLbl').textContent = `نمایش: ${calViewMode === 'agenda' ? '۷ روز' : 'نوار هفته'}${fMap[calFilter] || ''}`;
+    }
+    if ($('calToolsBar')) $('calToolsBar').hidden = !calToolsOpen;
+    if ($('calFilterToggleBtn')) $('calFilterToggleBtn').classList.toggle('active', calToolsOpen || calFilter !== 'all' || Boolean(calSearch));
+
+    // Toggle main stage between Selected-Day Agenda and 7-Day Overview
+    if ($('calMonthWrap')) $('calMonthWrap').hidden = false; // Mini-month ALWAYS visible in Chronos!
     if ($('calAgendaWrap')) $('calAgendaWrap').hidden = calViewMode !== 'agenda';
+    if ($('calEventsList')) $('calEventsList').hidden = calViewMode === 'agenda';
+    if ($('calStudyCard')) $('calStudyCard').hidden = calViewMode === 'agenda';
 
     // Index filtered events by ISO date
     const byDate = new Map();
@@ -5869,100 +6110,88 @@
       byDate.get(ev.date).push(ev);
     }
 
-    // 3. Month Grid
-    if (calViewMode === 'month') {
-      if ($('calMonthTitle')) $('calMonthTitle').textContent = `${IC.MONTH_NAMES[calViewJm - 1]} ${toFa(calViewJy)}`;
-      if ($('calMonthGreg')) $('calMonthGreg').textContent = IC.getMonthGregRange(calViewJy, calViewJm);
+    // 3. Borderless Mini-Month (always visible on the right rail!)
+    if ($('calMonthTitle')) $('calMonthTitle').textContent = `${IC.MONTH_NAMES[calViewJm - 1]} ${toFa(calViewJy)}`;
+    if ($('calMonthGreg')) $('calMonthGreg').textContent = IC.getMonthGregRange(calViewJy, calViewJm);
 
-      const wdEl = $('calWeekdays');
-      if (wdEl && !wdEl.children.length) {
-        IC.WEEKDAYS_SHORT.forEach((lbl, idx) => {
-          const sp = document.createElement('div');
-          sp.className = `cal-wd${idx === 6 ? ' fri' : ''}`;
-          sp.textContent = lbl;
-          wdEl.appendChild(sp);
-        });
-      }
+    const wdEl = $('calWeekdays');
+    if (wdEl && !wdEl.children.length) {
+      IC.WEEKDAYS_SHORT.forEach((lbl, idx) => {
+        const sp = document.createElement('div');
+        sp.className = `cal-wd${idx === 6 ? ' fri' : ''}`;
+        sp.textContent = lbl;
+        wdEl.appendChild(sp);
+      });
+    }
 
-      const grid = $('calGrid');
-      if (grid) {
-        grid.innerHTML = '';
-        const firstWd = IC.getJalaliWeekday(calViewJy, calViewJm, 1); // Sat=0..Fri=6
-        const daysInMonth = IC.jalaliMonthLength(calViewJy, calViewJm);
-        const prevJm = calViewJm === 1 ? 12 : calViewJm - 1;
-        const prevJy = calViewJm === 1 ? calViewJy - 1 : calViewJy;
-        const prevLen = IC.jalaliMonthLength(prevJy, prevJm);
-        const nextJm = calViewJm === 12 ? 1 : calViewJm + 1;
-        const nextJy = calViewJm === 12 ? calViewJy + 1 : calViewJy;
-        const totalCells = firstWd + daysInMonth > 35 ? 42 : 35;
+    const grid = $('calGrid');
+    if (grid) {
+      grid.innerHTML = '';
+      const firstWd = IC.getJalaliWeekday(calViewJy, calViewJm, 1);
+      const daysInMonth = IC.jalaliMonthLength(calViewJy, calViewJm);
+      const prevJm = calViewJm === 1 ? 12 : calViewJm - 1;
+      const prevJy = calViewJm === 1 ? calViewJy - 1 : calViewJy;
+      const prevLen = IC.jalaliMonthLength(prevJy, prevJm);
+      const nextJm = calViewJm === 12 ? 1 : calViewJm + 1;
+      const nextJy = calViewJm === 12 ? calViewJy + 1 : calViewJy;
+      const totalCells = firstWd + daysInMonth > 35 ? 42 : 35;
 
-        for (let i = 0; i < totalCells; i++) {
-          let jy = calViewJy, jm = calViewJm, jd = 1, isOut = false;
-          if (i < firstWd) {
-            jy = prevJy; jm = prevJm; jd = prevLen - firstWd + i + 1; isOut = true;
-          } else if (i >= firstWd + daysInMonth) {
-            jy = nextJy; jm = nextJm; jd = i - (firstWd + daysInMonth) + 1; isOut = true;
-          } else {
-            jd = i - firstWd + 1;
-          }
-          const info = IC.getDayInfo(jy, jm, jd);
-          const cellEvs = byDate.get(info.iso) || [];
-          const hSec = info.iso === todayIso
-            ? Math.max(Number(studyHistory[info.iso]?.seconds) || 0, Number(stats?.totalSeconds) || 0)
-            : (Number(studyHistory[info.iso]?.seconds) || 0);
-          const hMin = Math.floor(hSec / 60);
-          const heatCls = hMin >= 240 ? ' is-heat-3' : hMin >= 90 ? ' is-heat-2' : hMin >= 20 ? ' is-heat-1' : '';
-          const showOcc = calendarState.showOccasions !== false;
-          const isHol = info.isFriday || (showOcc && info.isHoliday);
-          const hasHolLabel = showOcc && info.labels.some((x) => x.kind === 'holiday');
-          const hasOccLabel = showOcc && !hasHolLabel && info.labels.length > 0;
-          const dimmed = Boolean((calSearch || calFilter !== 'all') && !cellEvs.length && !isOut);
-
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `cal-cell${isOut ? ' is-out' : ''}${heatCls}${isHol ? ' is-holiday' : ''}${info.iso === todayIso ? ' is-today' : ''}${info.iso === calSelectedIso ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}`;
-          const tipParts = [IC.formatJalaliFull(info.iso)];
-          if (showOcc && info.labels.length) tipParts.push(info.labels.map((l) => l.text).join(' • '));
-          if (hMin > 0) tipParts.push(`مطالعه: ${calFmtDur(hSec)}`);
-          btn.title = tipParts.join(' — ');
-
-          if (hasHolLabel) {
-            const od = document.createElement('i');
-            od.className = 'cal-occ-dot';
-            btn.appendChild(od);
-          } else if (hasOccLabel) {
-            const od = document.createElement('i');
-            od.className = 'cal-occ-dot soft';
-            btn.appendChild(od);
-          }
-
-          const num = document.createElement('span');
-          num.className = 'cal-day-num';
-          num.textContent = toFa(jd);
-          btn.appendChild(num);
-
-          const dots = document.createElement('div');
-          dots.className = 'cal-dots';
-          const sorted = cellEvs.slice().sort((a, b) => (a.source === 'shared' ? -1 : b.source === 'shared' ? 1 : 0));
-          sorted.slice(0, 3).forEach((ev) => {
-            const d = document.createElement('i');
-            d.className = ev.source === 'shared' ? 'cal-dot pin' : 'cal-dot';
-            if (ev.source !== 'shared') d.style.background = (IC.EVENT_TYPES[ev.type] || IC.EVENT_TYPES.note).color;
-            dots.appendChild(d);
-          });
-          if (sorted.length > 3) {
-            const m = document.createElement('span');
-            m.className = 'cal-dot-more';
-            m.textContent = `+${toFa(sorted.length - 3)}`;
-            dots.appendChild(m);
-          }
-          btn.appendChild(dots);
-          btn.addEventListener('click', () => calSelectDay(info.iso, isOut));
-          grid.appendChild(btn);
+      for (let i = 0; i < totalCells; i++) {
+        let jy = calViewJy, jm = calViewJm, jd = 1, isOut = false;
+        if (i < firstWd) {
+          jy = prevJy; jm = prevJm; jd = prevLen - firstWd + i + 1; isOut = true;
+        } else if (i >= firstWd + daysInMonth) {
+          jy = nextJy; jm = nextJm; jd = i - (firstWd + daysInMonth) + 1; isOut = true;
+        } else {
+          jd = i - firstWd + 1;
         }
+        const info = IC.getDayInfo(jy, jm, jd);
+        const cellEvs = byDate.get(info.iso) || [];
+        const hSec = info.iso === todayIso
+          ? Math.max(Number(studyHistory[info.iso]?.seconds) || 0, Number(stats?.totalSeconds) || 0)
+          : (Number(studyHistory[info.iso]?.seconds) || 0);
+        const hMin = Math.floor(hSec / 60);
+        const heatCls = hMin >= 240 ? ' is-heat-3' : hMin >= 90 ? ' is-heat-2' : hMin >= 20 ? ' is-heat-1' : '';
+        const showOcc = calendarState.showOccasions !== false;
+        const isHol = info.isFriday || (showOcc && info.isHoliday);
+        const dimmed = Boolean((calSearch || calFilter !== 'all') && !cellEvs.length && !isOut);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `cal-cell${isOut ? ' is-out' : ''}${heatCls}${isHol ? ' is-holiday' : ''}${info.iso === todayIso ? ' is-today' : ''}${info.iso === calSelectedIso ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}`;
+        const tipParts = [IC.formatJalaliFull(info.iso)];
+        if (showOcc && info.labels.length) tipParts.push(info.labels.map((l) => l.text).join(' • '));
+        if (hMin > 0) tipParts.push(`مطالعه: ${calFmtDur(hSec)}`);
+        btn.title = tipParts.join(' — ');
+
+        const num = document.createElement('span');
+        num.className = 'cal-day-num';
+        num.textContent = toFa(jd);
+        btn.appendChild(num);
+
+        if (cellEvs.length) {
+          const sorted = cellEvs.slice().sort((a, b) => (a.source === 'shared' ? -1 : b.source === 'shared' ? 1 : 0));
+          const topEv = sorted[0];
+          const dot = document.createElement('i');
+          dot.className = topEv.source === 'shared' ? 'cal-dot pin' : 'cal-dot';
+          dot.style.background = topEv.source === 'shared' ? '#b48a34' : (topEv.type === 'exam' ? '#c84b5c' : (IC.EVENT_TYPES[topEv.type] || IC.EVENT_TYPES.note).color);
+          btn.appendChild(dot);
+        } else if (showOcc && info.labels.length) {
+          const od = document.createElement('i');
+          od.className = info.labels.some((x) => x.kind === 'holiday') ? 'cal-dot is-hol-dot' : 'cal-dot is-occ-dot';
+          btn.appendChild(od);
+        }
+        btn.addEventListener('click', () => calSelectDay(info.iso, isOut));
+        grid.appendChild(btn);
       }
-    } else {
-      // 4. 7-Day Agenda Mode
+    }
+
+    // 4. Right Rail Exam Radar + Main Stage 7-Day Week Ribbon
+    renderCalRadar(IC, todayIso, allEvents);
+    renderCalWeekRibbon(IC, todayIso, byDate);
+
+    // 5. 7-Day Agenda Mode (when switched inside tools menu)
+    if (calViewMode === 'agenda') {
       const agEl = $('calAgendaList');
       if (agEl) {
         agEl.innerHTML = '';
@@ -5994,14 +6223,14 @@
           } else {
             evs.forEach((ev) => card.appendChild(buildCalEventRow(ev, { compact: true })));
           }
-          card.addEventListener('click', () => calSelectDay(iso, true));
+          card.addEventListener('click', () => { calViewMode = 'month'; calSelectDay(iso, true); });
           agEl.appendChild(card);
         }
         if ($('calAgendaMeta')) $('calAgendaMeta').textContent = `${toFa(totalItems)} برنامه در هفته پیش‌رو`;
       }
     }
 
-    // 5. Left Drawer: Selected Day
+    // 6. Selected Day Header & Labels
     const sj = IC.isoToJalali(calSelectedIso);
     const sInfo = sj ? IC.getDayInfo(sj.jy, sj.jm, sj.jd) : null;
     if ($('calDayTitle')) $('calDayTitle').textContent = IC.formatJalaliFull(calSelectedIso);
@@ -6026,7 +6255,7 @@
       }
     }
 
-    // Real Study Snapshot for Selected Day
+    // Horizontal Study Mini-Bars
     const dayHist = calSelectedIso === todayIso
       ? {
         seconds: Math.max(Number(studyHistory[calSelectedIso]?.seconds) || 0, Number(stats?.totalSeconds) || 0),
@@ -6040,49 +6269,102 @@
       const entries = Object.entries(dayHist.byLesson || {})
         .filter(([, sec]) => Number(sec) >= 60)
         .sort((a, b) => Number(b[1]) - Number(a[1]))
-        .slice(0, 5);
+        .slice(0, 3);
       if (entries.length) {
-        for (const [les, sec] of entries) {
-          const chip = document.createElement('span');
-          chip.className = 'cal-sl-chip';
-          chip.textContent = `${les}: ${toFa(Math.round(Number(sec) / 60))}د`;
-          slEl.appendChild(chip);
-        }
-      } else if (calSelectedIso > todayIso) {
-        const chip = document.createElement('span');
-        chip.className = 'cal-sl-chip';
-        chip.textContent = 'هنوز نرسیده — برنامه‌ریزی کن!';
-        slEl.appendChild(chip);
+        const barColors = ['#2c82a8', '#c84b5c', '#4f8f76'];
+        const maxSec = Math.max(Number(entries[0][1]) || 60, 1800);
+        entries.forEach(([les, sec], idx) => {
+          const item = document.createElement('div');
+          item.className = 'cal-sb-it';
+          item.style.setProperty('--ev-col', barColors[idx % barColors.length]);
+          const lbl = document.createElement('div');
+          lbl.className = 'cal-sb-lbl';
+          const b = document.createElement('b');
+          b.textContent = les;
+          const em = document.createElement('em');
+          em.textContent = `${toFa(Math.round(Number(sec) / 60))} دقیقه`;
+          lbl.appendChild(b);
+          lbl.appendChild(em);
+          const tr = document.createElement('div');
+          tr.className = 'cal-sb-track';
+          const fill = document.createElement('i');
+          fill.style.width = `${Math.max(8, Math.min(100, Math.round((Number(sec) / maxSec) * 100)))}%`;
+          tr.appendChild(fill);
+          item.appendChild(lbl);
+          item.appendChild(tr);
+          slEl.appendChild(item);
+        });
       } else {
-        const chip = document.createElement('span');
-        chip.className = 'cal-sl-chip';
-        chip.textContent = 'مطالعه‌ای ثبت نشده';
-        slEl.appendChild(chip);
+        const em = document.createElement('span');
+        em.className = 'cal-sb-empty';
+        em.textContent = calSelectedIso > todayIso
+          ? 'هنوز نرسیده — برنامه‌ات رو برای این روز بچین!'
+          : 'هنوز مطالعه‌ای در این روز ثبت نشده';
+        slEl.appendChild(em);
       }
     }
 
-    // Events List for Selected Day
+    // Events List for Selected Day (+ preview of next upcoming shared class event if room)
+    const dayEvs = (byDate.get(calSelectedIso) || [])
+      .slice()
+      .sort((a, b) => {
+        if (a.source === 'shared' && b.source !== 'shared') return -1;
+        if (b.source === 'shared' && a.source !== 'shared') return 1;
+        if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
+        return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
+      });
+    if ($('calDayCount')) {
+      $('calDayCount').textContent = dayEvs.length ? `${toFa(dayEvs.length)} برنامه` : 'آزاد';
+    }
     const evList = $('calEventsList');
     if (evList) {
       evList.innerHTML = '';
-      const dayEvs = (byDate.get(calSelectedIso) || [])
-        .slice()
-        .sort((a, b) => {
-          if (a.source === 'shared' && b.source !== 'shared') return -1;
-          if (b.source === 'shared' && a.source !== 'shared') return 1;
-          if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
-          return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
-        });
       if (!dayEvs.length) {
         const empty = document.createElement('div');
         empty.className = 'cal-ev-empty';
         empty.textContent = (calSearch || calFilter !== 'all')
           ? 'موردی با این فیلتر برای این روز پیدا نشد.'
-          : 'برای این روز چیزی ثبت نشده.\nاز فرم پایین یه امتحان، تکلیف یا برنامه مطالعه اضافه کن!';
+          : 'امروز آزاده! از نوار پایین امتحان، آزمون یا برنامه مطالعه اضافه کن.';
         evList.appendChild(empty);
       } else {
         dayEvs.forEach((ev) => evList.appendChild(buildCalEventRow(ev)));
       }
+      // Subtle "Tomorrow / Next shared class event" teaser card when day has <=2 cards
+      if (dayEvs.length <= 2 && calFilter === 'all' && !calSearch) {
+        const nextShared = allEvents.find((ev) => ev.source === 'shared' && !ev.done && ev.date > calSelectedIso);
+        if (nextShared) {
+          const teaser = document.createElement('div');
+          teaser.className = 'cal-ev-row is-shared is-teaser';
+          teaser.style.setProperty('--ev-col', '#b48a34');
+          const ico = document.createElement('div');
+          ico.className = 'cal-eico';
+          ico.textContent = '📌';
+          const b = document.createElement('div');
+          b.className = 'cal-ev-body';
+          const st = document.createElement('span');
+          st.className = 'cal-ev-title';
+          const diff = IC.diffDaysIso(calSelectedIso, nextShared.date);
+          st.textContent = `${diff === 1 ? 'فردا' : IC.formatJalaliShort(nextShared.date)}: ${nextShared.title}`;
+          const m = document.createElement('div');
+          m.className = 'cal-ev-meta';
+          m.textContent = 'اضافه‌شده توسط آقای ابدی برای کل کلاس';
+          b.appendChild(st);
+          b.appendChild(m);
+          const go = document.createElement('button');
+          go.type = 'button';
+          go.className = 'cal-act-pill';
+          go.textContent = `مشاهده ${IC.formatJalaliShort(nextShared.date)}`;
+          go.addEventListener('click', () => calSelectDay(nextShared.date, true));
+          teaser.appendChild(ico);
+          teaser.appendChild(b);
+          teaser.appendChild(go);
+          evList.appendChild(teaser);
+        }
+      }
+    }
+
+    if ($('calTitleInput')) {
+      $('calTitleInput').placeholder = `+ افزودن امتحان، آزمون، برنامه مطالعه یا یادداشت برای ${IC.formatJalaliShort(calSelectedIso)}…`;
     }
 
     populateCalLessons();
@@ -6216,6 +6498,14 @@
       document.querySelectorAll('#calTypeRow .cal-type-btn').forEach((x) => x.classList.toggle('active', x === b));
     });
   });
+  if ($('calFilterToggleBtn')) $('calFilterToggleBtn').addEventListener('click', () => {
+    calToolsOpen = !calToolsOpen;
+    renderCalendarTab();
+  });
+  if ($('calTitleInput')) {
+    $('calTitleInput').addEventListener('focus', () => setCalComposerOpen(true));
+    $('calTitleInput').addEventListener('click', () => setCalComposerOpen(true));
+  }
   if ($('calEditCancelBtn')) $('calEditCancelBtn').addEventListener('click', calResetForm);
   if ($('calAddForm')) $('calAddForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -6384,6 +6674,7 @@
     applyThemeAndPlacement();
     renderProfilePhotoUI();
     renderPills();
+    initFlagshipUiV2();
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
     // Honor mandatory update immediately if already downloading/ready before UI finished mounting!
@@ -6393,4 +6684,359 @@
     else if (!config.onboardingDone || Number(config.onboardingVersion || 0) < 3) { acadSlide = 0; setMode('onboarding', { focus: true }); }
     else setMode(restingMode());
   })();
+
+  // =========================================================================
+  // FLAGSHIP UI v2 — Smart Dock, Ambient Mini-Player, Ctrl+K Palette,
+  // Liquid Glass Specular Sheen & Live AAA 3-Place League Podium
+  // =========================================================================
+  const DOCK_DOT_COLORS = { broadcast: '#34d399', calendar: '#fb7185', pet: '#fbbf24', wolf: '#38bdf8' };
+  const AMBIENT_LABELS = { none: 'صدا: خاموش', rain: 'باران ملایم', brown: 'نویز قهوه‌ای', wind: 'نسیم آرام', fireplace: 'شومینه دنج' };
+  const THEME_LABELS = {
+    christmas: 'زمستان سفید 🎄', obsidian: 'Obsidian تیره', noir: 'Noir مشکی', tmnt: 'TMNT نئون',
+    violet: 'Violet بنفش', ocean: 'Ocean آبی', amber: 'Amber کهربایی', sage: 'Sage سبز روشن',
+    cozy: 'Cozy گرم', rose: 'Sakura صورتی', arctic: 'Arctic روشن',
+  };
+  let dockActiveKey = '';
+  let dockHovered = false;
+  let dockTimer = null;
+  let cmdPalItems = [];
+  let cmdPalIdx = 0;
+
+  function syncSmartDock() {
+    const dock = $('smartTickerDock');
+    const tabsHost = $('smartDockTabs');
+    if (!dock || !tabsHost) return;
+    const nodes = Array.from(dock.querySelectorAll('.smart-dock-stage > [data-dock-key]'));
+    const visible = nodes.filter((el) => !el.hidden);
+    if (visible.length === 0) {
+      dock.hidden = true;
+      tabsHost.innerHTML = '';
+      return;
+    }
+    dock.hidden = false;
+    if (!visible.some((el) => el.dataset.dockKey === dockActiveKey)) {
+      dockActiveKey = visible[0].dataset.dockKey;
+    }
+    for (const el of nodes) {
+      el.classList.toggle('is-dock-active', !el.hidden && el.dataset.dockKey === dockActiveKey);
+    }
+    tabsHost.innerHTML = '';
+    tabsHost.hidden = visible.length <= 1;
+    for (const el of visible) {
+      const k = el.dataset.dockKey;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `smart-dock-tab${k === dockActiveKey ? ' active' : ''}`;
+      b.dataset.pickDock = k;
+      const dot = document.createElement('i');
+      dot.style.setProperty('--dot-c', DOCK_DOT_COLORS[k] || 'var(--accent)');
+      b.appendChild(dot);
+      b.appendChild(document.createTextNode(el.dataset.dockLabel || k));
+      b.addEventListener('click', () => {
+        dockActiveKey = k;
+        syncSmartDock();
+        drawContestPetCanvases();
+        drawWolfCanvases();
+      });
+      tabsHost.appendChild(b);
+    }
+  }
+
+  function syncAmbientMiniBar() {
+    const kind = config.settings.ambientSound || 'none';
+    const vol = Math.round((config.settings.ambientVolume ?? 0.35) * 100);
+    document.querySelectorAll('.amb-mini-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.minisound === kind);
+    });
+    if ($('ambMiniLabel')) $('ambMiniLabel').textContent = AMBIENT_LABELS[kind] || 'صدا: خاموش';
+    if ($('ambMiniVol')) $('ambMiniVol').value = String(vol);
+  }
+
+  function renderStudyBentoKpis() {
+    if ($('bentoTodayVal')) $('bentoTodayVal').textContent = shortDurFa(Math.round((stats.totalSeconds || 0) / 60));
+    const goalSec = Math.max(60, (config.settings.dailyGoalMinutes || 240) * 60);
+    const pct = Math.min(100, Math.round(((stats.totalSeconds || 0) / goalSec) * 100));
+    if ($('bentoGoalFill')) $('bentoGoalFill').style.width = `${pct}%`;
+    if ($('bentoTodayGoal')) $('bentoTodayGoal').textContent = `${toFa(pct)}٪ هدف`;
+    const streak = Math.max(Number(stats.streak) || 0, Number(social.streakDays) || 0);
+    if ($('bentoStreakVal')) $('bentoStreakVal').textContent = `🔥 ${toFa(streak)} روز`;
+    if ($('bentoTierPill')) $('bentoTierPill').textContent = stats.tier?.name ? `سطح ${stats.tier.name}` : 'شروع کن!';
+    const topHost = $('bentoTop3Row');
+    if (topHost) {
+      topHost.innerHTML = '';
+      const myTight = tightFa(config.community?.displayName || '');
+      const liveSet = buildOnlineSet();
+      (dailyBoard || []).slice(0, 3).forEach((row, idx) => {
+        const nm = row.displayName || 'کاربر';
+        const isMe = Boolean(myTight && tightFa(nm) === myTight);
+        const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning) || Boolean(row.isStudying);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bento-top3-chip';
+        btn.title = `رتبه ${toFa(idx + 1)}: ${nm}`;
+        btn.addEventListener('click', () => { activeTab = 'league'; renderHub(); });
+        btn.appendChild(buildAvatar(nm, isLive, true, isMe));
+        const copy = document.createElement('div');
+        copy.className = 'bento-top3-copy';
+        const st = document.createElement('strong');
+        st.textContent = nm.split(/\s+/)[0] || nm;
+        const tm = document.createElement('span');
+        tm.textContent = `#${toFa(idx + 1)} • ${shortDurFa(row.todayMinutes || 0)}`;
+        copy.appendChild(st);
+        copy.appendChild(tm);
+        btn.appendChild(copy);
+        topHost.appendChild(btn);
+      });
+    }
+  }
+
+  function renderLeaguePodiumStage() {
+    renderStudyBentoKpis();
+    const stageCard = $('leaguePodiumStage');
+    const host = $('leaguePodiumSteps');
+    if (!stageCard || !host) return;
+    if (!dailyBoard || dailyBoard.length < 1) {
+      stageCard.hidden = true;
+      return;
+    }
+    stageCard.hidden = false;
+    host.innerHTML = '';
+    const top = dailyBoard.slice(0, 3);
+    const gapPill = $('podiumGapPill');
+    if (gapPill) {
+      if (top.length >= 2) {
+        const diff = Math.max(0, (top[0].todayMinutes || 0) - (top[1].todayMinutes || 0));
+        gapPill.textContent = diff > 0 ? `اختلاف صدر: ${shortDurFa(diff)}` : 'شانه به شانه!';
+      } else {
+        gapPill.textContent = 'صدرنشین فعلی';
+      }
+    }
+    const myTight = tightFa(config.community?.displayName || '');
+    const rivalTight = tightFa(config.settings.rivalName || '');
+    const liveSet = buildOnlineSet();
+    top.forEach((row, idx) => {
+      const rank = idx + 1;
+      const nm = row.displayName || 'کاربر';
+      const isMe = Boolean(myTight && tightFa(nm) === myTight);
+      const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning) || Boolean(row.isStudying);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pod-col is-rank-${rank}${isMe ? ' is-me' : ''}${rivalTight && tightFa(nm) === rivalTight ? ' is-rival' : ''}`;
+      btn.title = isMe ? 'شما' : 'کلیک برای دوئل ۱ به ۱ با ' + nm;
+      if (!isMe) btn.addEventListener('click', () => toggleRival(nm));
+      if (rank === 1) {
+        const crown = document.createElement('span');
+        crown.className = 'pod-crown';
+        crown.innerHTML = '<svg viewBox="0 0 24 16" width="22" height="15" fill="#fde047" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"><path d="M2 13L1 3l5.5 4.5L12 1l5.5 6.5L23 3l-1 10H2z"/></svg>';
+        btn.appendChild(crown);
+      }
+      // REAL circular profile photo (from Sheet photoUrl / myProfilePhoto) with clean monogram fallback!
+      const photoWrap = document.createElement('div');
+      photoWrap.className = 'pod-photo-wrap';
+      photoWrap.appendChild(buildAvatar(nm, isLive, false, isMe));
+      btn.appendChild(photoWrap);
+
+      const nmEl = document.createElement('span');
+      nmEl.className = 'pod-name';
+      nmEl.textContent = isMe ? `${nm} (شما)` : nm;
+      btn.appendChild(nmEl);
+      const tEl = document.createElement('span');
+      tEl.className = 'pod-time';
+      tEl.textContent = shortDurFa(row.todayMinutes || 0);
+      btn.appendChild(tEl);
+      const plinth = document.createElement('div');
+      plinth.className = 'pod-plinth';
+      plinth.textContent = toFa(rank);
+      btn.appendChild(plinth);
+      host.appendChild(btn);
+    });
+  }
+
+  function buildCmdPalCatalog() {
+    const items = [];
+    const goTab = (tab, title, icon, cat) => items.push({
+      title, icon, cat, keywords: `${title} ${tab} ${cat}`,
+      run: () => { if (mode !== 'hub') setMode('hub'); activeTab = tab; renderHub(); },
+    });
+    goTab('study', 'رفتن به تب مطالعه', '⏱️', 'تب‌ها');
+    goTab('league', 'رفتن به تب لیگ و سکوهای قهرمانی', '🏆', 'تب‌ها');
+    goTab('group', 'رفتن به تب گروه', '👥', 'تب‌ها');
+    goTab('park', 'رفتن به تب پارک تمرکز', '🌲', 'تب‌ها');
+    goTab('calendar', 'رفتن به تب تقویم ایرانی', '📅', 'تب‌ها');
+    goTab('plan', 'رفتن به تب آمار و برنامه', '📊', 'تب‌ها');
+    items.push({
+      title: config.settings.zenMode ? 'خروج از حالت تمرکز مطلق (Zen)' : 'فعال کردن حالت تمرکز مطلق (Zen)',
+      icon: '🌙', cat: 'تمرکز', keywords: 'zen focus تمرکز مطلق',
+      run: () => { $('btnZen')?.click(); },
+    });
+    items.push({
+      title: 'باز کردن کوییز سریع (لایتنر ۹۳۶ سؤال)',
+      icon: '⚡', cat: 'ابزار', keywords: 'quiz کوییز دینی انگلیسی مرور',
+      run: () => { activeTab = 'park'; if (mode !== 'hub') setMode('hub'); startQuizRound('all', 'all', false); },
+    });
+    items.push({
+      title: 'نمایش پنجره استادیفا',
+      icon: '🪟', cat: 'ابزار', keywords: 'studyfa استادیفا',
+      run: () => { window.studyfaAPI.showStudyfa(); },
+    });
+    items.push({
+      title: 'تنظیمات برنامه',
+      icon: '⚙️', cat: 'ابزار', keywords: 'settings تنظیمات',
+      run: () => { setMode('settings', { focus: true }); },
+    });
+    for (const l of getLessons().slice(0, 12)) {
+      items.push({
+        title: `شروع مطالعه: ${l}`, icon: '▶️', cat: 'درس‌ها', keywords: `${l} شروع درس`,
+        run: () => selectOrStartLesson(l),
+      });
+    }
+    for (const [k, label] of Object.entries(AMBIENT_LABELS)) {
+      items.push({
+        title: k === 'none' ? 'قطع صدای محیطی' : `پخش صدای ${label}`,
+        icon: k === 'none' ? '🔇' : k === 'rain' ? '🌧️' : k === 'brown' ? '🌊' : k === 'wind' ? '🍃' : '🔥',
+        cat: 'صدا', keywords: `${label} ${k} صدا`,
+        run: () => setAmbient(k),
+      });
+    }
+    items.push({
+      title: config.settings.uiLayout === 'classic' ? 'تغییر چیدمان به استودیوی جدید ✨' : 'بازگشت به چیدمان کلاسیک قبلی',
+      icon: '🪟', cat: 'ظاهر', keywords: 'layout چیدمان کلاسیک استودیو bento classic',
+      run: async () => {
+        config.settings.uiLayout = config.settings.uiLayout === 'classic' ? 'bento' : 'classic';
+        applyThemeAndPlacement();
+        syncTabs();
+        await window.studyfaAPI.saveConfig(config);
+      },
+    });
+    for (const tid of THEME_LIST) {
+      items.push({
+        title: `تغییر تم به ${THEME_LABELS[tid] || tid}`,
+        icon: tid === 'christmas' ? '🎄' : '🎨', cat: 'تم‌ها', keywords: `${tid} ${THEME_LABELS[tid] || ''} تم ظاهر theme`,
+        run: async () => {
+          config.settings.autoTheme = false;
+          config.settings.themeRotateMinutes = 0;
+          config.settings.theme = tid;
+          applyThemeAndPlacement();
+          await window.studyfaAPI.saveConfig(config);
+        },
+      });
+    }
+    return items;
+  }
+
+  function renderCmdPalList() {
+    const host = $('cmdPaletteList');
+    if (!host) return;
+    const q = normalizeFa($('cmdPaletteInput')?.value || '');
+    const all = buildCmdPalCatalog();
+    cmdPalItems = q ? all.filter((it) => normalizeFa(`${it.title} ${it.cat} ${it.keywords}`).includes(q)) : all.slice(0, 12);
+    if (cmdPalIdx >= cmdPalItems.length) cmdPalIdx = 0;
+    host.innerHTML = '';
+    if (!cmdPalItems.length) {
+      host.innerHTML = '<div class="cmd-pal-empty">چیزی پیدا نشد — یه اسم درس، تم یا تب دیگه بزن</div>';
+      return;
+    }
+    cmdPalItems.forEach((it, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `cmd-pal-item${idx === cmdPalIdx ? ' active' : ''}`;
+      b.innerHTML = `<div class="cmd-pal-left"><span class="cmd-pal-ico"></span><strong></strong></div><span class="cmd-pal-cat"></span>`;
+      b.querySelector('.cmd-pal-ico').textContent = it.icon;
+      b.querySelector('strong').textContent = it.title;
+      b.querySelector('.cmd-pal-cat').textContent = it.cat;
+      b.addEventListener('mouseenter', () => { cmdPalIdx = idx; host.querySelectorAll('.cmd-pal-item').forEach((n, j) => n.classList.toggle('active', j === idx)); });
+      b.addEventListener('click', () => { closeCmdPalette(); it.run(); });
+      host.appendChild(b);
+    });
+  }
+
+  function openCmdPalette() {
+    const ov = $('cmdPaletteOverlay');
+    if (!ov) return;
+    ov.hidden = false;
+    cmdPalIdx = 0;
+    if ($('cmdPaletteInput')) $('cmdPaletteInput').value = '';
+    renderCmdPalList();
+    setTimeout(() => $('cmdPaletteInput')?.focus(), 20);
+  }
+  function closeCmdPalette() {
+    if ($('cmdPaletteOverlay')) $('cmdPaletteOverlay').hidden = true;
+  }
+  function moveCmdPalSelection(delta) {
+    if (!cmdPalItems.length) return;
+    cmdPalIdx = (cmdPalIdx + delta + cmdPalItems.length) % cmdPalItems.length;
+    const host = $('cmdPaletteList');
+    host?.querySelectorAll('.cmd-pal-item').forEach((n, j) => {
+      n.classList.toggle('active', j === cmdPalIdx);
+      if (j === cmdPalIdx) n.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function runSelectedCmdPalItem() {
+    const it = cmdPalItems[cmdPalIdx];
+    if (!it) return;
+    closeCmdPalette();
+    it.run();
+  }
+
+  function initFlagshipUiV2() {
+    // Cursor-reactive Liquid Glass specular rim
+    island.addEventListener('pointermove', (e) => {
+      const r = island.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      island.style.setProperty('--mx', `${Math.round(((e.clientX - r.left) / r.width) * 100)}%`);
+      island.style.setProperty('--my', `${Math.round(((e.clientY - r.top) / r.height) * 100)}%`);
+    });
+    // Smart Dock hover pause & auto-rotation
+    const dock = $('smartTickerDock');
+    if (dock) {
+      dock.addEventListener('mouseenter', () => { dockHovered = true; });
+      dock.addEventListener('mouseleave', () => { dockHovered = false; });
+    }
+    if (!dockTimer) {
+      dockTimer = setInterval(() => {
+        if (dockHovered || mode !== 'hub' || activeTab !== 'study' || config.settings.zenMode) return;
+        const nodes = Array.from(document.querySelectorAll('#smartTickerDock .smart-dock-stage > [data-dock-key]')).filter((el) => !el.hidden);
+        if (nodes.length <= 1) return;
+        const curIdx = nodes.findIndex((el) => el.dataset.dockKey === dockActiveKey);
+        dockActiveKey = nodes[(curIdx + 1) % nodes.length].dataset.dockKey;
+        syncSmartDock();
+        drawContestPetCanvases();
+        drawWolfCanvases();
+      }, 5800);
+    }
+    // Ambient Mini-Player wiring
+    document.querySelectorAll('.amb-mini-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setAmbient(btn.dataset.minisound || 'none'));
+    });
+    if ($('ambMiniVol')) {
+      $('ambMiniVol').addEventListener('input', (e) => {
+        const v = Number(e.target.value) / 100;
+        config.settings.ambientVolume = v;
+        soundscapes.setVolume(v);
+        if ($('ambVol')) $('ambVol').value = String(e.target.value);
+      });
+      $('ambMiniVol').addEventListener('change', () => window.studyfaAPI.saveConfig(config));
+    }
+    // Command Palette wiring
+    if ($('btnCmdPalette')) $('btnCmdPalette').addEventListener('click', openCmdPalette);
+    if ($('cmdPaletteOverlay')) {
+      $('cmdPaletteOverlay').addEventListener('click', (e) => {
+        if (e.target === $('cmdPaletteOverlay')) closeCmdPalette();
+      });
+    }
+    if ($('cmdPaletteInput')) $('cmdPaletteInput').addEventListener('input', () => { cmdPalIdx = 0; renderCmdPalList(); });
+    // Layout Switcher wiring (Bento Studio default <-> Classic previous layout!)
+    document.querySelectorAll('[data-pick-layout]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextLayout = btn.dataset.pickLayout === 'classic' ? 'classic' : 'bento';
+        config.settings.uiLayout = nextLayout;
+        applyThemeAndPlacement();
+        syncTabs();
+        await window.studyfaAPI.saveConfig(config);
+      });
+    });
+    syncSmartDock();
+    syncAmbientMiniBar();
+    renderLeaguePodiumStage();
+  }
 })();

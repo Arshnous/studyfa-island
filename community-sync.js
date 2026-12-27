@@ -111,7 +111,32 @@ class CommunitySync {
   }
 
   buildPayload({ communityCfg, settings, stats, social, liveState, appVersion, photoDataUrl, clearPhoto }) {
-    const JUNK = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
+    const normFa = (v) => String(v || '')
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+      .replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670]/g, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim().toLowerCase();
+    const JUNK = new Set([
+      'مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته',
+      'انتخاب موضوع', 'موضوع مطالعه', 'حالت ضبط', 'حالت تمرکز', 'تاریخچه', 'تاریخچه مطالعه',
+      'تاریخچه امروز', 'در حال مطالعه', 'در مکث', 'مکث شده', 'متوقف', 'وضعیت مطالعه',
+      'جلسه فعلی', 'جلسه مطالعه', 'مطالعه امروز', 'مطالعه فعال', 'گزارش امروز', 'گزارش مطالعه',
+      'فعالیت امروز', 'برنامه امروز', 'آمار امروز', 'آمار مطالعه', 'مجموع مطالعه', 'سهم موضوع',
+      'سهم موضوعات', 'اتاق مطالعه', 'بیرون از اتاق', 'دوستان آنلاین', 'تایمر', 'زمان سنج',
+      'بدون موضوع', 'بدون عنوان', 'سایر', 'تو', 'شما', 'کاربر',
+    ]);
+    const JUNK_SUBS = ['دوستان', 'دنبال', 'تاریخچه', 'در حال مطالعه', 'در مکث', 'مجموع مطالعه', 'سهم موضوع', 'بیرون از اتاق', 'اتاق مطالعه', 'گروه های', 'پارک تمرکز', 'وضعیت مطالعه', 'جلسه فعلی', 'انتخاب موضوع', 'موضوع مطالعه', 'گزارش امروز', 'فعالیت امروز', 'مطالعه امروز'];
+    const isClean = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s || s.length < 2 || s.length > 34) return false;
+      const n = normFa(s);
+      if (!n || n.length < 2 || JUNK.has(n)) return false;
+      if (/^(تاریخچه|گزارش|وضعیت|آمار|لیست|مجموع|میانگین|نتایج|برنامه|تنظیمات|پروفایل|جزئیات|اعلان)\s/.test(n)) return false;
+      return !JUNK_SUBS.some((sub) => n.includes(sub));
+    };
     // Hard physical ceiling in Iran Standard Time (UTC+03:30, no DST): cannot study more than elapsed minutes since 00:00!
     const tehranShifted = new Date(Date.now() + 3.5 * 3600 * 1000);
     const maxTehranMin = Math.min(1440, tehranShifted.getUTCHours() * 60 + tehranShifted.getUTCMinutes() + 1);
@@ -123,7 +148,7 @@ class CommunitySync {
     for (const [k, sec] of Object.entries(rawBy)) {
       const name = String(k || '').trim();
       const m = Math.min(safeTodayMin, Math.round((Number(sec) || 0) / 60));
-      if (!name || name.length < 2 || JUNK.has(name) || name.includes('دوستان') || name.includes('دنبال') || m <= 0) continue;
+      if (!isClean(name) || m <= 0) continue;
       byLessonMinutes[name.slice(0, 28)] = m;
     }
     const sortedEntries = Object.entries(byLessonMinutes).sort((a, b) => b[1] - a[1]).slice(0, 15);
@@ -153,7 +178,7 @@ class CommunitySync {
       distractions: Math.max(0, Math.round(Number(stats?.distractions) || 0)),
       avatar: String(settings?.parkAvatarCode || '').slice(0, 24),
       isStudying,
-      activeLesson: isStudying ? String(liveState?.activeLesson || '').slice(0, 28) : '',
+      activeLesson: isStudying && isClean(liveState?.activeLesson) ? String(liveState.activeLesson).trim().slice(0, 28) : '',
       parkSeat: (settings?.parkSeatChosen || (typeof settings?.parkSeat === 'number' && settings.parkSeat >= 0 && settings.parkSeat !== 6)) && typeof settings?.parkSeat === 'number' && settings.parkSeat >= 0 && settings.parkSeat < 10 ? Math.floor(settings.parkSeat) : -1,
       focusReport: settings?.shareFocusReport === true
         ? {

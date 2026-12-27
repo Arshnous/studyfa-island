@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="christmas">
+<html lang="fa" dir="rtl" data-theme="christmas" data-layout="bento">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,75 +11,76 @@
     <main id="island" class="island" data-mode="idle" aria-label="استادیفا آیلند">
       <!-- Ambient visual backdrop (rain / fireplace / breeze) -->
       <div class="ambient-layer" id="ambientLayer" data-kind="none" aria-hidden="true"></div>
-      <!-- Art-directed Alpine Christmas ornament layer (active ONLY on data-theme="christmas") -->
+      <!-- Nordic Snow-White Christmas Backdrop Art (sits softly BEHIND UI text!) -->
+      <div class="xmas-bg-layer" id="xmasBgLayer" aria-hidden="true">
+        <svg class="xmas-snow-crest" viewBox="0 0 880 18" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M0,0 L880,0 L880,6 Q810,14 740,5 Q660,15 580,6 Q500,13 440,7 Q370,15 300,5 Q220,14 140,6 Q70,14 0,5 Z" fill="rgba(220,236,242,0.72)"/>
+        </svg>
+        <svg class="xmas-floor-drift" viewBox="0 0 880 34" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M0,22 Q110,6 240,18 T520,16 T760,12 T880,19 L880,34 L0,34 Z" fill="rgba(210,230,222,0.62)"/>
+          <path d="M0,27 Q160,17 320,25 T660,23 T880,26 L880,34 L0,34 Z" fill="rgba(255,255,255,0.82)"/>
+        </svg>
+        <svg class="xmas-tree is-left" viewBox="0 0 96 124" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(50,36) scale(0.68)" opacity="0.62">
+            <rect x="27" y="96" width="8" height="16" rx="2" fill="#a8988a"/>
+            <polygon points="31,14 6,54 56,54" fill="#b7d4c8"/>
+            <polygon points="31,32 2,74 60,74" fill="#a0c5b6"/>
+            <polygon points="31,52 -2,98 64,98" fill="#8bb5a4"/>
+            <path d="M31,14 L21,30 Q31,34 41,30 Z" fill="#ffffff" opacity="0.9"/>
+            <path d="M18,52 L6,54 L23,49 Z M44,52 L56,54 L39,49 Z" fill="#ffffff" opacity="0.8"/>
+          </g>
+          <rect x="33" y="102" width="10" height="18" rx="2" fill="#9c8a7a" opacity="0.78"/>
+          <polygon points="38,16 14,50 62,50" fill="#84b5a2"/>
+          <polygon points="38,34 9,74 67,74" fill="#6ca18d"/>
+          <polygon points="38,54 3,104 73,104" fill="#588f7a"/>
+          <path d="M38,16 L26,33 Q38,38 50,33 Z" fill="#f8fbfa"/>
+          <path d="M23,44 Q28,49 36,46 Q45,50 54,45 L62,50 L14,50 Z" fill="#ffffff" opacity="0.9"/>
+          <path d="M18,67 Q25,73 38,69 Q49,73 59,68 L67,74 L9,74 Z" fill="#ffffff" opacity="0.9"/>
+          <path d="M12,96 Q24,102 38,98 Q52,102 65,97 L73,104 L3,104 Z" fill="#ffffff" opacity="0.88"/>
+          <circle cx="30" cy="43" r="2.7" fill="#d16070"/>
+          <circle cx="46" cy="58" r="2.9" fill="#d16070"/>
+          <circle cx="24" cy="70" r="2.6" fill="#d5b36a"/>
+          <circle cx="52" cy="84" r="3.0" fill="#c84b5c"/>
+          <circle cx="33" cy="88" r="2.5" fill="#d5b36a"/>
+          <circle cx="20" cy="94" r="2.3" fill="#e695a0"/>
+          <polygon points="38,6 40.2,11.8 46.4,12.2 41.6,15.8 43.2,21.8 38,18.4 32.8,21.8 34.4,15.8 29.6,12.2 35.8,11.8" fill="#d4b160"/>
+        </svg>
+        <svg class="xmas-tree is-right" viewBox="0 0 88 118" xmlns="http://www.w3.org/2000/svg">
+          <rect x="44" y="96" width="9" height="17" rx="2" fill="#9c8a7a" opacity="0.72"/>
+          <polygon points="48,18 25,49 71,49" fill="#9ac4b4"/>
+          <polygon points="48,36 20,73 76,73" fill="#7eaf9b"/>
+          <polygon points="48,55 15,98 81,98" fill="#689d88"/>
+          <path d="M48,18 L37,33 Q48,37 59,33 Z" fill="#f8fbfa"/>
+          <path d="M31,45 Q38,49 48,46 Q57,50 65,45 L71,49 L25,49 Z" fill="#ffffff" opacity="0.9"/>
+          <path d="M26,67 Q36,72 48,68 Q59,72 70,67 L76,73 L20,73 Z" fill="#ffffff" opacity="0.9"/>
+          <path d="M21,91 Q35,97 48,93 Q62,97 75,92 L81,98 L15,98 Z" fill="#ffffff" opacity="0.88"/>
+          <circle cx="42" cy="43" r="2.4" fill="#d16070"/>
+          <circle cx="56" cy="59" r="2.6" fill="#d5b36a"/>
+          <circle cx="35" cy="76" r="2.5" fill="#c84b5c"/>
+          <circle cx="59" cy="83" r="2.7" fill="#e695a0"/>
+          <polygon points="48,9 49.9,14 55.2,14.4 51.1,17.5 52.4,22.6 48,19.7 43.6,22.6 44.9,17.5 40.8,14.4 46.1,14" fill="#d4b160"/>
+        </svg>
+      </div>
+      <!-- Nordic Snow-White Christmas Foreground Layer (ribbon, hanging flakes & full-app snow!) -->
       <div class="xmas-layer" id="xmasLayer" aria-hidden="true">
         <div class="xmas-top-ribbon"></div>
-        <svg class="xmas-garland" viewBox="0 0 880 38" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <radialGradient id="xbGold" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="40%" stop-color="#fde047" stop-opacity="0.78"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
-            <radialGradient id="xbRuby" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff1f2"/><stop offset="42%" stop-color="#fb7185" stop-opacity="0.72"/><stop offset="100%" stop-color="#be123c" stop-opacity="0"/></radialGradient>
-            <radialGradient id="xbFrost" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="42%" stop-color="#bae6fd" stop-opacity="0.62"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></radialGradient>
-          </defs>
-          <!-- Sculpted layered alpine pine bough silhouettes (deep spruce -> evergreen -> frost tip) -->
-          <path d="M0,0 L880,0 L880,8 Q825,21 770,9 Q715,20 660,8 Q605,21 550,9 Q495,19 440,7 Q385,19 330,9 Q275,21 220,8 Q165,20 110,9 Q55,21 0,8 Z" fill="#062c22" opacity="0.88"/>
-          <path d="M0,2 Q55,17 110,6 Q165,16 220,5 Q275,17 330,6 Q385,16 440,4 Q495,16 550,6 Q605,17 660,5 Q715,16 770,6 Q825,17 880,2" fill="none" stroke="#0f5132" stroke-width="4.2" stroke-linecap="round" opacity="0.92"/>
-          <path d="M0,1.5 Q55,13 110,4 Q165,13 220,3.5 Q275,13 330,4 Q385,13 440,2.5 Q495,13 550,4 Q605,13 660,3.5 Q715,13 770,4 Q825,13 880,1.5" fill="none" stroke="#16654a" stroke-width="2.1" stroke-linecap="round" opacity="0.9"/>
-          <path d="M0,0.8 Q55,10 110,2.2 Q165,10 220,2 Q275,10 330,2.2 Q385,10 440,1.4 Q495,10 550,2.2 Q605,10 660,2 Q715,10 770,2.2 Q825,10 880,0.8" fill="none" stroke="rgba(240,253,244,0.34)" stroke-width="0.9" stroke-linecap="round"/>
-          <!-- Gossamer champagne wire draped along boughs -->
-          <path d="M12,3 Q62,19 112,7 Q166,20 220,6 Q275,20 330,7 Q385,19 440,5 Q495,19 550,7 Q605,20 660,6 Q715,20 770,7 Q822,19 868,3" fill="none" stroke="rgba(253,230,138,0.48)" stroke-width="0.8"/>
-          <!-- Delicate jewel-like pin-point fairy lights (crisp cores, soft small halos) -->
-          <g class="xb-g1"><circle cx="62" cy="14" r="5.5" fill="url(#xbGold)"/><circle cx="62" cy="14" r="1.5" fill="#fef9c3"/></g>
-          <g class="xb-g2"><circle cx="112" cy="7.5" r="5" fill="url(#xbRuby)"/><circle cx="112" cy="7.5" r="1.4" fill="#ffe4e6"/></g>
-          <g class="xb-g3"><circle cx="166" cy="14.5" r="5.2" fill="url(#xbFrost)"/><circle cx="166" cy="14.5" r="1.35" fill="#ffffff"/></g>
-          <g class="xb-g1"><circle cx="275" cy="14.5" r="5.5" fill="url(#xbGold)"/><circle cx="275" cy="14.5" r="1.5" fill="#fef9c3"/></g>
-          <g class="xb-g2"><circle cx="330" cy="7.5" r="5" fill="url(#xbRuby)"/><circle cx="330" cy="7.5" r="1.4" fill="#ffe4e6"/></g>
-          <g class="xb-g3"><circle cx="385" cy="13.5" r="5.2" fill="url(#xbGold)"/><circle cx="385" cy="13.5" r="1.4" fill="#fef08a"/></g>
-          <g class="xb-g1"><circle cx="495" cy="13.5" r="5.2" fill="url(#xbFrost)"/><circle cx="495" cy="13.5" r="1.35" fill="#ffffff"/></g>
-          <g class="xb-g2"><circle cx="550" cy="7.5" r="5" fill="url(#xbRuby)"/><circle cx="550" cy="7.5" r="1.4" fill="#ffe4e6"/></g>
-          <g class="xb-g3"><circle cx="605" cy="14.5" r="5.5" fill="url(#xbGold)"/><circle cx="605" cy="14.5" r="1.5" fill="#fef9c3"/></g>
-          <g class="xb-g1"><circle cx="715" cy="14.5" r="5.2" fill="url(#xbFrost)"/><circle cx="715" cy="14.5" r="1.35" fill="#ffffff"/></g>
-          <g class="xb-g2"><circle cx="770" cy="7.5" r="5" fill="url(#xbRuby)"/><circle cx="770" cy="7.5" r="1.4" fill="#ffe4e6"/></g>
-          <g class="xb-g3"><circle cx="822" cy="14" r="5.5" fill="url(#xbGold)"/><circle cx="822" cy="14" r="1.5" fill="#fef9c3"/></g>
-        </svg>
-        <!-- Crisp aspect-locked top crest star + corner glass baubles (zero squishing at any width!) -->
-        <svg class="xmas-crest-star" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <defs><radialGradient id="xbStarGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fffbeb" stop-opacity="0.9"/><stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/></radialGradient></defs>
-          <circle cx="12" cy="12" r="10" fill="url(#xbStarGlow)"/>
-          <path d="M12,2.5 L13.8,9.2 L20.5,11 L13.8,12.8 L12,19.5 L10.2,12.8 L3.5,11 L10.2,9.2 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="0.6"/>
-        </svg>
-        <svg class="xmas-orn-wrap is-left" viewBox="0 0 26 42" xmlns="http://www.w3.org/2000/svg">
-          <defs><radialGradient id="xbOrnRuby" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="#fecdd3"/><stop offset="30%" stop-color="#e11d48"/><stop offset="78%" stop-color="#881337"/><stop offset="100%" stop-color="#4c0519"/></radialGradient></defs>
+        <svg class="xmas-orn-wrap is-left" viewBox="0 0 28 46" xmlns="http://www.w3.org/2000/svg">
           <g class="xb-orn-a">
-            <line x1="13" y1="0" x2="13" y2="17" stroke="#fde68a" stroke-width="0.9" opacity="0.72"/>
-            <rect x="10.2" y="16" width="5.6" height="3.2" rx="1" fill="#eab308"/>
-            <line x1="10.2" y1="17.6" x2="15.8" y2="17.6" stroke="#fef9c3" stroke-width="0.6" opacity="0.75"/>
-            <circle cx="13" cy="26.5" r="7.4" fill="url(#xbOrnRuby)" stroke="rgba(254,240,138,0.28)" stroke-width="0.5"/>
-            <path d="M9.5,24.5 Q10.6,21.8 13.4,21.2" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.4" stroke-linecap="round"/>
-            <circle cx="15.2" cy="28.8" r="0.85" fill="#fef08a" opacity="0.85"/>
+            <line x1="14" y1="0" x2="14" y2="17" stroke="#c84b5c" stroke-width="0.9" opacity="0.52"/>
+            <g transform="translate(14,26)" stroke="#5b967f" stroke-width="1.35" stroke-linecap="round">
+              <path d="M0,-7.5 V7.5 M-6.5,-3.8 L6.5,3.8 M6.5,-3.8 L-6.5,3.8"/>
+              <path d="M0,-4.5 L-2,-6 M0,-4.5 L2,-6 M0,4.5 L-2,6 M0,4.5 L2,6" opacity="0.75"/>
+            </g>
+            <circle cx="14" cy="26" r="1.9" fill="#c84b5c" opacity="0.88"/>
           </g>
         </svg>
-        <svg class="xmas-orn-wrap is-right" viewBox="0 0 26 42" xmlns="http://www.w3.org/2000/svg">
-          <defs><radialGradient id="xbOrnGold" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="#fefce8"/><stop offset="34%" stop-color="#facc15"/><stop offset="80%" stop-color="#a16207"/><stop offset="100%" stop-color="#422006"/></radialGradient></defs>
+        <svg class="xmas-orn-wrap is-right" viewBox="0 0 28 42" xmlns="http://www.w3.org/2000/svg">
           <g class="xb-orn-b">
-            <line x1="13" y1="0" x2="13" y2="14" stroke="#fde68a" stroke-width="0.9" opacity="0.72"/>
-            <rect x="10.5" y="13" width="5" height="3" rx="0.9" fill="#f59e0b"/>
-            <circle cx="13" cy="23" r="6.8" fill="url(#xbOrnGold)" stroke="rgba(255,251,235,0.38)" stroke-width="0.5"/>
-            <path d="M9.8,21.2 Q10.8,18.7 13.2,18.2" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.35" stroke-linecap="round"/>
-            <path d="M13,21.5 L13.7,23.6 L15.8,24.3 L13.7,25 L13,27.1 L12.3,25 L10.2,24.3 L12.3,23.6 Z" fill="#fffbeb" opacity="0.65"/>
+            <line x1="14" y1="0" x2="14" y2="14" stroke="#5b967f" stroke-width="0.9" opacity="0.52"/>
+            <circle cx="14" cy="21" r="5.6" fill="#f7dadd" stroke="#c84b5c" stroke-width="0.9" opacity="0.92"/>
+            <circle cx="12.2" cy="19.2" r="1.3" fill="#ffffff" opacity="0.9"/>
+            <rect x="11.8" y="13.5" width="4.4" height="2.4" rx="0.7" fill="#c9a962"/>
           </g>
-        </svg>
-        <!-- Feather-light champagne botanical corner filigree framing bottom edges -->
-        <svg class="xmas-filigree is-bl" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4,4 Q4,38 42,42" fill="none" stroke="#fde68a" stroke-width="1" stroke-linecap="round"/>
-          <path d="M10,20 Q15,24 14,32 M22,36 Q24,30 30,29" fill="none" stroke="#fde68a" stroke-width="0.7" opacity="0.75"/>
-          <circle cx="14" cy="33" r="1.4" fill="#fb7185" opacity="0.85"/>
-          <circle cx="16.4" cy="35" r="1.1" fill="#fde68a" opacity="0.9"/>
-        </svg>
-        <svg class="xmas-filigree is-br" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
-          <path d="M42,4 Q42,38 4,42" fill="none" stroke="#fde68a" stroke-width="1" stroke-linecap="round"/>
-          <path d="M36,20 Q31,24 32,32 M24,36 Q22,30 16,29" fill="none" stroke="#fde68a" stroke-width="0.7" opacity="0.75"/>
-          <circle cx="32" cy="33" r="1.4" fill="#fb7185" opacity="0.85"/>
-          <circle cx="29.6" cy="35" r="1.1" fill="#fde68a" opacity="0.9"/>
         </svg>
         <div class="xmas-snow-field" id="xmasSnowField"></div>
       </div>
@@ -164,6 +165,9 @@
           </div>
           <div class="head-right">
             <button class="conn-chip" id="connChip" type="button" title="وضعیت اتصال"><i class="mini-dot"></i><span id="connText">در حال اتصال</span></button>
+            <button id="btnCmdPalette" class="ico-btn" type="button" title="فرمان سریع (Ctrl+K)">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
             <button id="btnZen" class="ico-btn" type="button" title="حالت تمرکز مطلق (Zen Mode)">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             </button>
@@ -205,274 +209,342 @@
           </button>
         </nav>
 
-        <!-- TAB 1: STUDY (Focus Ring + Breathing Glow + Refined Actions) -->
+        <!-- TAB 1: STUDY (v9.0 Widescreen Bento Command Studio) -->
         <div class="tab-pane" data-pane="study">
-          <div id="broadcastBanner" class="broadcast-banner" hidden>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-            <div class="bc-copy">
-              <strong>پیام آقای ابدی</strong>
-              <span id="broadcastText">—</span>
-            </div>
-          </div>
-          <div id="calReminderBanner" class="cal-reminder-banner" hidden>
-            <button id="calReminderOpenBtn" class="cal-rem-main" type="button">
-              <span class="cal-rem-dot" aria-hidden="true">📅</span>
-              <div class="cal-rem-copy">
-                <strong id="calReminderTitle">یادآوری تقویم</strong>
-                <span id="calReminderSub">—</span>
-              </div>
-              <span class="cal-rem-go">مشاهده ←</span>
-            </button>
-            <button id="calReminderDismissBtn" class="cal-rem-x" type="button" title="بستن امروز">×</button>
-          </div>
-          <button id="contestBanner" class="contest-banner" type="button" hidden>
-            <canvas id="cbPetCv" width="56" height="56" class="cb-pet-cv" aria-hidden="true"></canvas>
-            <div class="cb-copy">
-              <div class="cb-title-row">
-                <strong id="cbTitle">جام ۷ روزه پت آقای ابدی!</strong>
-                <span class="cb-countdown" id="cbCountdown">—</span>
-              </div>
-              <span class="cb-meta" id="cbMeta">نفر اول تا پایان مسابقه یکی از ۴ پت رو جایزه می‌گیره!</span>
-            </div>
-            <span class="cb-cta" id="cbCta">رقابت ←</span>
-          </button>
-          <button id="wolfEventBanner" class="wolf-banner" type="button" hidden>
-            <canvas id="wolfBannerCv" width="60" height="56" class="wolf-banner-cv" aria-hidden="true"></canvas>
-            <div class="cb-copy">
-              <div class="cb-title-row">
-                <strong id="wolfBannerTitle">🐺 جام ۲۴ ساعته «ولف کات کارگر»!</strong>
-                <span class="wolf-countdown" id="wolfBannerClock">—</span>
-              </div>
-              <span class="cb-meta" id="wolfBannerMeta">فقط تایمر آنلاین داخل همین برنامه حساب می‌شه (نه استادیفا!)</span>
-            </div>
-            <span class="wolf-cta">بپر تو!</span>
-          </button>
-          <div class="ring-stage" id="ringStage" data-state="idle">
-            <div class="ring-wrap">
-              <svg class="focus-ring-svg" viewBox="0 0 214 214" aria-hidden="true">
-                <defs>
-                  <linearGradient id="focusRingGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="var(--accent-deep)" />
-                    <stop offset="100%" stop-color="var(--accent-bright)" />
-                  </linearGradient>
-                  <linearGradient id="focusRingPaused" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#d97706" />
-                    <stop offset="100%" stop-color="#fde047" />
-                  </linearGradient>
-                  <linearGradient id="xmasRingGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#e11d48" />
-                    <stop offset="48%" stop-color="#f59e0b" />
-                    <stop offset="100%" stop-color="#fef08a" />
-                  </linearGradient>
-                </defs>
-                <circle class="ring-track" cx="107" cy="107" r="97" />
-                <circle class="ring-arc" id="hubRingArc" cx="107" cy="107" r="97" stroke-dasharray="609.47" stroke-dashoffset="609.47" />
-              </svg>
-              <div class="ring-center">
-                <div class="timer-kicker" id="hubStateLabel">آماده شروع مطالعه</div>
-                <div class="timer-giant" id="hubBigDigits">00:00:00</div>
-                <div class="ring-goal" id="hubGoalText">۰ از ۴ ساعت</div>
-              </div>
-            </div>
-            <!-- Tiny subtle goal bar kept cleanly beneath ring only when needed -->
-            <div class="sr-bar" aria-hidden="true"><div class="goal-fill" id="hubGoalFill"></div></div>
-          </div>
-
-          <div class="act-row" id="hubIdleActions">
-            <button id="hubStartBtn" class="btn-solid wide ico-lbl" type="button">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              <span>شروع مطالعه</span>
-            </button>
-            <button id="hubShowStudyfaBtn" class="btn-soft ico-lbl" type="button">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>
-              <span>استادیفا</span>
-            </button>
-          </div>
-          <div class="act-row tri" id="hubActiveActions" hidden>
-            <button id="hubPauseBtn" class="btn-soft ico-lbl" type="button">
-              <svg id="hubPauseIcon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
-              <span id="hubPauseLabel">مکث</span>
-            </button>
-            <button id="hubSwitchBtn" class="btn-soft ico-lbl" type="button">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-              <span>تعویض</span>
-            </button>
-            <button id="hubFinishBtn" class="btn-solid ico-lbl" type="button">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              <span>پایان</span>
-            </button>
-          </div>
-
-          <!-- Minimal League Strip -->
-          <button id="hubLeagueStrip" class="info-row" type="button">
-            <span class="info-label" id="hubLeagueLabel">لیگ هفتگی</span>
-            <span class="info-val accent" id="hubLeagueVal">در حال خواندن…</span>
-          </button>
-
-          <!-- Optional 1v1 Rival Duel Bar (shown ONLY when a rival is pinned!) -->
-          <div id="rivalBar" class="rival-bar" hidden>
-            <div class="rival-top">
-              <span class="rival-names" id="rivalNames">تو — ⇄ رقیب —</span>
-              <div class="rival-r">
-                <span class="rival-gap" id="rivalGap">—</span>
-                <button id="rivalClearBtn" class="rival-x" type="button" title="حذف رقیب">×</button>
-              </div>
-            </div>
-            <div class="rival-track"><i id="rivalFill"></i></div>
-          </div>
-
-          <!-- Voice / Command Bar -->
-          <form id="cmdForm" class="cmd-pill" autocomplete="off">
-            <input id="cmdInput" type="text" placeholder="بگو یا بنویس: «ریاضی»، «مکث»، «عوض کن به فیزیک»، «تموم»…" spellcheck="false" />
-            <button id="cmdMicBtn" class="mic-dot" type="button" title="دستور صوتی فارسی (Alt+V)">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-            </button>
-          </form>
-
-          <!-- One-time offline voice pack prompt (hidden automatically once ready!) -->
-          <div id="voiceBanner" class="voice-banner" hidden>
-            <div class="vb-top">
-              <div class="vb-copy">
-                <strong id="vbTitle">بسته صدای فارسی آفلاین (فقط ۵۷MB)</strong>
-                <span class="sub" id="vbSub">یک‌بار دانلود می‌شه، روی ویس سریع‌تر و آفلاینه و با آپدیت پاک نمی‌شه</span>
-              </div>
-              <div class="vb-actions">
-                <button id="vbBtn" class="btn-solid sm" type="button">دانلود سریع</button>
-                <button id="vbCancelBtn" class="btn-soft sm" type="button" hidden>لغو</button>
-              </div>
-            </div>
-            <div class="goal-bar" id="vbProgWrap" hidden><div class="goal-fill" id="vbProgFill"></div></div>
-            <div class="vb-foot" id="vbFoot">
-              <button id="vbSmallBtn" class="vb-link" type="button">نسخه دقیق‌تر (۱۸۱MB)</button>
-              <span>•</span>
-              <button id="vbImportBtn" class="vb-link" type="button">انتخاب فایل دستی (.bin)</button>
-            </div>
-            <span class="vb-err" id="vbErr" hidden></span>
-          </div>
-
-          <!-- Calm Quick Lessons Row -->
-          <div class="chip-strip" id="hubLessons"></div>
-          <form id="quickLessonForm" class="quick-add-row" autocomplete="off" hidden>
-            <input id="quickLessonInput" type="text" placeholder="نام درس جدید (مثلاً: زیست فصل ۵)…" spellcheck="false" />
-            <button type="submit" class="btn-solid sm">افزودن</button>
-            <button id="quickLessonCancel" type="button" class="ico-btn sm" title="بستن">×</button>
-          </form>
-        </div>
-
-        <!-- TAB 2: LEAGUE, DAILY CLASS PODIUM & FRIENDS QUICK CHEER -->
-        <div class="tab-pane scroll-pane" data-pane="league" hidden>
-          <div class="card league-card">
-            <div class="card-top">
-              <div>
-                <div class="card-kicker" id="lgTier">لیگ هفتگی</div>
-                <strong class="card-big" id="lgHeadline">در حال همگام‌سازی رتبه…</strong>
-                <span class="card-sub" id="lgSub">یک لحظه صبر کن یا روی به‌روزرسانی بزن</span>
-              </div>
-              <button id="lgRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ و دوستان">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-              </button>
-            </div>
-            <div class="goal-bar"><div class="goal-fill gold" id="lgGapBar"></div></div>
-            <div class="podium-list" id="lgPodium"></div>
-          </div>
-
-          <!-- 24-Hour Legendary «ولف کات کارگر» Exclusive Event Card -->
-          <div class="card wolf-card" id="wolfEventCard" hidden>
-            <div class="contest-head">
-              <div class="contest-title-wrap">
-                <div class="contest-kicker-row">
-                  <span class="wolf-kicker">🔥 ایونت ۲۴ ساعته آقای ابدی</span>
-                  <span class="wolf-badge">انحصاری • تک‌نسخه</span>
+          <div class="study-bento">
+            <!-- RIGHT HERO STAGE: Luxury Optical Watch Chronometer + Primary Controls -->
+            <div class="study-hero-col">
+              <div class="ring-stage" id="ringStage" data-state="idle">
+                <div class="ring-wrap">
+                  <svg class="focus-ring-svg" viewBox="0 0 214 214" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="focusRingGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="var(--accent-deep)" />
+                        <stop offset="100%" stop-color="var(--accent-bright)" />
+                      </linearGradient>
+                      <linearGradient id="focusRingPaused" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#d97706" />
+                        <stop offset="100%" stop-color="#fde047" />
+                      </linearGradient>
+                      <linearGradient id="xmasRingGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#5a9e82" />
+                        <stop offset="52%" stop-color="#d4e4dd" />
+                        <stop offset="100%" stop-color="#cf5465" />
+                      </linearGradient>
+                    </defs>
+                    <circle class="ring-outer-halo" cx="107" cy="107" r="103" />
+                    <circle class="ring-track" cx="107" cy="107" r="97" />
+                    <circle class="ring-ticks" cx="107" cy="107" r="85" />
+                    <circle class="ring-arc" id="hubRingArc" cx="107" cy="107" r="97" stroke-dasharray="609.47" stroke-dashoffset="609.47" />
+                  </svg>
+                  <div class="ring-center">
+                    <div class="timer-kicker" id="hubStateLabel">آماده شروع مطالعه</div>
+                    <div class="timer-giant" id="hubBigDigits">00:00:00</div>
+                    <div class="ring-goal" id="hubGoalText">۰ از ۴ ساعت</div>
+                  </div>
                 </div>
-                <strong class="contest-title">جام افسانه‌ای «ولف کات کارگر» 🐺</strong>
-                <span class="card-sub">از <strong>۱۲ امشب</strong> تا <strong>۱۲ شب فردا</strong> — هر کی بیشتر <strong>داخل همین برنامه</strong> درس بخونه، مدل موی لجندری رو ساعت ۱۲ شب تحویل می‌گیره!</span>
+                <div class="sr-bar" aria-hidden="true"><div class="goal-fill" id="hubGoalFill"></div></div>
               </div>
-              <div class="wolf-clock-box" id="wolfClockBox">
-                <span class="contest-clock-lbl" id="wolfClockLbl">تا شروع</span>
-                <strong class="contest-clock" id="wolfClock">—</strong>
-              </div>
-            </div>
 
-            <div class="wolf-hero">
-              <div class="wolf-preview-box">
-                <span class="wolf-rarity">افسانه‌ای ⚡</span>
-                <canvas id="wolfHeroCv" width="120" height="110" class="wolf-hero-cv"></canvas>
-                <strong>ولف کات کارگر</strong>
-              </div>
-              <div class="wolf-rules">
-                <div class="wolf-rule"><span>⏱</span><span><strong>فقط تایمر فعال داخل Studyfa Island</strong> شمرده می‌شه!</span></div>
-                <div class="wolf-rule"><span>🚫</span><span>ساعت مطالعه مستقیم از سایت استادیفا حساب <strong>نمی‌شه</strong>.</span></div>
-                <div class="wolf-rule"><span>🎁</span><span>نفر اول راس <strong>۱۲ شب فردا</strong> مدل مو رو دائمی می‌گیره!</span></div>
-                <div class="wolf-my-timer">
-                  <span>تایمر اختصاصی تو تو این ایونت:</span>
-                  <strong id="wolfMyTimer">۰۰:۰۰:۰۰</strong>
-                </div>
-              </div>
-            </div>
-
-            <div id="wolfEventBoard" class="contest-board"></div>
-            <span class="card-sub" id="wolfEventApiHint" style="font-size:9.3px;" hidden></span>
-            <button id="wolfEventClaimBtn" class="btn-solid wide contest-claim-btn" type="button" hidden>دریافت مدل موی «ولف کات کارگر»! 🐺</button>
-          </div>
-
-          <div class="card contest-card" id="contestCard">
-            <div class="contest-head">
-              <div class="contest-title-wrap">
-                <div class="contest-kicker-row">
-                  <span class="contest-kicker">🏆 جایزه ویژه آقای ابدی</span>
-                  <span class="contest-season" id="contestSeasonTag">فصل ۱</span>
-                </div>
-                <strong class="contest-title" id="contestTitle">جام ۷ روزه پت آقای ابدی</strong>
-                <span class="card-sub" id="contestSub">بیشترین مطالعه در ۷ روز ← انتخاب رایگان ۱ پت دائمی!</span>
-              </div>
-              <div class="contest-clock-box" id="contestClockBox">
-                <span class="contest-clock-lbl" id="contestClockLbl">باقی‌مانده</span>
-                <strong class="contest-clock" id="contestClock">—</strong>
-              </div>
-            </div>
-
-            <div class="contest-pets-row" id="contestPetsRow" aria-label="۴ پت جایزه مسابقه"></div>
-
-            <div class="contest-race" id="contestRaceBox" hidden>
-              <div class="contest-race-top">
-                <strong id="contestMyRank">—</strong>
-                <span id="contestPace">—</span>
-              </div>
-              <div class="contest-race-track"><i id="contestRaceFill"></i></div>
-              <div class="contest-race-sub" id="contestRaceSub">—</div>
-            </div>
-
-            <div class="contest-board" id="contestBoard"></div>
-
-            <button id="contestClaimBtn" class="btn-solid wide contest-claim-btn" type="button" hidden>🏆 انتخاب و دریافت پت قهرمانی!</button>
-          </div>
-
-          <div class="card">
-            <div class="card-top">
-              <div>
-                <div class="card-kicker">لیگ کلاسی آقای ابدی (امروز)</div>
-                <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
-              </div>
-              <div class="top-acts">
-                <button id="openPodiumBtn" class="text-link" type="button" title="ذخیره تصویر شیک ۳ نفر برتر کلاس">تصویر ۳ برتر ↗</button>
-                <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ کلاسی">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <div class="act-row" id="hubIdleActions">
+                <button id="hubStartBtn" class="btn-solid wide ico-lbl" type="button">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  <span>شروع مطالعه</span>
+                </button>
+                <button id="hubShowStudyfaBtn" class="btn-soft ico-lbl" type="button">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>
+                  <span>استادیفا</span>
                 </button>
               </div>
+              <div class="act-row tri" id="hubActiveActions" hidden>
+                <button id="hubPauseBtn" class="btn-soft ico-lbl" type="button">
+                  <svg id="hubPauseIcon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                  <span id="hubPauseLabel">مکث</span>
+                </button>
+                <button id="hubSwitchBtn" class="btn-soft ico-lbl" type="button">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  <span>تعویض</span>
+                </button>
+                <button id="hubFinishBtn" class="btn-solid ico-lbl" type="button">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span>پایان</span>
+                </button>
+              </div>
+
+              <!-- Voice / Command Bar -->
+              <form id="cmdForm" class="cmd-pill" autocomplete="off">
+                <input id="cmdInput" type="text" placeholder="بگو یا بنویس: «ریاضی»، «مکث»، «تموم»…" spellcheck="false" />
+                <button id="cmdMicBtn" class="mic-dot" type="button" title="دستور صوتی فارسی (Alt+V)">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
+              </form>
+
+              <!-- One-time offline voice pack prompt (hidden automatically once ready!) -->
+              <div id="voiceBanner" class="voice-banner" hidden>
+                <div class="vb-top">
+                  <div class="vb-copy">
+                    <strong id="vbTitle">بسته صدای فارسی آفلاین (فقط ۵۷MB)</strong>
+                    <span class="sub" id="vbSub">یک‌بار دانلود می‌شه، روی ویس سریع‌تر و آفلاینه و با آپدیت پاک نمی‌شه</span>
+                  </div>
+                  <div class="vb-actions">
+                    <button id="vbBtn" class="btn-solid sm" type="button">دانلود سریع</button>
+                    <button id="vbCancelBtn" class="btn-soft sm" type="button" hidden>لغو</button>
+                  </div>
+                </div>
+                <div class="goal-bar" id="vbProgWrap" hidden><div class="goal-fill" id="vbProgFill"></div></div>
+                <div class="vb-foot" id="vbFoot">
+                  <button id="vbSmallBtn" class="vb-link" type="button">نسخه دقیق‌تر (۱۸۱MB)</button>
+                  <span>•</span>
+                  <button id="vbImportBtn" class="vb-link" type="button">انتخاب فایل دستی (.bin)</button>
+                </div>
+                <span class="vb-err" id="vbErr" hidden></span>
+              </div>
             </div>
-            <div class="podium-list" id="dailyBoardList"></div>
-            <div id="subjectKingsBox" class="kings-wrap" hidden>
-              <div class="kings-lbl">پادشاهان درس امروز</div>
-              <div id="subjectKingsList" class="chip-strip wrap"></div>
+
+            <!-- LEFT LIVE BENTO DECK: KPIs + Smart Event Carousel + Class Top-3 Photos & Audio -->
+            <div class="study-side-col" id="bentoSideCol">
+              <!-- Bento Tile A: Today Hero KPIs -->
+              <div class="bento-tile bento-kpi-tile" id="bentoTodayCard">
+                <div class="bento-kpi-top">
+                  <div>
+                    <span class="bento-kicker">مطالعه امروز</span>
+                    <strong class="bento-big-num" id="bentoTodayVal">۰د</strong>
+                  </div>
+                  <div class="bento-kpi-badges">
+                    <span class="bento-pill tier" id="bentoTierPill">—</span>
+                    <span class="bento-pill streak" id="bentoStreakVal">🔥 ۰ روز</span>
+                  </div>
+                </div>
+                <div class="bento-goal-row">
+                  <div class="bento-goal-track"><i id="bentoGoalFill"></i></div>
+                  <span id="bentoTodayGoal">۰٪ هدف</span>
+                </div>
+              </div>
+
+              <!-- Bento Tile B: Smart Unified Carousel Dock -->
+              <div class="smart-dock" id="smartTickerDock" hidden>
+                <div class="smart-dock-stage">
+                  <div id="broadcastBanner" class="broadcast-banner" data-dock-key="broadcast" data-dock-label="اعلان" hidden>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                    <div class="bc-copy">
+                      <strong>پیام آقای ابدی</strong>
+                      <span id="broadcastText">—</span>
+                    </div>
+                  </div>
+                  <div id="calReminderBanner" class="cal-reminder-banner" data-dock-key="calendar" data-dock-label="امتحان" hidden>
+                    <button id="calReminderOpenBtn" class="cal-rem-main" type="button">
+                      <span class="cal-rem-dot" aria-hidden="true">📅</span>
+                      <div class="cal-rem-copy">
+                        <strong id="calReminderTitle">یادآوری تقویم</strong>
+                        <span id="calReminderSub">—</span>
+                      </div>
+                      <span class="cal-rem-go">مشاهده ←</span>
+                    </button>
+                    <button id="calReminderDismissBtn" class="cal-rem-x" type="button" title="بستن امروز">×</button>
+                  </div>
+                  <button id="contestBanner" class="contest-banner" data-dock-key="pet" data-dock-label="جام پت" type="button" hidden>
+                    <canvas id="cbPetCv" width="56" height="56" class="cb-pet-cv" aria-hidden="true"></canvas>
+                    <div class="cb-copy">
+                      <div class="cb-title-row">
+                        <strong id="cbTitle">جام ۷ روزه پت آقای ابدی!</strong>
+                        <span class="cb-countdown" id="cbCountdown">—</span>
+                      </div>
+                      <span class="cb-meta" id="cbMeta">نفر اول تا پایان مسابقه یکی از ۴ پت رو جایزه می‌گیره!</span>
+                    </div>
+                    <span class="cb-cta" id="cbCta">رقابت ←</span>
+                  </button>
+                  <button id="wolfEventBanner" class="wolf-banner" data-dock-key="wolf" data-dock-label="ولف‌کات" type="button" hidden>
+                    <canvas id="wolfBannerCv" width="60" height="56" class="wolf-banner-cv" aria-hidden="true"></canvas>
+                    <div class="cb-copy">
+                      <div class="cb-title-row">
+                        <strong id="wolfBannerTitle">🐺 جام ۲۴ ساعته «ولف کات کارگر»!</strong>
+                        <span class="wolf-countdown" id="wolfBannerClock">—</span>
+                      </div>
+                      <span class="cb-meta" id="wolfBannerMeta">فقط تایمر آنلاین داخل همین برنامه حساب می‌شه (نه استادیفا!)</span>
+                    </div>
+                    <span class="wolf-cta">بپر تو!</span>
+                  </button>
+                </div>
+                <div class="smart-dock-tabs" id="smartDockTabs" aria-label="سوییچ اعلان‌ها و ایونت‌ها"></div>
+              </div>
+
+              <!-- Bento Tile C: Live League Top-3 Profile Photos + Rival Duel -->
+              <div class="bento-tile bento-league-tile">
+                <button id="hubLeagueStrip" class="info-row bento-lg-head" type="button">
+                  <span class="info-label" id="hubLeagueLabel">لیگ هفتگی</span>
+                  <span class="info-val accent" id="hubLeagueVal">در حال خواندن…</span>
+                </button>
+                <div class="bento-top3-row" id="bentoTop3Row"></div>
+                <div id="rivalBar" class="rival-bar" hidden>
+                  <div class="rival-top">
+                    <span class="rival-names" id="rivalNames">تو — ⇄ رقیب —</span>
+                    <div class="rival-r">
+                      <span class="rival-gap" id="rivalGap">—</span>
+                      <button id="rivalClearBtn" class="rival-x" type="button" title="حذف رقیب">×</button>
+                    </div>
+                  </div>
+                  <div class="rival-track"><i id="rivalFill"></i></div>
+                </div>
+              </div>
+
+              <!-- Bento Tile D: Quick Lesson Switcher + Ambient Sound Mini-Player -->
+              <div class="bento-tile bento-quick-tile">
+                <div class="ambient-mini" id="ambientMiniBar" aria-label="پخش‌کننده صدای محیطی">
+                  <div class="amb-mini-btns" role="group" aria-label="انتخاب صدای محیطی">
+                    <button class="amb-mini-btn" data-minisound="none" type="button" title="بی‌صدا">🔇</button>
+                    <button class="amb-mini-btn" data-minisound="rain" type="button" title="باران">🌧️</button>
+                    <button class="amb-mini-btn" data-minisound="brown" type="button" title="نویز قهوه‌ای">🌊</button>
+                    <button class="amb-mini-btn" data-minisound="wind" type="button" title="نسیم">🍃</button>
+                    <button class="amb-mini-btn" data-minisound="fireplace" type="button" title="شومینه">🔥</button>
+                  </div>
+                  <span class="amb-mini-lbl" id="ambMiniLabel">صدا: خاموش</span>
+                  <input id="ambMiniVol" class="amb-mini-vol" type="range" min="0" max="100" value="35" aria-label="میزان صدا" />
+                </div>
+                <div class="chip-strip bento-chips" id="hubLessons"></div>
+                <form id="quickLessonForm" class="quick-add-row" autocomplete="off" hidden>
+                  <input id="quickLessonInput" type="text" placeholder="نام درس جدید (مثلاً: زیست فصل ۵)…" spellcheck="false" />
+                  <button type="submit" class="btn-solid sm">افزودن</button>
+                  <button id="quickLessonCancel" type="button" class="ico-btn sm" title="بستن">×</button>
+                </form>
+              </div>
             </div>
           </div>
+        </div>
 
-          <div class="card">
-            <div class="card-top">
-              <strong class="card-title">دوستان در حال مطالعه — تشویق سریع</strong>
-              <button id="openFriendsBtn" class="text-link" type="button">صفحه دوستان ↗</button>
+        <!-- TAB 2: LEAGUE, CHAMPIONSHIP PHOTO PODIUM & 2-COLUMN BENTO -->
+        <div class="tab-pane scroll-pane" data-pane="league" hidden>
+          <!-- Hero Full-Width Real-Photo 3-Place Podium Stage -->
+          <div class="podium-stage-card" id="leaguePodiumStage" hidden>
+            <div class="podium-stage-head">
+              <div>
+                <div class="card-kicker">سکوهای قهرمانی امروز کلاس</div>
+                <strong class="card-title" id="podiumStageTitle">برترین‌های امروز</strong>
+              </div>
+              <span class="podium-gap-pill" id="podiumGapPill">—</span>
             </div>
-            <div id="friendsList" class="friends-list"></div>
+            <div class="podium-steps" id="leaguePodiumSteps"></div>
+          </div>
+
+          <div class="league-bento-grid">
+            <!-- RIGHT: Class Leaderboard (with real profile photos!) + Weekly League + Friends -->
+            <div class="league-col">
+              <div class="card">
+                <div class="card-top">
+                  <div>
+                    <div class="card-kicker">لیگ کلاسی آقای ابدی (امروز)</div>
+                    <strong class="card-title" id="dailyRankHeadline">در حال دریافت رتبه‌بندی امروز…</strong>
+                  </div>
+                  <div class="top-acts">
+                    <button id="openPodiumBtn" class="text-link" type="button" title="ذخیره تصویر شیک ۳ نفر برتر کلاس">تصویر ۳ برتر ↗</button>
+                    <button id="dailyRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ کلاسی">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="podium-list" id="dailyBoardList"></div>
+                <div id="subjectKingsBox" class="kings-wrap" hidden>
+                  <div class="kings-lbl">پادشاهان درس امروز</div>
+                  <div id="subjectKingsList" class="chip-strip wrap"></div>
+                </div>
+              </div>
+
+              <div class="card league-card">
+                <div class="card-top">
+                  <div>
+                    <div class="card-kicker" id="lgTier">لیگ هفتگی</div>
+                    <strong class="card-big" id="lgHeadline">در حال همگام‌سازی رتبه…</strong>
+                    <span class="card-sub" id="lgSub">یک لحظه صبر کن یا روی به‌روزرسانی بزن</span>
+                  </div>
+                  <button id="lgRefreshBtn" class="ico-btn sm" type="button" title="به‌روزرسانی لیگ و دوستان">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  </button>
+                </div>
+                <div class="goal-bar"><div class="goal-fill gold" id="lgGapBar"></div></div>
+                <div class="podium-list" id="lgPodium"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-top">
+                  <strong class="card-title">دوستان در حال مطالعه — تشویق سریع</strong>
+                  <button id="openFriendsBtn" class="text-link" type="button">صفحه دوستان ↗</button>
+                </div>
+                <div id="friendsList" class="friends-list"></div>
+              </div>
+            </div>
+
+            <!-- LEFT: Exclusive Tournaments Column (Wolf Cut Kargar + 7-Day Pet Contest) -->
+            <div class="league-col">
+              <!-- 24-Hour Legendary «ولف کات کارگر» Exclusive Event Card -->
+              <div class="card wolf-card" id="wolfEventCard" hidden>
+                <div class="contest-head">
+                  <div class="contest-title-wrap">
+                    <div class="contest-kicker-row">
+                      <span class="wolf-kicker">🔥 ایونت ۲۴ ساعته آقای ابدی</span>
+                      <span class="wolf-badge">انحصاری • تک‌نسخه</span>
+                    </div>
+                    <strong class="contest-title">جام افسانه‌ای «ولف کات کارگر» 🐺</strong>
+                    <span class="card-sub">از <strong>۱۲ امشب</strong> تا <strong>۱۲ شب فردا</strong> — هر کی بیشتر <strong>داخل همین برنامه</strong> درس بخونه، مدل موی لجندری رو ساعت ۱۲ شب تحویل می‌گیره!</span>
+                  </div>
+                  <div class="wolf-clock-box" id="wolfClockBox">
+                    <span class="contest-clock-lbl" id="wolfClockLbl">تا شروع</span>
+                    <strong class="contest-clock" id="wolfClock">—</strong>
+                  </div>
+                </div>
+
+                <div class="wolf-hero">
+                  <div class="wolf-preview-box">
+                    <span class="wolf-rarity">افسانه‌ای ⚡</span>
+                    <canvas id="wolfHeroCv" width="120" height="110" class="wolf-hero-cv"></canvas>
+                    <strong>ولف کات کارگر</strong>
+                  </div>
+                  <div class="wolf-rules">
+                    <div class="wolf-rule"><span>⏱</span><span><strong>فقط تایمر فعال داخل Studyfa Island</strong> شمرده می‌شه!</span></div>
+                    <div class="wolf-rule"><span>🚫</span><span>ساعت مطالعه مستقیم از سایت استادیفا حساب <strong>نمی‌شه</strong>.</span></div>
+                    <div class="wolf-rule"><span>🎁</span><span>نفر اول راس <strong>۱۲ شب فردا</strong> مدل مو رو دائمی می‌گیره!</span></div>
+                    <div class="wolf-my-timer">
+                      <span>تایمر اختصاصی تو تو این ایونت:</span>
+                      <strong id="wolfMyTimer">۰۰:۰۰:۰۰</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="wolfEventBoard" class="contest-board"></div>
+                <span class="card-sub" id="wolfEventApiHint" style="font-size:9.3px;" hidden></span>
+                <button id="wolfEventClaimBtn" class="btn-solid wide contest-claim-btn" type="button" hidden>دریافت مدل موی «ولف کات کارگر»! 🐺</button>
+              </div>
+
+              <div class="card contest-card" id="contestCard">
+                <div class="contest-head">
+                  <div class="contest-title-wrap">
+                    <div class="contest-kicker-row">
+                      <span class="contest-kicker">🏆 جایزه ویژه آقای ابدی</span>
+                      <span class="contest-season" id="contestSeasonTag">فصل ۱</span>
+                    </div>
+                    <strong class="contest-title" id="contestTitle">جام ۷ روزه پت آقای ابدی</strong>
+                    <span class="card-sub" id="contestSub">بیشترین مطالعه در ۷ روز ← انتخاب رایگان ۱ پت دائمی!</span>
+                  </div>
+                  <div class="contest-clock-box" id="contestClockBox">
+                    <span class="contest-clock-lbl" id="contestClockLbl">باقی‌مانده</span>
+                    <strong class="contest-clock" id="contestClock">—</strong>
+                  </div>
+                </div>
+
+                <div class="contest-pets-row" id="contestPetsRow" aria-label="۴ پت جایزه مسابقه"></div>
+
+                <div class="contest-race" id="contestRaceBox" hidden>
+                  <div class="contest-race-top">
+                    <strong id="contestMyRank">—</strong>
+                    <span id="contestPace">—</span>
+                  </div>
+                  <div class="contest-race-track"><i id="contestRaceFill"></i></div>
+                  <div class="contest-race-sub" id="contestRaceSub">—</div>
+                </div>
+
+                <div class="contest-board" id="contestBoard"></div>
+
+                <button id="contestClaimBtn" class="btn-solid wide contest-claim-btn" type="button" hidden>🏆 انتخاب و دریافت پت قهرمانی!</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -634,117 +706,124 @@
           </div>
         </div>
 
-        <!-- TAB 5: IRANIAN JALALI CALENDAR (TWO-COLUMN SPLIT!) -->
+        <!-- TAB 5: IRANIAN JALALI CALENDAR (CHRONOS SPLIT WEEK-RIBBON + AGENDA) -->
         <div class="tab-pane cal-pane" data-pane="calendar" hidden>
           <div id="calUpcomingStrip" class="cal-upcoming-strip" hidden></div>
 
-          <div class="cal-toolbar">
-            <div class="park-switch cal-mode-switch" id="calViewSwitch">
-              <button class="park-sw active" data-calview="month" type="button">ماهانه</button>
-              <button class="park-sw" data-calview="agenda" type="button">۷ روز</button>
-            </div>
-            <div class="cal-filter-chips" id="calFilterChips">
-              <button class="cal-chip active" data-cfilter="all" type="button">همه</button>
-              <button class="cal-chip" data-cfilter="exam" type="button">امتحان</button>
-              <button class="cal-chip" data-cfilter="study" type="button">مطالعه</button>
-              <button class="cal-chip" data-cfilter="deadline" type="button">تکلیف</button>
-            </div>
-            <div class="cal-tb-left">
-              <input id="calSearchInput" class="cal-search" type="search" placeholder="جست‌وجو…" autocomplete="off" />
-              <button id="calOccasionsBtn" class="pk-pill active" type="button" title="نمایش/مخفی کردن تعطیلات و مناسبت‌های ایران">مناسبت‌ها</button>
-            </div>
-          </div>
-
-          <div class="cal-split">
-            <!-- RIGHT COLUMN: JALALI MONTH GRID / 7-DAY AGENDA -->
-            <div class="cal-main-col">
-              <div id="calMonthWrap" class="cal-card cal-grid-card">
-                <div class="cal-month-head">
-                  <button id="calPrevBtn" class="ico-btn sm" type="button" title="ماه قبل" aria-label="ماه قبل">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                  </button>
-                  <div class="cal-month-titles">
+          <div class="cal-split cal-chronos">
+            <!-- RIGHT RAIL: BORDERLESS MINI-MONTH + EXAM RADAR -->
+            <aside class="cal-rail">
+              <div id="calMonthWrap" class="cal-card cal-minimonth-card">
+                <div class="cal-mm-head">
+                  <div class="cal-mm-title">
                     <strong id="calMonthTitle">دی ۱۴۰۵</strong>
                     <span id="calMonthGreg">Dec 2026 – Jan 2027</span>
                   </div>
-                  <div class="cal-month-actions">
-                    <button id="calTodayBtn" class="pk-pill" type="button">امروز</button>
-                    <button id="calNextBtn" class="ico-btn sm" type="button" title="ماه بعد" aria-label="ماه بعد">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                  <div class="cal-mm-nav">
+                    <button id="calTodayBtn" class="cal-mm-today" type="button" title="برو به امروز">امروز</button>
+                    <button id="calPrevBtn" class="cal-mm-arr" type="button" title="ماه قبل" aria-label="ماه قبل">›</button>
+                    <button id="calNextBtn" class="cal-mm-arr" type="button" title="ماه بعد" aria-label="ماه بعد">‹</button>
+                  </div>
+                </div>
+                <div class="cal-weekdays" id="calWeekdays"></div>
+                <div class="cal-grid" id="calGrid"></div>
+              </div>
+
+              <div id="calRadarCard" class="cal-card cal-radar-card">
+                <div class="cal-radar-head">
+                  <strong>رادار امتحان‌ها</strong>
+                  <span id="calRadarBadge" class="cal-radar-pill">امتحان‌ها</span>
+                </div>
+                <div id="calRadarList" class="cal-radar-list"></div>
+              </div>
+            </aside>
+
+            <!-- LEFT MAIN STAGE: 7-DAY WEEK RIBBON + CHRONOS AGENDA -->
+            <section class="cal-stage">
+              <div id="calWeekRibbon" class="cal-week-ribbon" aria-label="نوار هفته"></div>
+
+              <div class="cal-card cal-agenda-stage">
+                <div class="cal-stage-head">
+                  <div class="cal-day-copy">
+                    <strong id="calDayTitle">یکشنبه ۶ دی ۱۴۰۵</strong>
+                    <div class="cal-day-sub">
+                      <span id="calDayGreg">27 Dec 2026</span>
+                      <span class="cal-dot-sep">•</span>
+                      <span id="calDayRel">امروز</span>
+                      <span id="calDayCount" class="cal-day-cnt"></span>
+                    </div>
+                  </div>
+                  <div class="cal-stage-actions">
+                    <button id="calFilterToggleBtn" class="cal-tools-btn" type="button" title="نمایش، فیلتر، جست‌وجو و مناسبت‌ها">
+                      <span id="calViewBadgeLbl">نوار هفته</span>
+                      <span class="cal-caret">▾</span>
                     </button>
                   </div>
                 </div>
 
-                <div class="cal-weekdays" id="calWeekdays"></div>
-                <div class="cal-grid" id="calGrid"></div>
-
-                <div class="cal-legend">
-                  <span class="cal-leg-item"><i class="cal-dot" style="background:#fb7185"></i>امتحان</span>
-                  <span class="cal-leg-item"><i class="cal-dot" style="background:#c084fc"></i>آزمون</span>
-                  <span class="cal-leg-item"><i class="cal-dot" style="background:#38bdf8"></i>مطالعه</span>
-                  <span class="cal-leg-item"><i class="cal-dot" style="background:#fb923c"></i>تکلیف</span>
-                  <span class="cal-leg-item"><i class="cal-dot pin"></i>آقای ابدی</span>
-                  <span class="cal-leg-heat" title="شدت رنگ خانه بر اساس ساعت مطالعه واقعی آن روز">کم <i class="h1"></i><i class="h2"></i><i class="h3"></i> زیاد</span>
+                <!-- Collapsible compact tools bar (keeps default stage serene & airy!) -->
+                <div id="calToolsBar" class="cal-tools-bar" hidden>
+                  <div class="park-switch cal-mode-switch" id="calViewSwitch">
+                    <button class="park-sw active" data-calview="month" type="button">نوار هفته</button>
+                    <button class="park-sw" data-calview="agenda" type="button">۷ روز</button>
+                  </div>
+                  <div class="cal-filter-chips" id="calFilterChips">
+                    <button class="cal-chip active" data-cfilter="all" type="button">همه</button>
+                    <button class="cal-chip" data-cfilter="exam" type="button">امتحان</button>
+                    <button class="cal-chip" data-cfilter="study" type="button">مطالعه</button>
+                    <button class="cal-chip" data-cfilter="deadline" type="button">تکلیف</button>
+                  </div>
+                  <input id="calSearchInput" class="cal-search" type="search" placeholder="جست‌وجو…" autocomplete="off" />
+                  <button id="calOccasionsBtn" class="pk-pill active" type="button" title="نمایش/مخفی کردن تعطیلات و مناسبت‌های ایران">مناسبت‌ها</button>
                 </div>
+
+                <div id="calDayLabels" class="cal-day-labels" hidden></div>
+
+                <div id="calStudyCard" class="cal-study-bars">
+                  <div class="cal-sb-tot" id="calStudyTotal">۰ دقیقه</div>
+                  <div id="calStudyLessons" class="cal-sb-items"></div>
+                </div>
+
+                <div id="calEventsList" class="cal-events-list"></div>
+
+                <div id="calAgendaWrap" class="cal-agenda-wrap" hidden>
+                  <div class="cal-ag-top">
+                    <strong>برنامه ۷ روز آینده</strong>
+                    <span class="card-sub" id="calAgendaMeta">—</span>
+                  </div>
+                  <div id="calAgendaList" class="cal-agenda-list"></div>
+                </div>
+
+                <form id="calAddForm" class="cal-composer" autocomplete="off">
+                  <div id="calAddExtras" class="cal-composer-extras" hidden>
+                    <div class="cal-type-row" id="calTypeRow">
+                      <button class="cal-type-btn active" data-ctype="exam" type="button">امتحان</button>
+                      <button class="cal-type-btn" data-ctype="mock" type="button">آزمون</button>
+                      <button class="cal-type-btn" data-ctype="study" type="button">مطالعه</button>
+                      <button class="cal-type-btn" data-ctype="deadline" type="button">تکلیف</button>
+                      <button class="cal-type-btn" data-ctype="note" type="button">یادداشت</button>
+                    </div>
+                    <div class="cal-add-meta">
+                      <select id="calLessonSel" class="cal-mini-sel" aria-label="درس">
+                        <option value="">درس (اختیاری)</option>
+                      </select>
+                      <input id="calTimeInput" class="cal-mini-in" type="time" aria-label="ساعت" />
+                      <select id="calRepeatSel" class="cal-mini-sel" aria-label="تکرار">
+                        <option value="none">یک‌بار</option>
+                        <option value="daily">هر روز (۷)</option>
+                        <option value="weekly">هفتگی (۸)</option>
+                      </select>
+                    </div>
+                    <input id="calNoteInput" class="cal-mini-in wide" type="text" maxlength="180" placeholder="توضیح یا بودجه‌بندی کوتاه (اختیاری)…" />
+                  </div>
+                  <div class="cal-composer-row">
+                    <input id="calTitleInput" type="text" maxlength="90" placeholder="+ افزودن امتحان، آزمون، برنامه مطالعه یا یادداشت…" />
+                    <button id="calEditCancelBtn" class="ico-btn sm" type="button" title="بستن" hidden>×</button>
+                    <button id="calAddSubmitBtn" class="btn-solid sm cal-composer-btn" type="submit">+ افزودن</button>
+                  </div>
+                </form>
               </div>
-
-              <div id="calAgendaWrap" class="cal-card cal-agenda-card" hidden>
-                <div class="card-top">
-                  <strong class="card-title">برنامه و امتحانات ۷ روز آینده</strong>
-                  <span class="card-sub" id="calAgendaMeta">—</span>
-                </div>
-                <div id="calAgendaList" class="cal-agenda-list"></div>
-              </div>
-            </div>
-
-            <!-- LEFT COLUMN: SELECTED DAY DRAWER + QUICK ADD -->
-            <div class="cal-drawer cal-card">
-              <div class="cal-drawer-head">
-                <div class="cal-day-copy">
-                  <strong id="calDayTitle">شنبه ۵ دی ۱۴۰۵</strong>
-                  <span id="calDayGreg">26 Dec 2026</span>
-                </div>
-                <span class="cal-day-rel" id="calDayRel">امروز</span>
-              </div>
-              <div id="calDayLabels" class="cal-day-labels" hidden></div>
-
-              <div id="calStudyCard" class="cal-study-card">
-                <div class="cal-study-top">
-                  <span>⏱ مطالعه واقعی این روز</span>
-                  <strong id="calStudyTotal">۰ دقیقه</strong>
-                </div>
-                <div id="calStudyLessons" class="cal-study-lessons"></div>
-              </div>
-
-              <div id="calEventsList" class="cal-events-list"></div>
-
-              <form id="calAddForm" class="cal-add-form" autocomplete="off">
-                <div class="cal-type-row" id="calTypeRow">
-                  <button class="cal-type-btn active" data-ctype="exam" type="button">امتحان</button>
-                  <button class="cal-type-btn" data-ctype="mock" type="button">آزمون</button>
-                  <button class="cal-type-btn" data-ctype="study" type="button">مطالعه</button>
-                  <button class="cal-type-btn" data-ctype="deadline" type="button">تکلیف</button>
-                  <button class="cal-type-btn" data-ctype="note" type="button">یادداشت</button>
-                </div>
-                <div class="cal-add-main">
-                  <input id="calTitleInput" type="text" maxlength="90" placeholder="مثلاً: امتحان دینی درس ۱ تا ۵…" />
-                  <button id="calAddSubmitBtn" class="btn-solid sm" type="submit">+ افزودن</button>
-                  <button id="calEditCancelBtn" class="ico-btn sm" type="button" title="لغو ویرایش" hidden>×</button>
-                </div>
-                <div class="cal-add-meta">
-                  <select id="calLessonSel" class="cal-mini-sel" aria-label="درس">
-                    <option value="">درس (اختیاری)</option>
-                  </select>
-                  <input id="calTimeInput" class="cal-mini-in" type="time" aria-label="ساعت" />
-                  <select id="calRepeatSel" class="cal-mini-sel" aria-label="تکرار">
-                    <option value="none">یک‌بار</option>
-                    <option value="daily">هر روز (۷)</option>
-                    <option value="weekly">هفتگی (۸)</option>
-                  </select>
-                </div>
-                <input id="calNoteInput" class="cal-mini-in wide" type="text" maxlength="180" placeholder="توضیح یا بودجه‌بندی کوتاه (اختیاری)…" />
-              </form>
-            </div>
+            </section>
           </div>
         </div>
 
@@ -972,7 +1051,7 @@
           <h2>به Studyfa Island خوش اومدی</h2>
           <p class="acad-p">دستیار مینیمال و هوشمند استادیفا — طراحی و ساخت توسط <strong>Arshnous</strong>. همین الان ظاهر مورد علاقه‌ت رو انتخاب کن:</p>
           <div class="theme-picker">
-            <button class="theme-opt theme-hero-xmas active" data-pick-theme="christmas" type="button"><span class="sw xm"></span>کریسمسی ویژه 🎄 (زمستانی و طلایی)</button>
+            <button class="theme-opt theme-hero-xmas active" data-pick-theme="christmas" type="button"><span class="sw xm"></span>زمستان سفید 🎄 (برفی و ملایم)</button>
             <button class="theme-opt" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>Obsidian</button>
             <button class="theme-opt" data-pick-theme="violet" type="button"><span class="sw vi"></span>Midnight Violet</button>
             <button class="theme-opt" data-pick-theme="amber" type="button"><span class="sw am"></span>Sunset Amber</button>
@@ -1055,9 +1134,24 @@
           </div>
 
           <div class="card">
+            <strong class="card-title">چیدمان پنجره اصلی</strong>
+            <span class="card-sub">می‌تونی هر وقت خواستی بین استودیوی جدید (پیش‌فرض) و مدل کلاسیک قبلی جابه‌جا بشی:</span>
+            <div class="layout-picker" id="layoutPicker">
+              <button class="layout-opt active" data-pick-layout="bento" type="button">
+                <strong>استودیوی جدید ✨</strong>
+                <span>عریض ۲ ستونه + نوار کناری شیشه‌ای</span>
+              </button>
+              <button class="layout-opt" data-pick-layout="classic" type="button">
+                <strong>مدل کلاسیک قبلی</strong>
+                <span>جمع‌وجور عمودی + تب‌های بالا</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
             <strong class="card-title">ظاهر، شیشه و جایگاه داینامیک آیلند</strong>
             <div class="theme-picker sm">
-              <button class="theme-opt theme-hero-xmas active" data-pick-theme="christmas" type="button"><span class="sw xm"></span>کریسمسی ویژه 🎄 (زمستانی و طلایی)</button>
+              <button class="theme-opt theme-hero-xmas active" data-pick-theme="christmas" type="button"><span class="sw xm"></span>زمستان سفید 🎄 (برفی و ملایم)</button>
               <button class="theme-opt" data-pick-theme="obsidian" type="button"><span class="sw ob"></span>Obsidian</button>
               <button class="theme-opt" data-pick-theme="violet" type="button"><span class="sw vi"></span>Violet</button>
               <button class="theme-opt" data-pick-theme="amber" type="button"><span class="sw am"></span>Amber</button>
@@ -1072,7 +1166,7 @@
             <label class="sw-row"><span>تغییر خودکار تم روز و شب</span><input id="optAutoTheme" type="checkbox" /></label>
             <div class="auto-theme-row" id="autoThemePickers" hidden>
               <label><span>روز</span><select id="optDayTheme"><option value="arctic">Pure Arctic</option><option value="sage">Sage Glass</option></select></label>
-              <label><span>شب</span><select id="optNightTheme"><option value="christmas">کریسمسی 🎄</option><option value="obsidian">Obsidian</option><option value="noir">Noir Dark</option><option value="tmnt">TMNT (Enderman)</option><option value="violet">Violet</option><option value="ocean">Ocean Blue</option><option value="rose">Sakura Rose</option><option value="amber">Amber</option><option value="cozy">Cozy</option></select></label>
+              <label><span>شب</span><select id="optNightTheme"><option value="christmas">زمستان سفید 🎄</option><option value="obsidian">Obsidian</option><option value="noir">Noir Dark</option><option value="tmnt">TMNT (Enderman)</option><option value="violet">Violet</option><option value="ocean">Ocean Blue</option><option value="rose">Sakura Rose</option><option value="amber">Amber</option><option value="cozy">Cozy</option></select></label>
             </div>
             <div class="field-row">
               <span>چرخش دوره‌ای تم</span>
@@ -1552,6 +1646,23 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Ctrl+K Command Palette (Raycast / Linear-style Quick Launcher) -->
+  <div id="cmdPaletteOverlay" class="cmd-pal-backdrop" hidden>
+    <div class="cmd-pal" role="dialog" aria-modal="true" aria-label="فرمان سریع">
+      <div class="cmd-pal-head">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cmdPaletteInput" type="text" placeholder="جستجو: اسم درس، تم، تب، کوییز یا حالت Zen…" spellcheck="false" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="cmd-pal-list" id="cmdPaletteList"></div>
+      <div class="cmd-pal-foot">
+        <span><kbd>↑↓</kbd> حرکت</span>
+        <span><kbd>Enter</kbd> اجرا</span>
+        <span><kbd>Ctrl+K</kbd> باز / بستن</span>
+      </div>
+    </div>
   </div>
   <script src="soundscapes.js"></script>
   <script src="abadi-matin-dialogues.js"></script>

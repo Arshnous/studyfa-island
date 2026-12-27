@@ -282,9 +282,12 @@ function defaultConfig() {
     onboardingDone: false,
     onboardingVersion: 0,
     lessons: ['ریاضی', 'فیزیک', 'شیمی', 'زیست', 'ادبیات', 'عربی', 'زبان انگلیسی', 'دینی'],
+    hiddenLessons: [],
+    lessonAliases: {},
     settings: {
       theme: 'christmas', // 'christmas' | 'obsidian' | 'sage' | 'cozy' | 'violet' | 'amber' | 'arctic' | ...
       seasonalThemeApplied: 'christmas-2026',
+      uiLayout: 'bento', // 'bento' (default v9.0 studio) | 'classic' (previous compact vertical layout)
       autoTheme: false,
       themeRotateMinutes: 0,
       dayTheme: 'arctic',
@@ -350,13 +353,56 @@ function saveJson(p, val) {
   fs.writeFileSync(p, JSON.stringify(val, null, 2), 'utf8');
 }
 
-const JUNK_LESSONS = new Set(['مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته', 'انتخاب موضوع', 'حالت ضبط', 'حالت تمرکز']);
+const JUNK_LESSONS = new Set([
+  'مدیریت', 'افزودن', 'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته',
+  'انتخاب موضوع', 'موضوع مطالعه', 'حالت ضبط', 'حالت تمرکز', 'تاریخچه', 'تاریخچه مطالعه',
+  'تاریخچه امروز', 'در حال مطالعه', 'در مکث', 'مکث شده', 'متوقف', 'وضعیت مطالعه',
+  'جلسه فعلی', 'جلسه مطالعه', 'مطالعه امروز', 'مطالعه فعال', 'گزارش امروز', 'گزارش مطالعه',
+  'فعالیت امروز', 'برنامه امروز', 'آمار امروز', 'آمار مطالعه', 'مجموع مطالعه', 'سهم موضوع',
+  'سهم موضوعات', 'اتاق مطالعه', 'بیرون از اتاق', 'دوستان آنلاین', 'تایمر', 'زمان سنج',
+  'بدون موضوع', 'بدون عنوان', 'سایر', 'تو', 'شما', 'کاربر',
+]);
+const JUNK_LESSON_SUBS = [
+  'دوستان', 'دنبال', 'تاریخچه', 'در حال مطالعه', 'در مکث', 'مجموع مطالعه', 'سهم موضوع',
+  'بیرون از اتاق', 'اتاق مطالعه', 'گروه های', 'پارک تمرکز', 'وضعیت مطالعه', 'جلسه فعلی',
+  'انتخاب موضوع', 'موضوع مطالعه', 'گزارش امروز', 'فعالیت امروز', 'مطالعه امروز',
+];
+function normLessonLabel(l) {
+  return String(l || '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+    .replace(/[\u200c\u200f\u200e\u064b-\u065f\u0670]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim().toLowerCase();
+}
 function isCleanLesson(l) {
   const s = String(l || '').trim();
-  if (!s || s.length < 2) return false;
-  if (JUNK_LESSONS.has(s)) return false;
-  if (s.includes('دوستان') || s.includes('دنبال')) return false;
-  return true;
+  if (!s || s.length < 2 || s.length > 48) return false;
+  const n = normLessonLabel(s);
+  if (!n || n.length < 2 || JUNK_LESSONS.has(n)) return false;
+  if (/^(تاریخچه|گزارش|وضعیت|لیست|مجموع|میانگین|نتایج|برنامه|تنظیمات|پروفایل|جزئیات|اعلان)\s/.test(n)) return false;
+  return !JUNK_LESSON_SUBS.some((sub) => n.includes(sub));
+}
+function isKnownSocialPersonName(rawName) {
+  const k = normLessonKey(rawName);
+  if (!k || k.length < 2) return false;
+  // Never reject a name that is literally one of the user's real Studyfa subjects!
+  try {
+    const srvKeys = Object.keys(socialCache.todayByLesson || {}).map(normLessonKey);
+    if (srvKeys.includes(k)) return false;
+    const cfg = loadConfig();
+    if (Array.isArray(cfg.lessons) && cfg.lessons.some((l) => isCleanLesson(l) && normLessonKey(l) === k)) return false;
+    if (cfg.community?.displayName && normLessonKey(cfg.community.displayName) === k) return true;
+  } catch { /* ignore */ }
+  if (socialCache.userName && normLessonKey(socialCache.userName) === k) return true;
+  const names = [];
+  for (const f of socialCache.friends || []) if (f?.name) names.push(f.name);
+  for (const m of socialCache.park?.members || []) if (m?.name) names.push(m.name);
+  for (const m of socialCache.group?.liveMembers || []) if (m?.name) names.push(m.name);
+  for (const m of socialCache.group?.offlineMembers || []) if (m?.name) names.push(m.name);
+  return names.some((nm) => normLessonKey(nm) === k);
 }
 
 function parseLessonsMinutes(rawText, todayMinutes = 0) {
@@ -431,6 +477,7 @@ function loadConfig() {
       themeRotateMinutes: 0,
       seasonalThemeApplied: 'christmas-2026',
     } : {}),
+    uiLayout: parsed.settings?.uiLayout === 'classic' ? 'classic' : 'bento',
     parkFriendAliases: (parsed.settings?.parkFriendAliases && typeof parsed.settings.parkFriendAliases === 'object' && !Array.isArray(parsed.settings.parkFriendAliases))
       ? parsed.settings.parkFriendAliases
       : {},
@@ -1011,6 +1058,10 @@ function handleIncomingState(next, source, opts = {}) {
     return;
   }
 
+  const rawCandLesson = String(next.activeLesson || '').trim();
+  const safeNextLesson = (isCleanLesson(rawCandLesson) && !isKnownSocialPersonName(rawCandLesson)) ? rawCandLesson : '';
+  const safePrevLesson = (isCleanLesson(liveState.activeLesson) && !isKnownSocialPersonName(liveState.activeLesson)) ? String(liveState.activeLesson).trim() : '';
+
   if (!isBg) {
     const now = Date.now();
     const dtSec = Math.min(5, Math.max(0, (now - lastTickAt) / 1000));
@@ -1019,7 +1070,7 @@ function handleIncomingState(next, source, opts = {}) {
     if (next.timerRunning && !next.timerPaused && !next.needsVerification) {
       continuousStudySec += dtSec;
       if (dtSec >= 0.8) {
-        recordStudySeconds(dtSec, next.activeLesson || 'مطالعه آزاد', false);
+        recordStudySeconds(dtSec, safeNextLesson || safePrevLesson || 'مطالعه آزاد', false);
         // Pure in-app active study time ONLY for the 24h «ولف کات کارگر» event!
         recordWolfEventSeconds(dtSec);
       }
@@ -1121,16 +1172,19 @@ function handleIncomingState(next, source, opts = {}) {
     return;
   }
 
+  const finalCandLesson = (isCleanLesson(rawCandLesson) && !isKnownSocialPersonName(rawCandLesson)) ? rawCandLesson : '';
+  const finalPrevLesson = (isCleanLesson(liveState.activeLesson) && !isKnownSocialPersonName(liveState.activeLesson)) ? String(liveState.activeLesson).trim() : '';
   const lessonChanged = Boolean(
-    next.activeLesson && liveState.activeLesson &&
-    normLessonKey(next.activeLesson) !== normLessonKey(liveState.activeLesson)
+    finalCandLesson && finalPrevLesson &&
+    normLessonKey(finalCandLesson) !== normLessonKey(finalPrevLesson)
   );
   const timerStillActive = Boolean(next.timerRunning || next.timerPaused);
+  const cleanIncomingLessons = Array.isArray(next.lessons) ? next.lessons.filter(isCleanLesson) : [];
   liveState = {
     connected: Boolean(next.connected),
     source,
     pageType: next.pageType || 'unknown',
-    lessons: Array.isArray(next.lessons) && next.lessons.length > 0 ? next.lessons : liveState.lessons,
+    lessons: cleanIncomingLessons.length > 0 ? cleanIncomingLessons : liveState.lessons,
     timerRunning: Boolean(next.timerRunning),
     timerPaused: Boolean(next.timerPaused),
     timerText: !timerStillActive
@@ -1138,7 +1192,7 @@ function handleIncomingState(next, source, opts = {}) {
       : (next.timerText && next.timerText !== '00:00:00'
         ? next.timerText
         : (!lessonChanged ? liveState.timerText : '00:00:00')),
-    activeLesson: timerStillActive ? (next.activeLesson || liveState.activeLesson) : '',
+    activeLesson: timerStillActive ? (finalCandLesson || finalPrevLesson) : '',
     needsVerification: Boolean(next.needsVerification),
   };
 
@@ -1206,13 +1260,17 @@ function handleIncomingState(next, source, opts = {}) {
 
 function mergeLessons(list) {
   const cfg = loadConfig();
-  const seen = new Set(cfg.lessons.map((l) => l.trim()));
+  const hidden = new Set((Array.isArray(cfg.hiddenLessons) ? cfg.hiddenLessons : []).map((l) => normLessonKey(l)));
+  const aliased = new Set(Object.values(cfg.lessonAliases && typeof cfg.lessonAliases === 'object' ? cfg.lessonAliases : {}).map((l) => normLessonKey(l)));
+  const seen = new Set(cfg.lessons.map((l) => normLessonKey(l)).filter(Boolean));
   let changed = false;
   for (const raw of list) {
     const clean = String(raw || '').trim();
-    if (isCleanLesson(clean) && !seen.has(clean)) {
+    const key = normLessonKey(clean);
+    // Never resurrect hidden/deleted/renamed lessons or create Arabic/Persian yeh duplicates!
+    if (isCleanLesson(clean) && key && !seen.has(key) && !hidden.has(key) && !aliased.has(key)) {
       cfg.lessons.unshift(clean);
-      seen.add(clean);
+      seen.add(key);
       changed = true;
     }
   }
@@ -1675,7 +1733,15 @@ async function executeStudyfaAction(action, payload = {}) {
       runCommunitySync(false);
     }
     const snap = await wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
-    if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
+    if (res?.ok && res.matchedLesson && isCleanLesson(res.matchedLesson)) {
+      mergeLessons([res.matchedLesson]);
+    }
+    if (snap) {
+      if (res?.ok && res.matchedLesson && (snap.timerRunning || snap.timerPaused) && !snap.activeLesson) {
+        snap.activeLesson = res.matchedLesson;
+      }
+      handleIncomingState({ ...snap, connected: true }, 'embedded');
+    }
     return res;
   } catch (err) {
     return { ok: false, message: err.message || 'خطا در اجرای دستور' };
@@ -1924,9 +1990,12 @@ ipcMain.handle('save-config', (_e, nextCfg) => {
   const merged = {
     ...prev,
     ...nextCfg,
+    hiddenLessons: Array.isArray(nextCfg?.hiddenLessons) ? nextCfg.hiddenLessons : (Array.isArray(prev.hiddenLessons) ? prev.hiddenLessons : []),
+    lessonAliases: nextCfg?.lessonAliases && typeof nextCfg.lessonAliases === 'object' ? nextCfg.lessonAliases : (prev.lessonAliases && typeof prev.lessonAliases === 'object' ? prev.lessonAliases : {}),
     settings: {
       ...prev.settings,
       ...(nextCfg?.settings || {}),
+      uiLayout: nextCfg?.settings?.uiLayout === 'classic' ? 'classic' : (nextCfg?.settings?.uiLayout === 'bento' ? 'bento' : (prev.settings.uiLayout || 'bento')),
       seasonalThemeApplied: String(nextCfg?.settings?.seasonalThemeApplied || prev.settings.seasonalThemeApplied || 'christmas-2026'),
     },
     community: {

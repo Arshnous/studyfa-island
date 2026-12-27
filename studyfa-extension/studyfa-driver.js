@@ -8,8 +8,8 @@
  *   - Only detects verification dialogs to alert the user gently.
  */
 (() => {
-  if (window.__studyfaIslandDriverVersion === '8.4.3') return;
-  window.__studyfaIslandDriverVersion = '8.4.3';
+  if (window.__studyfaIslandDriverVersion === '8.5.2') return;
+  window.__studyfaIslandDriverVersion = '8.5.2';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -102,33 +102,73 @@
     return 'other';
   }
 
-  // Known Studyfa UI/theme options that must NEVER be mistaken for lesson names!
+  // Known Studyfa UI/theme/section strings that must NEVER be mistaken for lesson names!
   const NON_LESSON_EXACT = new Set([
     'روشن کلاسیک', 'جنگل', 'تمرکز تیره', 'مطالعه شبانه', 'ساده', 'پوسته',
     'حالت روشن', 'حالت تیره', 'حالت تمرکز', 'اعلان ها', 'بستن', 'بعدا', 'فعلا نشان نده',
     'شروع', 'شروع مطالعه', 'شروع تایمر', 'مکث', 'توقف', 'ادامه', 'ادامه مطالعه',
-    'پایان', 'پایان جلسه', 'پایان مطالعه', 'اتمام', 'ثبت', 'لغو', 'انصراف', 'ذخیره',
-    'خانه', 'پلنر', 'آمار', 'هدف ها', 'فلش کارت', 'تاریخچه', 'گروه ها', 'دوستان',
+    'پایان', 'پایان جلسه', 'پایان مطالعه', 'اتمام', 'اتمام مطالعه', 'ثبت', 'ثبت جلسه', 'ثبت مطالعه',
+    'لغو', 'انصراف', 'ذخیره', 'بازگشت', 'بیشتر', 'کمتر', 'مشاهده همه', 'دیدن همه',
+    'خانه', 'پلنر', 'آمار', 'هدف ها', 'فلش کارت', 'تاریخچه', 'تاریخچه مطالعه', 'تاریخچه امروز',
+    'گروه ها', 'گروه های من', 'گروه های دیگر', 'گروه های برتر', 'دوستان', 'دوستان آنلاین',
     'پارک تمرکز', 'مشاوره من', 'دیدن طرح ها', 'خرید اشتراک ویژه', 'دریافت از مایکت',
-    'انتخاب موضوع', 'موضوع مطالعه', 'لیگ', 'همه', 'گروه', 'برنزی', 'نقره ای', 'طلایی',
-    'یاقوتی', 'زمردی', 'الماسی', 'کپی لینک', 'برنامه ریزی امروز', 'ترک پارک', 'خالی',
+    'انتخاب موضوع', 'موضوع مطالعه', 'انتخاب درس', 'موضوع', 'بدون موضوع', 'بدون عنوان',
+    'لیگ', 'همه', 'گروه', 'برنزی', 'نقره ای', 'طلایی',
+    'یاقوتی', 'زمردی', 'الماسی', 'کپی لینک', 'برنامه ریزی امروز', 'برنامه امروز', 'ترک پارک', 'خالی',
     'قبلی', 'بعدی', 'ساختن گروه', 'درخواست عضویت', 'عضو شدن', 'نتایج ماه های گذشته',
     'دوستان ۴', 'دنبال شده ها', 'دنبال کننده ها', 'ویژه', 'تنظیمات', 'پروفایل',
     'مدیریت', 'افزودن', 'ویرایش', 'حذف', 'حالت ضبط',
+    'در حال مطالعه', 'در مکث', 'مکث شده', 'متوقف', 'آنلاین', 'آفلاین', 'تو', 'شما', 'کاربر',
+    'امروز', 'دیروز', 'این هفته', 'این ماه', 'مجموع مطالعه', 'مطالعه امروز', 'مطالعه فعال',
+    'جلسه فعلی', 'جلسه مطالعه', 'وضعیت', 'وضعیت مطالعه', 'وضعیت امروز', 'گزارش امروز',
+    'گزارش مطالعه', 'فعالیت امروز', 'فعالیت ها', 'جزئیات مطالعه', 'آمار امروز', 'آمار مطالعه',
+    'اتاق مطالعه', 'بیرون از اتاق', 'تایمر', 'تایمر مطالعه', 'زمان سنج', 'مطالعه آزاد',
+    'سایر', 'نام کاربری', 'پیاپی', 'رکورد', 'هدف امروز', 'هدف روزانه', 'جایگاه شما',
+    'سهم موضوع', 'سهم موضوعات', 'مطالعه این هفته', 'بیشترین مطالعه', 'میانگین مطالعه',
   ]);
 
-  function isLikelyLesson(raw) {
+  const NON_LESSON_SUBSTRINGS = [
+    'استادیفا', 'studyfa', 'تخفیف', 'سکه', 'دوستان', 'دنبال',
+    'ساعت', 'دقیقه', 'ثانیه', 'مایکت', 'پیاپی', 'رتبه', 'لیگ',
+    'اشتراك', 'اشتراک', 'تومان', 'یلدا', 'مشاوره', 'هوش مصنوعی',
+    'تاریخچه', 'در حال مطالعه', 'در مکث', 'مجموع مطالعه', 'سهم موضوع',
+    'بیرون از اتاق', 'اتاق مطالعه', 'گروه های', 'پارک تمرکز', 'ترک پارک',
+    'کپی لینک', 'وضعیت مطالعه', 'جلسه فعلی', 'انتخاب موضوع', 'موضوع مطالعه',
+    'مطالعه امروز', 'گزارش امروز', 'فعالیت امروز', 'برنامه امروز', 'هدف روزانه',
+    'پایان مطالعه', 'پایان جلسه', 'شروع مطالعه', 'ادامه مطالعه', 'ثبت جلسه',
+    'هنوز اینجایی', 'هنوز هستی', 'تایید حضور', 'ورود به حساب', 'خوش برگشتی',
+  ];
+
+  function collectVisiblePeopleNormSet() {
+    const out = new Set();
+    const sels = [
+      '.person-row strong bdi', '.person-row strong',
+      '.fp-stage .fp-label .fp-name', '.fp-seat-picker .fp-bench button bdi',
+    ];
+    for (const el of document.querySelectorAll(sels.join(','))) {
+      const n = normalizeFa(el.textContent || '');
+      if (n && n.length >= 2 && n !== 'تو' && n !== 'شما' && n !== 'خالی') out.add(n);
+    }
+    for (const btn of document.querySelectorAll('button[aria-label*="برای"]')) {
+      const m = (btn.getAttribute('aria-label') || '').match(/برای\s+(.+)$/);
+      const n = m ? normalizeFa(m[1]) : '';
+      if (n && n.length >= 2) out.add(n);
+    }
+    return out;
+  }
+
+  function isLikelyLesson(raw, peopleSet = null) {
     const label = clean(raw);
-    if (!label || label.length < 2 || label.length > 34) return false;
+    if (!label || label.length < 2 || label.length > 48) return false;
     const norm = normalizeFa(label);
     if (!norm || norm.length < 2) return false;
     if (NON_LESSON_EXACT.has(norm)) return false;
+    if (peopleSet && peopleSet.has(norm)) return false;
     if (/^\d[\d:\s/·-]*$/.test(norm)) return false;
-    if (norm.includes('استادیفا') || norm.includes('studyfa') || norm.includes('تخفیف') || norm.includes('سکه')) return false;
-    if (norm.includes('دوستان') || norm.includes('دنبال')) return false;
-    if (norm.includes('ساعت') || norm.includes('دقیقه') || norm.includes('ثانیه') || norm.includes('مایکت')) return false;
-    if (norm.includes('پیاپی') || norm.includes('رتبه') || norm.includes('لیگ') || norm.includes('اشتراك') || norm.includes('اشتراک')) return false;
-    if (norm.includes('تومان') || norm.includes('یلدا') || norm.includes('مشاوره') || norm.includes('هوش مصنوعی')) return false;
+    if (/^(تاریخچه|گزارش|وضعیت|لیست|مجموع|میانگین|نتایج|برنامه|تنظیمات|پروفایل|جزئیات|اعلان)\s/.test(norm)) return false;
+    for (const sub of NON_LESSON_SUBSTRINGS) {
+      if (norm.includes(sub)) return false;
+    }
     return true;
   }
 
@@ -156,6 +196,17 @@
     return dp[m][n];
   }
 
+  const LESSON_SYNONYMS = [
+    ['دینی', 'دین و زندگی', 'معارف'],
+    ['زبان', 'زبان انگلیسی', 'انگلیسی'],
+    ['فارسی', 'ادبیات', 'ادبیات فارسی'],
+    ['زیست', 'زیست شناسی'],
+  ];
+
+  function extractNumbersKey(norm) {
+    return (String(norm || '').match(/\d+/g) || []).join(',');
+  }
+
   function simScore(queryRaw, candRaw) {
     const q = normalizeFa(queryRaw);
     const c = normalizeFa(candRaw);
@@ -164,8 +215,27 @@
     const pq = faPhonetic(q);
     const pc = faPhonetic(c);
     if (pq && pq === pc) return 96;
-    if (c.startsWith(q) || q.startsWith(c) || pc.startsWith(pq) || pq.startsWith(pc)) return 88;
-    if (c.includes(q) || q.includes(c) || pc.includes(pq) || pq.includes(pc)) return 78;
+
+    // Never match "ریاضی ۲" onto "ریاضی ۱" (or any differing grade/part numbers)!
+    const qNums = extractNumbersKey(q);
+    const cNums = extractNumbersKey(c);
+    if (qNums && cNums && qNums !== cNums) return 0;
+
+    // Safe synonym equivalence (e.g. "دینی" <-> "دین و زندگی", "زبان" <-> "زبان انگلیسی")
+    for (const group of LESSON_SYNONYMS) {
+      const gn = group.map(normalizeFa);
+      if (gn.includes(q) && gn.includes(c)) return 92;
+      if (gn.some((g) => q === g) && gn.some((g) => c.startsWith(g) || c === g)) return 86;
+      if (gn.some((g) => c === g) && gn.some((g) => q.startsWith(g) || q === g)) return 84;
+    }
+
+    if (qNums && !cNums) return 0; // Asking for "فیزیک ۲" must not silently start generic "فیزیک"
+    if (c.startsWith(q) || q.startsWith(c) || pc.startsWith(pq) || pq.startsWith(pc)) {
+      return 88 - (cNums && !qNums ? 6 : 0);
+    }
+    if (c.includes(q) || q.includes(c) || pc.includes(pq) || pq.includes(pc)) {
+      return 78 - (cNums && !qNums ? 6 : 0);
+    }
     const qt = pq.split(' ').filter(Boolean);
     const ct = pc.split(' ').filter(Boolean);
     let hits = 0;
@@ -175,7 +245,7 @@
     if (hits > 0) return 48 + Math.round((hits / Math.max(qt.length, ct.length)) * 30);
     const dist = levenshtein(pq.replace(/\s+/g, ''), pc.replace(/\s+/g, ''));
     const ratio = 1 - dist / Math.max(pq.length, pc.length);
-    return ratio >= 0.62 ? Math.round(ratio * 78) : 0;
+    return ratio >= 0.65 ? Math.round(ratio * 78) : 0;
   }
 
   const getBtnLabel = (btn) =>
@@ -234,20 +304,22 @@
   // -------------------------------------------------------------------------
   function parseActiveTimerState() {
     const pageType = detectPageType();
+    const peopleSet = collectVisiblePeopleNormSet();
     let timerText = '';
     let activeLesson = '';
     let timerRunning = false;
     let timerPaused = false;
 
-    // 1. Global floating timer bar present on /leaderboard, /friends, /park, /groups!
+    // 1. Global floating timer bar present on /leaderboard, /friends, /park, /groups, /statistics, /planner (and sometimes /app)!
     // Real HTML: <a class="active-timer-indicator" aria-label="در مکث (ریاضی)؛ بازگشت..."><span>در مکث</span><strong>00:04</strong></a>
     const indicator = document.querySelector('a.active-timer-indicator');
     const wrap = document.querySelector('.active-timer-wrap');
     if ((indicator && isVisible(indicator)) || (wrap && isVisible(wrap))) {
       const aria = indicator?.getAttribute('aria-label') || '';
-      const lessonInParen = aria.match(/\(([^)]+)\)/);
-      if (lessonInParen && lessonInParen[1]) {
-        activeLesson = clean(lessonInParen[1]);
+      const lessonMatches = Array.from(aria.matchAll(/\(([^()]+)\)/g));
+      for (const m of lessonMatches) {
+        const cand = clean(m[1]);
+        if (isLikelyLesson(cand, peopleSet)) { activeLesson = cand; break; }
       }
       const strong = (indicator || wrap).querySelector('strong');
       const rawTxt = clean((strong?.textContent || '') + ' ' + (wrap?.innerText || indicator?.innerText || ''));
@@ -263,11 +335,45 @@
       }
     }
 
-    // 2. Real /app and /timer main study card lines
-    const main = document.querySelector('main') || document.body;
-    const lines = (main.innerText || '').split('\n').map(clean).filter(Boolean);
+    // 2. Authoritative button-based override on /app and /timer ONLY (never mistake friends/group buttons!)
+    const isTimerCapablePage = pageType === 'app' || pageType === 'timer';
+    const pauseBtn = isTimerCapablePage ? findButton((l) => (l === 'مکث' || l === 'pause' ? 100 : 0)) : null;
+    const resumeBtn = isTimerCapablePage ? findButton((l) => (l === 'ادامه' || l === 'ادامه مطالعه' || l === 'resume' ? 100 : 0)) : null;
+    if (pauseBtn && !resumeBtn) { timerRunning = true; timerPaused = false; }
+    else if (resumeBtn && !pauseBtn) { timerRunning = false; timerPaused = true; }
+    const activeBtn = (pauseBtn && !resumeBtn) ? pauseBtn : (resumeBtn && !pauseBtn) ? resumeBtn : null;
 
-    if (!timerText || timerText === '00:00:00' || !activeLesson || (!timerRunning && !timerPaused)) {
+    // 3. Strictly scoped active timer card parsing ONLY on /app and /timer!
+    // NEVER scan full main.innerText on /friends, /leaderboard, /park, /groups, /statistics, /planner!
+    // (Otherwise a friend's card "FriendName / در حال مطالعه / 01:23:45" or "تاریخچهٔ مطالعه" hijacks activeLesson!)
+    const main = document.querySelector('main') || document.body;
+    const isUnsafeContainer = (el) => {
+      if (!el || el === document.body) return true;
+      if (el.querySelector('.person-row, .fp-stage, .fp-park, .fp-directory, .room-clock, ul.distribution-list')) return true;
+      const hTxt = normalizeFa(Array.from(el.querySelectorAll('h1,h2,h3')).map((h) => h.innerText || '').join(' '));
+      if (hTxt.includes('تاریخچه') || hTxt.includes('دوستان') || hTxt.includes('گروه های') || hTxt.includes('پارک تمرکز')) return true;
+      return false;
+    };
+    let scopedEl = null;
+    if (isTimerCapablePage && activeBtn) {
+      let cur = activeBtn.parentElement;
+      for (let step = 0; step < 5 && cur && cur !== main && cur !== document.body; step++) {
+        if (isUnsafeContainer(cur)) break;
+        const txt = normalizeFa(cur.innerText || '');
+        const linesCount = (cur.innerText || '').split('\n').map(clean).filter(Boolean).length;
+        if (linesCount > 14) break;
+        if (txt.includes('در حال مطالعه') || txt.includes('در مکث') || /\d{1,2}\s*:\s*\d{2}/.test(toEn(cur.innerText || ''))) {
+          scopedEl = cur;
+          if (linesCount >= 3) break;
+        }
+        cur = cur.parentElement;
+      }
+      if (!scopedEl && activeBtn.parentElement && !isUnsafeContainer(activeBtn.parentElement)) {
+        scopedEl = activeBtn.parentElement;
+      }
+    }
+
+    const extractFromLines = (lines) => {
       for (let i = 0; i < lines.length; i++) {
         const ln = lines[i];
         const norm = normalizeFa(ln);
@@ -276,10 +382,14 @@
           (/^در حال مطالعه(\s|$)/.test(norm) && !/نفر|دوست|اعضا|افراد|کاربر|آنلاین/.test(norm));
         const isPausedLine = norm === 'در مکث' || norm === 'متوقف' || norm === 'مکث شده';
         if (isRunningLine || isPausedLine) {
-          if (!activeLesson && i > 0 && isLikelyLesson(lines[i - 1])) {
-            activeLesson = lines[i - 1];
+          if (!activeLesson) {
+            for (const candIdx of [i - 1, i - 2]) {
+              if (candIdx >= 0 && isLikelyLesson(lines[candIdx], peopleSet)) {
+                activeLesson = lines[candIdx];
+                break;
+              }
+            }
           }
-          // Check nearby lines (+1, +2, -1) and prefer a non-zero clock over placeholder 00:00:00
           for (const offset of [1, 2, -1]) {
             const idx = i + offset;
             if (idx < 0 || idx >= lines.length) continue;
@@ -289,37 +399,73 @@
               if (ft !== '00:00:00') break;
             }
           }
-          if (isRunningLine) { timerRunning = true; timerPaused = false; }
-          else { timerRunning = false; timerPaused = true; }
+          if (!pauseBtn && !resumeBtn) {
+            if (isRunningLine) { timerRunning = true; timerPaused = false; }
+            else { timerRunning = false; timerPaused = true; }
+          }
           break;
         }
       }
+    };
+
+    if (scopedEl && (!timerText || timerText === '00:00:00' || !activeLesson || (!timerRunning && !timerPaused))) {
+      const cardLines = (scopedEl.innerText || '').split('\n').map(clean).filter(Boolean);
+      extractFromLines(cardLines);
+      if (!activeLesson) {
+        // Prefer an explicit heading/badge inside the timer card itself
+        for (const el of scopedEl.querySelectorAll('h1, h2, h3, strong, [class*="subject"], [class*="topic"], [class*="lesson"]')) {
+          if (!isVisible(el) || el.closest('button, a')) continue;
+          const cand = clean(el.innerText || el.textContent || '');
+          if (isLikelyLesson(cand, peopleSet)) { activeLesson = cand; break; }
+        }
+      }
+    } else if (isTimerCapablePage && !activeBtn && (!timerText || timerText === '00:00:00' || !activeLesson)) {
+      // Fallback ONLY for direct non-history timer blocks on /app or /timer (strictly excludes friend rows & history!)
+      const safeSections = Array.from(main.querySelectorAll('section, article, [class*="timer"], [class*="session"]'))
+        .filter((el) => isVisible(el) && !el.closest('nav, header, footer, aside, [role="dialog"], [role="alertdialog"], .presence-card, .person-row, .fp-park, .fp-stage, .fp-directory') && !isUnsafeContainer(el));
+      for (const sec of safeSections) {
+        const secLines = (sec.innerText || '').split('\n').map(clean).filter(Boolean);
+        if (secLines.length === 0 || secLines.length > 16) continue;
+        const secNorm = normalizeFa(secLines.join(' '));
+        if (!secNorm.includes('در حال مطالعه') && !secNorm.includes('در مکث')) continue;
+        if (secNorm.includes('تاریخچه') || secNorm.includes('دوستان')) continue;
+        extractFromLines(secLines);
+        if (activeLesson || (timerText && timerText !== '00:00:00')) break;
+      }
     }
 
-    // 3. Authoritative button-based override (always right even if scrolled!)
-    const hasPauseBtn = Boolean(findButton((l) => (l === 'مکث' || l === 'pause' ? 100 : 0)));
-    const hasResumeBtn = Boolean(findButton((l) => (l === 'ادامه' || l === 'ادامه مطالعه' || l === 'resume' ? 100 : 0)));
-    if (hasPauseBtn && !hasResumeBtn) { timerRunning = true; timerPaused = false; }
-    else if (hasResumeBtn && !hasPauseBtn) { timerRunning = false; timerPaused = true; }
+    // 3B. On /timer, if still missing activeLesson while running/paused, check the selected <option> in the subject dropdown!
+    if ((timerRunning || timerPaused) && !activeLesson && pageType === 'timer') {
+      const sel = findSubjectSelect();
+      const optLbl = sel && sel.selectedIndex >= 0 ? clean(sel.options[sel.selectedIndex]?.textContent || '') : '';
+      if (isLikelyLesson(optLbl, peopleSet)) activeLesson = optLbl;
+    }
 
-    // 3B. Fallback DOM timer clock scan when active (STRICTLY skips .presence-card/.presence-backdrop for fair-play!)
-    if ((timerRunning || timerPaused) && (!timerText || timerText === '00:00:00')) {
-      const clockEls = main.querySelectorAll('[role="timer"], time, [class*="timer"], [class*="clock"], [class*="elapsed"]');
+    // 3C. Fallback DOM timer clock scan strictly inside scopedEl or safe /app|/timer clocks (never .person-row or .presence-card!)
+    if ((timerRunning || timerPaused) && (!timerText || timerText === '00:00:00') && isTimerCapablePage) {
+      const clockRoot = scopedEl || main;
+      const clockEls = clockRoot.querySelectorAll('[role="timer"], time, [class*="timer"], [class*="clock"], [class*="elapsed"]');
       for (const el of clockEls) {
-        if (!isVisible(el) || el.closest('.presence-card, .presence-backdrop')) continue;
+        if (!isVisible(el) || el.closest('.presence-card, .presence-backdrop, .person-row, .fp-stage, .fp-park, [class*="history"]')) continue;
         const rawEl = clean(el.textContent || '');
         if (!rawEl || rawEl.length > 24) continue;
         const ft = formatTimerReadout(rawEl);
         if (ft && ft !== '00:00:00') { timerText = ft; break; }
       }
       if (!timerText || timerText === '00:00:00') {
-        for (const ln of lines) {
+        const searchLines = scopedEl ? (scopedEl.innerText || '').split('\n').map(clean).filter(Boolean) : [];
+        for (const ln of searchLines) {
           if (/^[0-9۰-۹٠-٩]{1,2}\s*:\s*[0-9۰-۹٠-٩]{2}(?:\s*:\s*[0-9۰-۹٠-٩]{2})?$/.test(ln)) {
             const ft = formatTimerReadout(ln);
             if (ft && ft !== '00:00:00') { timerText = ft; break; }
           }
         }
       }
+    }
+
+    // Final safety scrub: never return a junk label or visible friend name!
+    if (activeLesson && !isLikelyLesson(activeLesson, peopleSet)) {
+      activeLesson = '';
     }
 
     if (timerText && timerText !== lastTimerText) {
@@ -588,21 +734,53 @@
   }
 
   // -------------------------------------------------------------------------
-  // Real /timer Subject <select> (STRICTLY excludes Theme/پوسته <select>!)
+  // Real /timer Subject <select> (STRICTLY excludes Theme/Mode/Sound <select>!)
   // -------------------------------------------------------------------------
+  function getSelectLabelOnly(sel) {
+    let labelOnly = '';
+    const wrapLabel = sel.closest('label');
+    if (wrapLabel) {
+      const clone = wrapLabel.cloneNode(true);
+      clone.querySelectorAll('select, option').forEach((n) => n.remove());
+      labelOnly += ' ' + (clone.textContent || '');
+    }
+    if (sel.id) {
+      const forLbl = document.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+      if (forLbl) labelOnly += ' ' + (forLbl.textContent || '');
+    }
+    labelOnly += ` ${sel.getAttribute('aria-label') || ''} ${sel.getAttribute('name') || ''} ${sel.id || ''}`;
+    return normalizeFa(labelOnly);
+  }
+
   function findSubjectSelect() {
+    let fallback = null;
     for (const sel of document.querySelectorAll('select')) {
       if (!isVisible(sel)) continue;
+      if (sel.closest('header, nav, footer, [role="alertdialog"], .presence-card')) continue;
       const optTexts = Array.from(sel.options).map((o) => normalizeFa(o.textContent));
-      if (optTexts.includes('روشن کلاسیک') || optTexts.includes('تمرکز تیره') || optTexts.includes('مطالعه شبانه')) {
-        continue; // Theme selector — skip!
+      const lblText = getSelectLabelOnly(sel);
+      // Skip theme/mode/pomodoro/sound/sort selects cleanly (never match subject option text like "زبان انگلیسی"!)
+      if (
+        optTexts.includes('روشن کلاسیک') || optTexts.includes('تمرکز تیره') || optTexts.includes('مطالعه شبانه') ||
+        optTexts.includes('پومودورو') || optTexts.includes('کرنومتر') || optTexts.includes('شمارش معکوس') ||
+        /(^|\s)(پوسته|حالت تایمر|حالت|theme|mode|sort|مرتب سازی|صدا|sound|language|زبان برنامه)(\s|$)/.test(lblText)
+      ) {
+        continue;
       }
-      const lblText = normalizeFa(sel.closest('label')?.innerText || '');
-      if (lblText.includes('موضوع مطالعه') || optTexts.includes('انتخاب موضوع') || sel.classList.contains('input')) {
+      // Pass 1: authoritative subject/topic selector
+      if (
+        lblText.includes('موضوع مطالعه') || lblText.includes('موضوع') || lblText.includes('درس') ||
+        /subject|topic|lesson/.test(lblText) ||
+        optTexts.some((t) => t === 'انتخاب موضوع' || t === 'انتخاب درس' || t.includes('موضوع را انتخاب'))
+      ) {
         return sel;
       }
+      // Pass 2: fallback only if it looks like an input select with real subject options
+      if (!fallback && sel.classList.contains('input') && optTexts.some((t) => isLikelyLesson(t))) {
+        fallback = sel;
+      }
     }
-    return null;
+    return fallback;
   }
 
   function getRealSubjectOptions() {
@@ -614,28 +792,45 @@
   }
 
   function setNativeSelectValue(sel, value) {
+    const prevValue = sel.value;
+    const targetVal = String(value);
     const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
-    if (setter) setter.call(sel, value);
-    else sel.value = value;
+    if (setter) setter.call(sel, targetVal);
+    else sel.value = targetVal;
+    // Reset React 16/18/19 internal _valueTracker so controlled onChange ALWAYS fires!
+    if (sel._valueTracker && typeof sel._valueTracker.setValue === 'function') {
+      sel._valueTracker.setValue(prevValue === targetVal ? '' : prevValue);
+    }
     sel.dispatchEvent(new Event('input', { bubbles: true }));
     sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (String(sel.value) !== targetVal) {
+      const opt = Array.from(sel.options).find((o) => String(o.value) === targetVal);
+      if (opt) {
+        opt.selected = true;
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
   }
 
   function collectLessonButtons() {
     const items = [];
     const seen = new Set();
-    // 1. Real Studyfa native <select class="input"> options FIRST!
+    // 1. Real Studyfa native <select> options FIRST (never reject a user's real Studyfa subject option!)
     const sel = findSubjectSelect();
     if (sel) {
       for (const opt of Array.from(sel.options)) {
         const lbl = clean(opt.textContent);
-        if (!opt.value || !isLikelyLesson(lbl)) continue;
         const norm = normalizeFa(lbl);
+        if (!opt.value || !lbl || !norm) continue;
+        if (opt.disabled) continue;
+        if (['انتخاب موضوع', 'انتخاب درس', 'بدون موضوع', 'بدون عنوان'].includes(norm)) continue;
+        if (NON_LESSON_EXACT.has(norm) && !isLikelyLesson(lbl)) continue;
         if (seen.has(norm)) continue;
         seen.add(norm);
         items.push({ label: lbl, kind: 'select-option', select: sel, value: opt.value });
       }
-      return items;
+      if (items.length > 0) return items;
     }
     // 2. Fallback: custom listbox/options
     const selectors = ['[role="option"]', '[role="radio"]', '[role="listbox"] button'];
@@ -665,15 +860,15 @@
     return null;
   }
 
-  async function waitForSubjectsLoaded(timeoutMs = 8500) {
+  async function waitForSubjectsLoaded(timeoutMs = 8500, opts = {}) {
     const end = Date.now() + timeoutMs;
-    const settleUntil = Date.now() + 1900; // Wait past Studyfa's transient empty stopped-form mount (~1.2s)
+    const settleUntil = Date.now() + (opts.skipSettle ? 300 : 1400);
     while (Date.now() < end) {
       const st = parseActiveTimerState();
-      if (st.timerRunning || st.timerPaused) return { state: st, items: [] };
+      if (!opts.ignoreActiveState && (st.timerRunning || st.timerPaused)) return { state: st, items: [] };
       const items = collectLessonButtons();
       if (items.length > 0 && Date.now() >= settleUntil) return { state: st, items };
-      await sleep(250);
+      await sleep(220);
     }
     return { state: parseActiveTimerState(), items: collectLessonButtons() };
   }
@@ -688,15 +883,15 @@
     return null;
   }
 
-  async function selectSubject(lessonName) {
-    let { items } = await waitForSubjectsLoaded(7500);
+  async function selectSubject(lessonName, opts = {}) {
+    let { items } = await waitForSubjectsLoaded(7500, opts);
     const pick = (list) => {
       let best = null; let max = 0;
       for (const it of list) {
         const s = simScore(lessonName, it.label);
         if (s > max) { max = s; best = it; }
       }
-      return max >= 55 ? best : null;
+      return max >= 58 ? best : null;
     };
 
     let match = pick(items);
@@ -704,15 +899,25 @@
       const trigger = findSubjectDropdownTrigger();
       if (trigger && trigger.tagName !== 'SELECT') {
         trigger.click();
-        await sleep(380);
+        await sleep(420);
         items = collectLessonButtons();
+        match = pick(items);
+      } else if (!items.length) {
+        // Retry once after brief SPA re-mount delay
+        await sleep(500);
+        const retry = await waitForSubjectsLoaded(3500, { ignoreActiveState: true, skipSettle: true });
+        items = retry.items;
         match = pick(items);
       }
     }
     if (match) {
       if (match.kind === 'select-option') {
         setNativeSelectValue(match.select, match.value);
-        await sleep(450);
+        await sleep(420);
+        if (String(match.select.value) !== String(match.value)) {
+          setNativeSelectValue(match.select, match.value);
+          await sleep(260);
+        }
       } else {
         match.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         await sleep(100);
@@ -1317,6 +1522,18 @@
       const targetLesson = clean(cmd.lesson);
       if (!targetLesson) return { id, ok: false, status: 'missing_lesson', message: 'اسم درس جدید رو انتخاب کن' };
       const before = parseActiveTimerState();
+      // Switching to the SAME active lesson: never kill the session!
+      if (before.timerRunning && before.activeLesson && simScore(targetLesson, before.activeLesson) >= 84) {
+        return { id, ok: true, status: 'already_running', matchedLesson: before.activeLesson, ...snapshot(), message: `همین الان در حال مطالعه «${before.activeLesson}» هستی` };
+      }
+      if (before.timerPaused && before.activeLesson && simScore(targetLesson, before.activeLesson) >= 84) {
+        const rb = await waitForEnabledStartButton(3000);
+        if (rb) {
+          rb.click();
+          await waitForState((s) => s.timerRunning, 4500);
+          return { id, ok: true, status: 'resumed', matchedLesson: before.activeLesson, ...snapshot(), message: `ادامه مطالعه «${before.activeLesson}» شروع شد` };
+        }
+      }
       if (before.timerRunning || before.timerPaused) {
         if (!cmd.finishPrevious) {
           return {
@@ -1327,16 +1544,17 @@
             message: 'توی استادیفا برای تعویض درس باید اول جلسه فعلی پایان داده بشه — تیک «اول جلسه قبلی پایان و ثبت بشه» رو بزن',
           };
         }
-        const stopBtn = findButton((l) => (l === 'پایان مطالعه' || l === 'پایان جلسه' || l === 'پایان' ? 100 : 0));
+        const stopBtn = findButton((l) => (l === 'پایان مطالعه' || l === 'پایان جلسه' || l === 'پایان' || l === 'اتمام مطالعه' ? 100 : 0));
         if (!stopBtn) {
           return { id, ok: false, status: 'finish_not_found', ...snapshot(), message: 'دکمه پایان جلسه قبلی پیدا نشد' };
         }
         stopBtn.click();
-        await sleep(450);
+        await sleep(500);
         await maybeConfirmSimpleFinishDialog();
-        await waitForState((s) => !s.timerRunning && !s.timerPaused, 5000);
+        await waitForState((s) => !s.timerRunning && !s.timerPaused, 5500);
+        await sleep(300);
       }
-      const sel = await selectSubject(targetLesson);
+      const sel = await selectSubject(targetLesson, { ignoreActiveState: true, skipSettle: true });
       if (!sel.matched) {
         return { id, ok: false, status: 'subject_not_found', lessons: sel.lessons, ...snapshot(), message: `درس «${targetLesson}» توی استادیفا پیدا نشد` };
       }
@@ -1348,7 +1566,7 @@
       await waitForState((s) => s.timerRunning, 5500);
       const after = snapshot();
       if (!after.timerRunning) {
-        return { id, ok: false, status: 'start_failed', matchedLesson: sel.matched, ...after, message: `درس به «${sel.matched}» عوض شد ولی تایمر روشن نشد` };
+        return { id, ok: false, status: 'start_failed', matchedLesson: sel.matched, ...snapshot(), message: `درس به «${sel.matched}» عوض شد ولی تایمر روشن نشد` };
       }
       const msg = `درس به «${sel.matched}» عوض شد و شروع شد`;
       showToast(msg, 'ok');
@@ -1358,5 +1576,5 @@
     return { id, ok: false, status: 'unknown_action', message: 'دستور ناشناخته' };
   }
 
-  window.__studyfaIslandDriver = { version: '8.4.3', snapshot, runAction, showToast };
+  window.__studyfaIslandDriver = { version: '8.5.2', snapshot, runAction, showToast };
 })();
