@@ -199,6 +199,108 @@ const tasksPath = () => path.join(app.getPath('userData'), 'tasks.json');
 const quizPath = () => path.join(app.getPath('userData'), 'quiz-state.json');
 const calendarPath = () => path.join(app.getPath('userData'), 'calendar.json');
 const eventPath = () => path.join(app.getPath('userData'), 'event-state.json');
+const syllabusPath = () => path.join(app.getPath('userData'), 'syllabus.json');
+
+const ALLOWED_SYLLABUS_BIOMES = new Set(['tech', 'physics', 'math', 'chem', 'lang', 'biz', 'scholar']);
+const ALLOWED_SYLLABUS_STATES = new Set(['off', 'todo', 'done']);
+const ALLOWED_SYLLABUS_TRACKS = new Set(['fanni', 'tajrobi', 'riazi', 'ensani']);
+
+function defaultSyllabusState() {
+  return {
+    version: 1,
+    track: 'fanni',
+    viewMode: 'grid',
+    skyMode: 'auto',
+    soundOn: true,
+    hypeSeen: false,
+    hypeBannerDismissed: false,
+    seeded: false,
+    dismissedLessons: [],
+    courses: [],
+  };
+}
+
+function sanitizeSyllabusState(raw) {
+  const def = defaultSyllabusState();
+  if (!raw || typeof raw !== 'object') return def;
+  const courses = [];
+  if (Array.isArray(raw.courses)) {
+    for (const c of raw.courses.slice(0, 32)) {
+      if (!c || typeof c !== 'object') continue;
+      const name = String(c.name || '').trim().slice(0, 64);
+      if (!name) continue;
+      const mode = c.mode === 'module' || c.mode === 'chapter' || c.mode === 'single' ? c.mode : 'chapter';
+      const biome = ALLOWED_SYLLABUS_BIOMES.has(c.biome) ? c.biome : 'scholar';
+      const units = [];
+      if (Array.isArray(c.units)) {
+        for (const u of c.units.slice(0, 40)) {
+          if (!u || typeof u !== 'object') continue;
+          const tIn = u.tags && typeof u.tags === 'object' ? u.tags : {};
+          const custom = [];
+          if (Array.isArray(u.custom)) {
+            for (const ct of u.custom.slice(0, 16)) {
+              if (!ct || typeof ct !== 'object') continue;
+              const lbl = String(ct.label || '').trim().slice(0, 22);
+              if (!lbl) continue;
+              custom.push({
+                id: String(ct.id || `ct_${custom.length}`).slice(0, 36),
+                label: lbl,
+                state: ALLOWED_SYLLABUS_STATES.has(ct.state) ? ct.state : 'todo',
+              });
+            }
+          }
+          units.push({
+            id: String(u.id || `u_${units.length}`).slice(0, 40),
+            title: String(u.title || 'بخش').trim().slice(0, 64) || 'بخش',
+            pct: Math.max(0, Math.min(100, Math.round(Number(u.pct) || 0))),
+            note: String(u.note || '').slice(0, 240),
+            tags: {
+              study: ALLOWED_SYLLABUS_STATES.has(tIn.study) ? tIn.study : 'off',
+              practice: ALLOWED_SYLLABUS_STATES.has(tIn.practice) ? tIn.practice : 'off',
+              test: ALLOWED_SYLLABUS_STATES.has(tIn.test) ? tIn.test : 'off',
+              review: ALLOWED_SYLLABUS_STATES.has(tIn.review) ? tIn.review : 'off',
+            },
+            custom,
+          });
+        }
+      }
+      courses.push({
+        id: String(c.id || `c_${courses.length}`).slice(0, 40),
+        name,
+        biome,
+        mode,
+        pinned: Boolean(c.pinned),
+        matchLesson: String(c.matchLesson || '').slice(0, 64),
+        updatedAt: Math.max(0, Math.floor(Number(c.updatedAt) || 0)),
+        units: units.length ? units : [{
+          id: `u_${courses.length}_0`,
+          title: mode === 'single' ? 'کل درس' : (mode === 'module' ? 'پودمان ۱' : 'فصل ۱'),
+          pct: 0, note: '',
+          tags: { study: 'todo', practice: 'off', test: 'off', review: 'off' },
+          custom: [],
+        }],
+      });
+    }
+  }
+  return {
+    version: 1,
+    track: ALLOWED_SYLLABUS_TRACKS.has(raw.track) ? raw.track : 'fanni',
+    viewMode: raw.viewMode === 'sky' ? 'sky' : 'grid',
+    skyMode: (raw.skyMode === 'day' || raw.skyMode === 'sunset' || raw.skyMode === 'night') ? raw.skyMode : 'auto',
+    soundOn: raw.soundOn !== false,
+    hypeSeen: Boolean(raw.hypeSeen),
+    hypeBannerDismissed: Boolean(raw.hypeBannerDismissed),
+    seeded: Boolean(raw.seeded),
+    dismissedLessons: Array.isArray(raw.dismissedLessons)
+      ? Array.from(new Set(raw.dismissedLessons.map((x) => String(x || '').trim().slice(0, 64)).filter(Boolean))).slice(0, 80)
+      : [],
+    courses,
+  };
+}
+
+function loadSyllabusState() {
+  return sanitizeSyllabusState(loadJson(syllabusPath(), null));
+}
 
 const WOLF_EVENT = {
   id: 'wolfcut-kargar-24h',
@@ -245,6 +347,169 @@ function recordWolfEventSeconds(seconds) {
   const capSec = Math.min(86400, Math.floor((now - WOLF_EVENT.startMs) / 1000) + 60);
   cur.seconds = Math.min(capSec, (Number(cur.seconds) || 0) + sec);
   saveJson(eventPath(), cur);
+}
+
+// ===== 5-Day 3D Islands Event — Legendary 1/1 «چ.خ» Defense-Teacher Owl =====
+const CHKH_EVENT = {
+  id: 'chkh-owl-5d',
+  startMs: Date.parse('2026-12-28T14:50:00+03:30'),
+  endMs: Date.parse('2027-01-02T23:59:59+03:30'),
+  petId: 5,
+  dailyCapPts: 150,
+  totalCapPts: 750,
+  caps: { activePts: 60, progressPts: 30, completePts: 60, createPts: 20, taskPts: 10, studyPts: 50 },
+};
+const chkhEventPath = () => path.join(app.getPath('userData'), 'chkh-event.json');
+let lastChkhHeartbeatMs = 0;
+let lastChkhStudyLaunchMs = 0;
+
+function defaultChkhEventState() {
+  return {
+    eventId: CHKH_EVENT.id,
+    points: 0,
+    activeSeconds: 0,
+    daily: {},
+    unitCooldowns: {},
+    awardedCompleteIds: [],
+    wonPetId: 0,
+    wonEventId: '',
+  };
+}
+
+function loadChkhEventState() {
+  const def = defaultChkhEventState();
+  const parsed = loadJson(chkhEventPath(), null);
+  if (!parsed || typeof parsed !== 'object' || parsed.eventId !== CHKH_EVENT.id) return def;
+  const daily = parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : {};
+  let sumPts = 0;
+  let sumSec = 0;
+  const cleanDaily = {};
+  for (const [dk, row] of Object.entries(daily)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !row || typeof row !== 'object') continue;
+    const activeSec = Math.max(0, Math.min(86400, Math.floor(Number(row.activeSec) || 0)));
+    const activePts = Math.min(CHKH_EVENT.caps.activePts, Math.floor(activeSec / 60));
+    const progressPts = Math.max(0, Math.min(CHKH_EVENT.caps.progressPts, Math.floor(Number(row.progressPts) || 0)));
+    const completePts = Math.max(0, Math.min(CHKH_EVENT.caps.completePts, Math.floor(Number(row.completePts) || 0)));
+    const createPts = Math.max(0, Math.min(CHKH_EVENT.caps.createPts, Math.floor(Number(row.createPts) || 0)));
+    const taskPts = Math.max(0, Math.min(CHKH_EVENT.caps.taskPts, Math.floor(Number(row.taskPts) || 0)));
+    const studyPts = Math.max(0, Math.min(CHKH_EVENT.caps.studyPts, Math.floor(Number(row.studyPts) || 0)));
+    const totalPts = Math.min(CHKH_EVENT.dailyCapPts, activePts + progressPts + completePts + createPts + taskPts + studyPts);
+    cleanDaily[dk] = { activeSec, activePts, progressPts, completePts, createPts, taskPts, studyPts, totalPts };
+    sumPts += totalPts;
+    sumSec += activeSec;
+  }
+  const awarded = Array.isArray(parsed.awardedCompleteIds)
+    ? Array.from(new Set(parsed.awardedCompleteIds.map((x) => String(x || '').slice(0, 48)).filter(Boolean))).slice(0, 400)
+    : [];
+  const cds = parsed.unitCooldowns && typeof parsed.unitCooldowns === 'object' ? parsed.unitCooldowns : {};
+  const cleanCds = {};
+  for (const [k, ts] of Object.entries(cds).slice(0, 400)) {
+    const n = Number(ts) || 0;
+    if (k && n > 0) cleanCds[String(k).slice(0, 48)] = n;
+  }
+  const nowMs = Date.now();
+  const elapsedDays = nowMs < CHKH_EVENT.startMs ? 0 : Math.max(1, Math.floor((Math.min(nowMs, CHKH_EVENT.endMs) - CHKH_EVENT.startMs) / 86400000) + 1);
+  const ptsCap = Math.min(CHKH_EVENT.totalCapPts, elapsedDays * CHKH_EVENT.dailyCapPts);
+  return {
+    eventId: CHKH_EVENT.id,
+    points: Math.min(Math.max(ptsCap, 0), sumPts),
+    activeSeconds: sumSec,
+    daily: cleanDaily,
+    unitCooldowns: cleanCds,
+    awardedCompleteIds: awarded,
+    wonPetId: Number(parsed.wonPetId) === CHKH_EVENT.petId ? CHKH_EVENT.petId : 0,
+    wonEventId: String(parsed.wonEventId || '').slice(0, 48),
+  };
+}
+
+function chkhSummary(st) {
+  const s = st || loadChkhEventState();
+  const dk = todayKey();
+  const today = s.daily[dk] || { activeSec: 0, activePts: 0, progressPts: 0, completePts: 0, createPts: 0, taskPts: 0, studyPts: 0, totalPts: 0 };
+  return {
+    eventId: CHKH_EVENT.id,
+    points: s.points,
+    activeSeconds: s.activeSeconds,
+    activeMinutes: Math.floor(s.activeSeconds / 60),
+    todayPoints: today.totalPts,
+    dailyCapPts: CHKH_EVENT.dailyCapPts,
+    totalCapPts: CHKH_EVENT.totalCapPts,
+    today,
+    wonPetId: s.wonPetId,
+    wonEventId: s.wonEventId,
+  };
+}
+
+function applyChkhAction(payload = {}) {
+  const now = Date.now();
+  const st = loadChkhEventState();
+  if (now < CHKH_EVENT.startMs || now >= CHKH_EVENT.endMs) return { ok: false, awarded: 0, summary: chkhSummary(st) };
+  const dk = todayKey();
+  if (!st.daily[dk]) st.daily[dk] = { activeSec: 0, activePts: 0, progressPts: 0, completePts: 0, createPts: 0, taskPts: 0, studyPts: 0, totalPts: 0 };
+  const d = st.daily[dk];
+  const type = String(payload?.type || '');
+  const unitId = String(payload?.unitId || '').slice(0, 48);
+  let awarded = 0;
+  const beforeTotal = d.totalPts;
+
+  if (type === 'heartbeat') {
+    if (now - lastChkhHeartbeatMs >= 8000) {
+      const addSec = Math.max(5, Math.min(20, Math.round(Number(payload?.seconds) || 10)));
+      lastChkhHeartbeatMs = now;
+      d.activeSec = Math.min(86400, d.activeSec + addSec);
+      const nextActivePts = Math.min(CHKH_EVENT.caps.activePts, Math.floor(d.activeSec / 60));
+      awarded = Math.max(0, nextActivePts - d.activePts);
+      d.activePts = nextActivePts;
+    }
+  } else if (type === 'progress' && unitId) {
+    const delta = Math.abs(Number(payload?.deltaPct) || 0);
+    const lastTs = Number(st.unitCooldowns[unitId]) || 0;
+    if (delta >= 10 && now - lastTs >= 5 * 60 * 1000 && d.progressPts < CHKH_EVENT.caps.progressPts) {
+      const add = Math.min(3, CHKH_EVENT.caps.progressPts - d.progressPts);
+      d.progressPts += add;
+      st.unitCooldowns[unitId] = now;
+      awarded = add;
+    }
+  } else if (type === 'complete' && unitId) {
+    if (!st.awardedCompleteIds.includes(unitId) && d.completePts < CHKH_EVENT.caps.completePts) {
+      const add = Math.min(15, CHKH_EVENT.caps.completePts - d.completePts);
+      d.completePts += add;
+      st.awardedCompleteIds.push(unitId);
+      awarded = add;
+    }
+  } else if (type === 'create') {
+    if (d.createPts < CHKH_EVENT.caps.createPts) {
+      const add = Math.min(4, CHKH_EVENT.caps.createPts - d.createPts);
+      d.createPts += add;
+      awarded = add;
+    }
+  } else if (type === 'task') {
+    if (d.taskPts < CHKH_EVENT.caps.taskPts) {
+      const add = Math.min(2, CHKH_EVENT.caps.taskPts - d.taskPts);
+      d.taskPts += add;
+      awarded = add;
+    }
+  } else if (type === 'study_launch') {
+    if (now - lastChkhStudyLaunchMs >= 10 * 60 * 1000 && d.studyPts < CHKH_EVENT.caps.studyPts) {
+      const add = Math.min(10, CHKH_EVENT.caps.studyPts - d.studyPts);
+      d.studyPts += add;
+      lastChkhStudyLaunchMs = now;
+      awarded = add;
+    }
+  }
+
+  d.totalPts = Math.min(CHKH_EVENT.dailyCapPts, d.activePts + d.progressPts + d.completePts + d.createPts + d.taskPts + d.studyPts);
+  const realAwarded = Math.max(0, d.totalPts - beforeTotal);
+  st.daily[dk] = d;
+  // Recompute exact totals
+  st.points = 0; st.activeSeconds = 0;
+  for (const row of Object.values(st.daily)) {
+    st.points += Math.min(CHKH_EVENT.dailyCapPts, Number(row.totalPts) || 0);
+    st.activeSeconds += Number(row.activeSec) || 0;
+  }
+  st.points = Math.min(CHKH_EVENT.totalCapPts, st.points);
+  saveJson(chkhEventPath(), st);
+  return { ok: true, awarded: realAwarded, summary: chkhSummary(st) };
 }
 const cachePath = () => path.join(app.getPath('userData'), 'social-cache.json');
 const profilePhotoPath = () => path.join(app.getPath('userData'), 'profile-avatar.jpg');
@@ -882,6 +1147,8 @@ function getStatsSummary() {
     totalSeconds: effectiveToday,
     localTodaySeconds: today.totalSeconds,
     wolfEventSeconds: Math.floor(Number(loadEventState().seconds) || 0),
+    chkhEventPoints: chkhSummary().points,
+    chkhEventSeconds: chkhSummary().activeSeconds,
     byLesson: mergedByLesson,
     sessions: today.sessions,
     distractions: today.distractions || 0,
@@ -2078,7 +2345,24 @@ ipcMain.handle('save-calendar-state', (_e, nextState) => {
   return { ok: true, calendarState: loadCalendarState() };
 });
 ipcMain.handle('get-study-history', () => getStudyHistoryMap());
+ipcMain.handle('get-syllabus-state', () => loadSyllabusState());
+ipcMain.handle('save-syllabus-state', (_e, nextState) => {
+  const safe = sanitizeSyllabusState(nextState);
+  saveJson(syllabusPath(), safe);
+  return { ok: true, syllabusState: safe };
+});
 ipcMain.handle('get-event-state', () => loadEventState());
+ipcMain.handle('get-chkh-event-state', () => chkhSummary());
+ipcMain.handle('chkh-event-action', (_e, payload) => applyChkhAction(payload));
+ipcMain.handle('save-chkh-event-winner', (_e, petId) => {
+  const st = loadChkhEventState();
+  if (Number(petId) === CHKH_EVENT.petId) {
+    st.wonPetId = CHKH_EVENT.petId;
+    st.wonEventId = CHKH_EVENT.id;
+    saveJson(chkhEventPath(), st);
+  }
+  return { ok: true, summary: chkhSummary(st) };
+});
 ipcMain.handle('save-event-state', (_e, nextState) => {
   const cur = loadEventState();
   const safe = {
@@ -2404,6 +2688,8 @@ function createLocalBackup() {
       quizState: loadQuizState(),
       calendarState: loadCalendarState(),
       eventState: loadEventState(),
+      chkhEventState: loadChkhEventState(),
+      syllabusState: loadSyllabusState(),
       stats: loadStats(),
     };
     const fp = path.join(dir, `studyfa-backup-${todayKey()}.json`);
@@ -2446,6 +2732,12 @@ async function restoreLocalBackup() {
     }
     if (data.eventState && typeof data.eventState === 'object') {
       saveJson(eventPath(), { ...defaultEventState(), ...data.eventState });
+    }
+    if (data.syllabusState && typeof data.syllabusState === 'object') {
+      saveJson(syllabusPath(), sanitizeSyllabusState(data.syllabusState));
+    }
+    if (data.chkhEventState && typeof data.chkhEventState === 'object') {
+      saveJson(chkhEventPath(), data.chkhEventState);
     }
     const cur = loadConfig();
     const nextCfg = {

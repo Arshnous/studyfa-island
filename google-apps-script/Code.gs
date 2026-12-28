@@ -226,6 +226,85 @@ function recordWolfEventScore(ss, deviceId, displayName, isAbadi, rawMinutes, no
   writeSetting(ss, 'wolfEventBoardJson', JSON.stringify(mapObj));
 }
 
+// ===== 5-Day 3D Islands Event — Legendary 1/1 «چ.خ» Defense-Teacher Owl (v8.6.0) =====
+var CHKH_EVENT_ID = 'chkh-owl-5d';
+var CHKH_START_MS = Date.parse('2026-12-28T14:50:00+03:30');
+var CHKH_END_MS = Date.parse('2027-01-02T23:59:59+03:30');
+var CHKH_MAX_PER_DAY = 150;
+var CHKH_MAX_TOTAL = 750;
+
+function getChkhElapsedCap(nowMs) {
+  if (nowMs < CHKH_START_MS) return 0;
+  var refMs = Math.min(nowMs, CHKH_END_MS);
+  var days = Math.max(1, Math.floor((refMs - CHKH_START_MS) / 86400000) + 1);
+  return clampInt(days * CHKH_MAX_PER_DAY, 0, CHKH_MAX_TOTAL);
+}
+
+function getChkhMinutesCap(nowMs) {
+  if (nowMs < CHKH_START_MS) return 0;
+  var refMs = Math.min(nowMs, CHKH_END_MS);
+  return clampInt(Math.floor((refMs - CHKH_START_MS) / 60000) + 1, 0, 7200);
+}
+
+function readChkhEventBoard(ss, nowMs) {
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sh) return [];
+  var vals = sh.getDataRange().getValues();
+  var obj = {};
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'chkhEventBoardJson') {
+      try { obj = JSON.parse(String(vals[i][1] || '{}')) || {}; } catch (e) { obj = {}; }
+      break;
+    }
+  }
+  var ptCap = getChkhElapsedCap(nowMs || Date.now());
+  var minCap = getChkhMinutesCap(nowMs || Date.now());
+  var keys = Object.keys(obj);
+  var list = keys.map(function (k) {
+    var r = obj[k] || {};
+    return {
+      displayName: String(r.displayName || '').trim(),
+      points: clampInt(r.points, 0, Math.max(ptCap, 1)),
+      minutes: clampInt(r.minutes, 0, Math.max(minCap, 1)),
+      isAbadi: Boolean(r.isAbadi),
+      updatedAt: String(r.updatedAt || ''),
+    };
+  }).filter(function (x) { return x.displayName && (x.points > 0 || x.minutes > 0); });
+  list.sort(function (a, b) {
+    if (b.points !== a.points) return b.points - a.points;
+    return b.minutes - a.minutes;
+  });
+  return list.slice(0, 100);
+}
+
+function recordChkhEventScore(ss, deviceId, displayName, isAbadi, rawPoints, rawMinutes, nowMs, stampStr) {
+  if (!deviceId) return;
+  if (nowMs < CHKH_START_MS || nowMs >= CHKH_END_MS) return;
+  var ptCap = getChkhElapsedCap(nowMs);
+  var minCap = getChkhMinutesCap(nowMs);
+  var safePts = clampInt(rawPoints, 0, ptCap);
+  var safeMin = clampInt(rawMinutes, 0, minCap);
+  if (safePts <= 0 && safeMin <= 0) return;
+  var sh = ensureSheet(ss, SETTINGS_SHEET, ['key', 'value']);
+  var vals = sh.getDataRange().getValues();
+  var mapObj = {};
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === 'chkhEventBoardJson') {
+      try { mapObj = JSON.parse(String(vals[i][1] || '{}')) || {}; } catch (e) { mapObj = {}; }
+      break;
+    }
+  }
+  var prevEntry = mapObj[deviceId] && typeof mapObj[deviceId] === 'object' ? mapObj[deviceId] : {};
+  mapObj[deviceId] = {
+    displayName: safeCell(displayName).slice(0, 40),
+    points: Math.max(Number(prevEntry.points) || 0, safePts),
+    minutes: Math.max(Number(prevEntry.minutes) || 0, safeMin),
+    isAbadi: Boolean(isAbadi),
+    updatedAt: stampStr,
+  };
+  writeSetting(ss, 'chkhEventBoardJson', JSON.stringify(mapObj));
+}
+
 function readClassEvents(ss) {
   var sh = ss.getSheetByName(SETTINGS_SHEET);
   if (!sh) return [];
@@ -477,6 +556,11 @@ function doPost(e) {
       recordWolfEventScore(ss, deviceId, displayName, isAbadi, wolfCandidateMin, now.getTime(), stampStr, isKargarExc ? 'studyfa_exception' : 'in_app');
     }
 
+    // Record fair-play 5-day 3D Islands «چ.خ» Legendary Owl event score (OPEN to ALL users!)
+    if (data.chkhEventId === CHKH_EVENT_ID) {
+      recordChkhEventScore(ss, deviceId, displayName, isAbadi, data.chkhEventPoints, data.chkhEventMinutes, now.getTime(), stampStr);
+    }
+
     return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr, counselor: counselorLabel });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -610,12 +694,13 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.5.1',
+    apiVersion: '8.6.0',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),
     classEvents: readClassEvents(ss),
     wolfEventBoard: readWolfEventBoard(ss, tz, now.getTime(), usersVals, dailyVals),
+    chkhEventBoard: readChkhEventBoard(ss, now.getTime()),
     board: board.slice(0, 200),
     yesterdayKey: yesterdayKey,
     yesterday: yesterday.slice(0, 200),

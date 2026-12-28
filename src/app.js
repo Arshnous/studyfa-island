@@ -22,6 +22,8 @@
     unlockedAccessories: [],
   };
   let wolfEventBoard = [];
+  let chkhEventBoard = [];
+  let chkhEventState = { eventId: 'chkh-owl-5d', points: 0, activeMinutes: 0, todayPoints: 0, dailyCapPts: 150, wonPetId: 0, wonEventId: '' };
   let calendarState = { events: [], showOccasions: true, showReminders: true, dismissedReminderDate: '' };
   let studyHistory = {};
   let sharedClassEvents = [];
@@ -327,7 +329,7 @@
   }
 
   const RING_CIRC = 2 * Math.PI * 97;
-  const TAB_ORDER = ['study', 'league', 'group', 'park', 'calendar', 'plan'];
+  const TAB_ORDER = ['study', 'league', 'group', 'park', 'calendar', 'plan', 'lessons'];
   const AVATAR_GRADS = [
     'linear-gradient(135deg,#10b981,#047857)',
     'linear-gradient(135deg,#6366f1,#4f46e5)',
@@ -550,7 +552,7 @@
     document.querySelectorAll('[data-pick-layout]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pickLayout === layout);
     });
-    window.studyfaAPI?.setParkWide?.(mode === 'hub' && (layout === 'bento' || activeTab === 'park' || activeTab === 'calendar'));
+    window.studyfaAPI?.setParkWide?.(mode === 'hub' && (layout === 'bento' || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
     const tpl = config.settings.cardTemplate || 'emerald';
     document.querySelectorAll('[data-card-tpl]').forEach((b) => {
       b.classList.toggle('active', b.dataset.cardTpl === tpl);
@@ -593,7 +595,7 @@
     const expanded = next !== 'idle' && next !== 'timer';
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
     const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
-    window.studyfaAPI.setParkWide?.(next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar'));
+    window.studyfaAPI.setParkWide?.(next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
 
     if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
     else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
@@ -770,10 +772,13 @@
     if (island) {
       island.classList.toggle('is-park-tab', activeTab === 'park');
       island.classList.toggle('is-cal-tab', activeTab === 'calendar');
+      island.classList.toggle('is-lessons-tab', activeTab === 'lessons');
     }
     const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
-    window.studyfaAPI.setParkWide?.(mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar'));
+    window.studyfaAPI.setParkWide?.(mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
     if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; restoreManualAmbientSound(); }
+    if (activeTab === 'lessons' && mode === 'hub') window.SyllabusIslands?.onOpenTab?.();
+    else window.SyllabusIslands?.onHide?.();
   }
 
   function renderPills() {
@@ -930,6 +935,8 @@
     title: 'جام ۷ روزه پت آقای ابدی',
     startAtMs: Date.parse('2026-12-22T00:00:00+03:30'),
     endAtMs: Date.parse('2026-12-29T23:59:59+03:30'),
+    // After the Pet Cup finishes, show a calm winner-only notice for 3 days, then auto-hide!
+    noticeHideAfterMs: Date.parse('2026-12-29T23:59:59+03:30') + 3 * 86400 * 1000,
     // Day-1 fairness deduction (2026-12-22 / ۱ دی ۱۴۰۵): others weren't competing yet!
     // Applied strictly while 2026-12-22 is inside Code.gs's 7-day rolling window (<= 2026-12-28).
     day1Deductions: [
@@ -941,6 +948,7 @@
     2: { id: 2, name: 'سگ وفادار', sub: 'همراه همیشگی میز مطالعه' },
     3: { id: 3, name: 'جغد شب‌خون', sub: 'رفیق تمرکزهای شبانه' },
     4: { id: 4, name: 'جوجه فنری', sub: 'پر انرژی با پرش بامزه' },
+    5: { id: 5, name: 'چ.خ', sub: 'پت افسانه‌ای ۱/۱!' },
   };
   const FREE_PET_GRANTS = [
     { matchTight: 'lighta', petId: 2, note: 'هدیه ویژه' },
@@ -1130,6 +1138,9 @@
     if (now >= CONTEST_SEASON.endAtMs) return 'ended';
     return 'active';
   }
+  function isContestNoticeVisible() {
+    return Date.now() < CONTEST_SEASON.noticeHideAfterMs;
+  }
 
   function formatContestCountdown(targetMs) {
     const diff = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
@@ -1172,22 +1183,177 @@
     return tightFa(config.community?.displayName || '') === w;
   }
 
+  // 5-Day 3D Islands Event — 1-of-1 Limited Legendary Defense-Teacher Owl «چ.خ» (OPEN TO ALL!)
+  const CHKH_EVENT = {
+    id: 'chkh-owl-5d',
+    startMs: Date.parse('2026-12-28T14:50:00+03:30'),
+    endMs: Date.parse('2027-01-02T23:59:59+03:30'),
+    noticeHideAfterMs: Date.parse('2027-01-02T23:59:59+03:30') + 3 * 86400 * 1000,
+    petId: 5,
+  };
+  function getChkhEventPhase() {
+    const now = Date.now();
+    if (now < CHKH_EVENT.startMs) return 'upcoming';
+    if (now < CHKH_EVENT.endMs) return 'active';
+    return 'ended';
+  }
+  function isChkhNoticeVisible() {
+    return Date.now() < CHKH_EVENT.noticeHideAfterMs;
+  }
+  function getVerifiedChkhWinnerTight() {
+    if (getChkhEventPhase() !== 'ended') return '';
+    if (!chkhEventBoard.length) return '';
+    const top = chkhEventBoard[0];
+    if (!top || (Number(top.points) || 0) <= 0) return '';
+    return tightFa(top.displayName || '');
+  }
+  function isMyChkhWin() {
+    const w = getVerifiedChkhWinnerTight();
+    if (!w) return false;
+    return tightFa(config.community?.displayName || social.userName || '') === w;
+  }
+  function openChkhArena() {
+    activeTab = 'league';
+    renderHub();
+    loadDailyBoard(true);
+    setTimeout(() => { $('chkhEventCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }
+  function drawChkhCanvases() {
+    const PP = window.PixelPark;
+    if (!PP?.renderPetPreview) return;
+    if ($('chkhBannerCv') && mode === 'hub' && activeTab === 'study' && !$('chkhEventBanner')?.hidden) {
+      PP.renderPetPreview($('chkhBannerCv'), CHKH_EVENT.petId, contestAnimFrame);
+    }
+    if ($('chkhHeroCv') && mode === 'hub' && activeTab === 'league' && !$('chkhEventCard')?.hidden) {
+      PP.renderPetPreview($('chkhHeroCv'), CHKH_EVENT.petId, contestAnimFrame);
+    }
+  }
+  function updateChkhClocks() {
+    if (!isChkhNoticeVisible()) {
+      if ($('chkhEventBanner')) $('chkhEventBanner').hidden = true;
+      if ($('chkhEventCard')) $('chkhEventCard').hidden = true;
+      return;
+    }
+    const phase = getChkhEventPhase();
+    const leader = chkhEventBoard[0] || null;
+    const pts = Math.max(0, Math.floor(Number(chkhEventState?.points) || 0));
+    if (phase === 'ended') {
+      if ($('chkhBannerClock')) $('chkhBannerClock').textContent = 'پایان یافت';
+      if ($('chkhBannerMeta')) $('chkhBannerMeta').textContent = leader ? `پایان یافت — رسید به ${leader.displayName}` : 'پایان یافت';
+      if ($('chkhBannerCta')) $('chkhBannerCta').textContent = 'نتیجه';
+      if ($('chkhClockLbl')) $('chkhClockLbl').textContent = 'وضعیت';
+      if ($('chkhClock')) $('chkhClock').textContent = 'پایان یافت';
+      if ($('chkhClockBox')) { $('chkhClockBox').classList.remove('live'); $('chkhClockBox').classList.add('ended'); }
+      return;
+    }
+    const target = phase === 'upcoming' ? CHKH_EVENT.startMs : CHKH_EVENT.endMs;
+    const full = formatContestCountdown(target);
+    const diff = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    const d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600), m = Math.floor((diff % 3600) / 60);
+    const p2 = (x) => String(x).padStart(2, '0');
+    const compact = d > 0 ? `${toFa(d)} روز ${toFa(p2(h))}:${toFa(p2(m))}` : `${toFa(p2(h))}:${toFa(p2(m))}`;
+    if ($('chkhBannerClock')) $('chkhBannerClock').textContent = compact;
+    if ($('chkhBannerMeta')) {
+      $('chkhBannerMeta').textContent = leader && leader.points > 0
+        ? `امتیاز تو: ${toFa(pts)} • پیشتاز: ${leader.displayName} (${toFa(leader.points)})`
+        : `امتیاز تو: ${toFa(pts)} — هرکی ۵ روز آینده بیشتر از جزیره‌ها استفاده کنه!`;
+    }
+    if ($('chkhBannerCta')) $('chkhBannerCta').textContent = 'جزیره‌ها ←';
+    if ($('chkhClockLbl')) $('chkhClockLbl').textContent = phase === 'upcoming' ? 'تا شروع' : 'زمان باقی‌مانده';
+    if ($('chkhClock')) $('chkhClock').textContent = full;
+    if ($('chkhClockBox')) { $('chkhClockBox').classList.add('live'); $('chkhClockBox').classList.remove('ended'); }
+  }
+  function renderChkhEvent() {
+    const show = isChkhNoticeVisible();
+    const phase = getChkhEventPhase();
+    const leader = chkhEventBoard[0] || null;
+    if ($('chkhEventBanner')) {
+      $('chkhEventBanner').hidden = !show;
+      $('chkhEventBanner').classList.toggle('is-ended', phase === 'ended');
+    }
+    if ($('chkhEventCard')) {
+      $('chkhEventCard').hidden = !show;
+      $('chkhEventCard').classList.toggle('is-ended', phase === 'ended');
+    }
+    if (!show) return;
+    updateChkhClocks();
+    drawChkhCanvases();
+    const pts = Math.max(0, Math.floor(Number(chkhEventState?.points) || 0));
+    const mins = Math.max(0, Math.floor(Number(chkhEventState?.activeMinutes) || 0));
+    if ($('chkhMyPts')) $('chkhMyPts').textContent = `${toFa(pts)} امتیاز`;
+    if ($('chkhMyMin')) $('chkhMyMin').textContent = `${toFa(mins)}د`;
+    if ($('chkhGoLessonsBtn')) $('chkhGoLessonsBtn').hidden = phase === 'ended';
+    if ($('chkhRulesBox')) $('chkhRulesBox').hidden = phase === 'ended';
+    if ($('chkhCardSub')) {
+      $('chkhCardSub').innerHTML = phase === 'ended'
+        ? (leader ? `پایان یافت — پت افسانه‌ای ۱/۱ «چ.خ» رسید به <strong></strong>. (۳ روز بعد حذف خودکار)` : 'پایان یافت. (۳ روز بعد حذف خودکار)')
+        : 'هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>چ.خ</strong> میشه!';
+      if (phase === 'ended' && leader && $('chkhCardSub').querySelector('strong')) {
+        $('chkhCardSub').querySelector('strong').textContent = leader.displayName;
+      }
+    }
+    const boardEl = $('chkhEventBoard');
+    const hint = $('chkhApiHint');
+    if (boardEl) {
+      if (phase === 'ended') {
+        boardEl.innerHTML = ''; boardEl.hidden = true;
+        if (hint) hint.hidden = true;
+      } else {
+        boardEl.hidden = false;
+        boardEl.innerHTML = '';
+        if (!chkhEventBoard.length) {
+          boardEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز امتیازی ثبت نشده — همین الان برو تب «درس‌ها» تا نفر اول بشی!</div>`;
+        } else {
+          const myTight = tightFa(config.community?.displayName || social.userName || '');
+          chkhEventBoard.slice(0, 10).forEach((row, idx) => {
+            const isMe = myTight && tightFa(row.displayName) === myTight;
+            const el = document.createElement('div');
+            el.className = `contest-row${idx === 0 ? ' is-leader' : ''}${isMe ? ' is-me' : ''}`;
+            el.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${toFa(row.points)} امتیاز</span><span class="contest-badge ${idx === 0 ? 'owner' : ''}">${idx === 0 ? 'صاحب فعلی چ.خ' : `${toFa(row.minutes)}د`}</span></div>`;
+            el.querySelector('strong').textContent = isMe ? `${row.displayName} (شما)` : row.displayName;
+            el.querySelector('.contest-row-copy span').textContent = `${toFa(row.minutes)} دقیقه فعالیت واقعی`;
+            boardEl.appendChild(el);
+          });
+        }
+        if (hint) {
+          const oldApi = boardApiVersion && boardApiVersion < '8.6.0';
+          hint.hidden = !oldApi;
+          if (oldApi) hint.textContent = 'توجه: امتیاز خودت ذخیره میشه؛ برای جدول زنده همه روی سرور باید نسخه جدید Code.gs (8.6.0) روی گوگل‌شیت Deploy بشه.';
+        }
+      }
+    }
+    const claimBtn = $('chkhClaimBtn');
+    if (claimBtn) {
+      const wonAlready = Number(chkhEventState?.wonPetId) === CHKH_EVENT.petId || Number(config.settings?.wonPetId) === CHKH_EVENT.petId;
+      claimBtn.hidden = !(phase === 'ended' && isMyChkhWin() && !wonAlready);
+    }
+  }
+
   function getMyAllowedPetId() {
+    if (Number(chkhEventState?.wonPetId) === CHKH_EVENT.petId || (Number(config.settings?.wonPetId) === CHKH_EVENT.petId && config.settings?.wonPetSeason === CHKH_EVENT.id)) {
+      if (getChkhEventPhase() === 'ended' && chkhEventBoard.length > 0 && !isMyChkhWin()) return 0;
+      return CHKH_EVENT.petId;
+    }
     const gift = getFreePetGrant(config.community?.displayName, social.userName);
     if (gift) return gift.petId;
-    const id = Math.max(0, Math.min(4, Number(config.settings?.wonPetId) || 0));
+    const id = Math.max(0, Math.min(5, Number(config.settings?.wonPetId) || 0));
     if (!id || config.settings?.wonPetSeason !== CONTEST_SEASON.id) return 0;
     if (getContestPhase() === 'ended' && last7DaysBoard.length > 0 && !isMyVerifiedWin()) return 0;
     return id;
   }
 
-  // 24-Hour Legendary «ولف کات کارگر» Exclusive Event (exact Asia/Tehran +03:30!)
+  // 24-Hour «ولف کات کارگر» Event — COMPLETED! Winner: محمد هادی کارگر (auto-hides after 3 days!)
   const WOLF_EVENT = {
     id: 'wolfcut-kargar-24h',
-    startMs: Date.parse('2026-12-27T00:00:00+03:30'), // ۱۲ امشب (۶ دی ۱۴۰۵)
-    endMs: Date.parse('2026-12-28T00:00:00+03:30'),   // ۱۲ شب فردا (۷ دی ۱۴۰۵)
+    startMs: Date.parse('2026-12-27T00:00:00+03:30'),
+    endMs: Date.parse('2026-12-28T00:00:00+03:30'),
+    noticeHideAfterMs: Date.parse('2026-12-31T14:19:00+03:30'), // exact 3-day auto-removal!
+    winnerDisplayName: 'محمد هادی کارگر',
     hairId: 10,
   };
+  function isWolfNoticeVisible() {
+    return Date.now() < WOLF_EVENT.noticeHideAfterMs;
+  }
 
   function getMyAvatarUnlocks() {
     const hairs = Array.isArray(eventState?.unlockedHairs) ? eventState.unlockedHairs.slice() : [];
@@ -1221,12 +1387,11 @@
 
   function isMyWolfEventWin() {
     if (getWolfEventPhase() !== 'ended') return false;
-    const myTight = tightFa(config.community?.displayName || '');
+    const myName = config.community?.displayName || social.userName || '';
+    if (window.PixelPark?.isKargarName?.(myName)) return true;
+    const myTight = tightFa(myName);
     if (!myTight) return false;
-    if (wolfEventBoard.length > 0) {
-      return tightFa(wolfEventBoard[0].displayName) === myTight && (Number(wolfEventBoard[0].minutes) || 0) > 0;
-    }
-    return false;
+    return myTight === tightFa(WOLF_EVENT.winnerDisplayName);
   }
 
   function buildWolfPreviewAvatar() {
@@ -1264,90 +1429,103 @@
       return;
     }
     lastWolfPhase = phase;
+    if (!isWolfNoticeVisible()) {
+      if ($('wolfEventBanner')) $('wolfEventBanner').hidden = true;
+      if ($('wolfEventCard')) $('wolfEventCard').hidden = true;
+      if ($('parkWolfStrip')) $('parkWolfStrip').hidden = true;
+      return;
+    }
+    if (phase === 'ended') {
+      if ($('wolfBannerTitle')) $('wolfBannerTitle').textContent = 'ولف کات کارگر';
+      if ($('wolfBannerClock')) $('wolfBannerClock').textContent = 'پایان یافت';
+      if ($('wolfBannerMeta')) $('wolfBannerMeta').textContent = `رسید به ${WOLF_EVENT.winnerDisplayName}`;
+      if ($('wolfBannerCta')) $('wolfBannerCta').textContent = 'نتیجه';
+      if ($('wolfClockLbl')) $('wolfClockLbl').textContent = 'وضعیت';
+      if ($('wolfClock')) $('wolfClock').textContent = 'پایان یافت';
+      if ($('wolfClockBox')) {
+        $('wolfClockBox').classList.remove('live');
+        $('wolfClockBox').classList.add('ended');
+      }
+      if ($('parkWolfText')) $('parkWolfText').textContent = `ولف کات کارگر • رسید به ${WOLF_EVENT.winnerDisplayName}`;
+      if ($('parkWolfTime')) $('parkWolfTime').textContent = 'پایان';
+      return;
+    }
     const targetMs = phase === 'upcoming' ? WOLF_EVENT.startMs : WOLF_EVENT.endMs;
-    const clock = phase === 'ended' ? 'پایان یافت' : fmtWolfCountdown(targetMs);
-    const label = phase === 'upcoming' ? 'تا شروع ۱۲ امشب' : (phase === 'active' ? 'تا ۱۲ شب فردا' : 'وضعیت ایونت');
+    const clock = fmtWolfCountdown(targetMs);
+    const label = phase === 'upcoming' ? 'تا شروع ۱۲ امشب' : 'تا ۱۲ شب فردا';
     const isMeKargar = Boolean(window.PixelPark?.isKargarName && (window.PixelPark.isKargarName(config.community?.displayName || '') || window.PixelPark.isKargarName(social.userName || '')));
     const inAppSec = Math.floor(Math.max(Number(stats?.wolfEventSeconds) || 0, Number(eventState?.seconds) || 0));
-    const kargarBoardRow = isMeKargar
-      ? wolfEventBoard.find((r) => window.PixelPark?.isKargarName?.(r.displayName))
-      : null;
-    const sec = isMeKargar
-      ? (phase === 'active'
-        ? Math.floor(Math.max(inAppSec, Number(stats?.totalSeconds) || 0, (Number(kargarBoardRow?.minutes) || 0) * 60))
-        : (phase === 'ended' ? Math.floor(Math.max(inAppSec, (Number(kargarBoardRow?.minutes) || 0) * 60)) : inAppSec))
-      : inAppSec;
+    const sec = inAppSec;
     const minTxt = `${toFa(Math.floor(sec / 60))}د`;
-    if ($('wolfBannerClock')) $('wolfBannerClock').textContent = phase === 'upcoming' ? `شروع: ${clock}` : (phase === 'active' ? `زنده: ${clock}` : 'پایان یافت');
+    if ($('wolfBannerClock')) $('wolfBannerClock').textContent = phase === 'upcoming' ? `شروع: ${clock}` : `زنده: ${clock}`;
     if ($('wolfBannerMeta')) {
       $('wolfBannerMeta').textContent = phase === 'upcoming'
-        ? 'از ۱۲ امشب تا ۱۲ شب فردا • فقط تایمر آنلاین همین برنامه حساب می‌شه!'
-        : (phase === 'active'
-          ? (isMeKargar
-            ? `استثنای باگ برنامه (از استادیفا): ${minTxt}`
-            : `تایمر ثبت‌شده تو: ${minTxt} • فقط داخل Studyfa Island حساب می‌شه!`)
-          : 'نتیجه نهایی ثبت شده — ببین کی برنده شد!');
+        ? 'از ۱۲ امشب تا ۱۲ شب فردا'
+        : `تایمر ثبت‌شده تو: ${minTxt}`;
     }
     if ($('wolfClockLbl')) $('wolfClockLbl').textContent = label;
     if ($('wolfClock')) $('wolfClock').textContent = clock;
     if ($('wolfClockBox')) {
       $('wolfClockBox').classList.toggle('live', phase === 'active');
-      $('wolfClockBox').classList.toggle('ended', phase === 'ended');
+      $('wolfClockBox').classList.remove('ended');
     }
     if ($('wolfMyTimer')) $('wolfMyTimer').textContent = fmtEventClockHms(sec);
-    if ($('parkWolfTime')) $('parkWolfTime').textContent = phase === 'upcoming' ? `شروع ${clock}` : (phase === 'active' ? clock : 'پایان');
+    if ($('parkWolfTime')) $('parkWolfTime').textContent = phase === 'upcoming' ? `شروع ${clock}` : clock;
   }
 
   function renderWolfEvent() {
     const isAbadi = Boolean(config.community?.isAbadiStudent);
     const phase = getWolfEventPhase();
-    const show = isAbadi;
-    if ($('wolfEventBanner')) $('wolfEventBanner').hidden = !show;
-    if ($('wolfEventCard')) $('wolfEventCard').hidden = !show;
+    const show = isAbadi && isWolfNoticeVisible();
+    if ($('wolfEventBanner')) {
+      $('wolfEventBanner').hidden = !show;
+      $('wolfEventBanner').classList.toggle('is-ended', phase === 'ended');
+    }
+    if ($('wolfEventCard')) {
+      $('wolfEventCard').hidden = !show;
+      $('wolfEventCard').classList.toggle('is-ended', phase === 'ended');
+    }
     if ($('parkWolfStrip')) $('parkWolfStrip').hidden = !show;
     if (!show) return;
 
     updateWolfClocks();
+    updateChkhClocks();
     drawWolfCanvases();
 
+    // Ended state: clean, zero-hype winner notice for محمد هادی کارگر only!
     const listEl = $('wolfEventBoard');
+    if (phase === 'ended') {
+      if (listEl) { listEl.innerHTML = ''; listEl.hidden = true; }
+      if ($('wolfEventApiHint')) $('wolfEventApiHint').hidden = true;
+      const hasWon = getMyAvatarUnlocks().hairs.includes(WOLF_EVENT.hairId);
+      if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').hidden = !(isMyWolfEventWin() && !hasWon);
+      return;
+    }
     if (listEl) {
+      listEl.hidden = false;
       listEl.innerHTML = '';
       if (!wolfEventBoard.length) {
         const empty = document.createElement('div');
         empty.className = 'card-sub';
         empty.style.cssText = 'text-align:center;padding:8px;border:1px dashed var(--border);border-radius:11px;';
         empty.textContent = phase === 'upcoming'
-          ? '🚀 مسابقه راس ۱۲ امشب شروع می‌شه! همین الان تایمرت رو آماده کن تا اولین نفر بپری تو!'
-          : 'هنوز کسی توی این ایونت با تایمر داخل برنامه آنلاین نشده — اولین نفر باش!';
+          ? 'مسابقه به‌زودی شروع می‌شود.'
+          : 'در حال بارگذاری رتبه‌بندی…';
         listEl.appendChild(empty);
       } else {
         const myTight = tightFa(config.community?.displayName || '');
         wolfEventBoard.slice(0, 6).forEach((row, idx) => {
           const r = document.createElement('div');
           r.className = `contest-row${idx === 0 ? ' is-leader' : ''}${tightFa(row.displayName) === myTight ? ' is-me' : ''}`;
-          r.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${shortDurFa(row.minutes)}</span><span class="contest-badge ${idx === 0 ? 'owner' : 'chaser'}">${idx === 0 ? 'صاحب فعلی ولف کات 🐺' : 'در تعقیب'}</span></div>`;
+          r.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${shortDurFa(row.minutes)}</span><span class="contest-badge ${idx === 0 ? 'owner' : 'chaser'}">${idx === 0 ? 'پیشتاز' : 'در تعقیب'}</span></div>`;
           r.querySelector('strong').textContent = row.displayName;
-          const isStudyfaExc = row.source === 'studyfa_exception';
-          r.querySelector('.contest-row-copy span').textContent = isStudyfaExc
-            ? (row.exceptionNote || 'استثنای باگ برنامه (از استادیفا)')
-            : 'فقط تایمر داخل برنامه';
+          r.querySelector('.contest-row-copy span').textContent = row.source === 'studyfa_exception' ? 'از استادیفا' : 'تایمر داخل برنامه';
           listEl.appendChild(r);
         });
       }
     }
-    const hintEl = $('wolfEventApiHint');
-    if (hintEl) {
-      const apiVer = parseFloat(String(boardApiVersion || '0')) || 0;
-      if (apiVer > 0 && apiVer < 8.5) {
-        hintEl.textContent = `توجه: رده‌بندی مشترک ایونت پس از دیپلوی Code.gs v8.5 روی سرور فعال می‌شود (نسخه فعلی: ${boardApiVersion}). تایمر اختصاصی تو هم‌اکنون دقیق ذخیره می‌شود!`;
-        hintEl.hidden = false;
-      } else {
-        hintEl.hidden = true;
-      }
-    }
-    const hasWon = getMyAvatarUnlocks().hairs.includes(WOLF_EVENT.hairId);
-    if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').hidden = !(isMyWolfEventWin() && !hasWon);
+    if ($('wolfEventApiHint')) $('wolfEventApiHint').hidden = true;
+    if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').hidden = true;
   }
 
   function openWolfEventArena() {
@@ -1380,6 +1558,7 @@
     const full = phase === 'ended' ? 'پایان یافته' : formatContestCountdown(phase === 'upcoming' ? CONTEST_SEASON.startAtMs : CONTEST_SEASON.endAtMs);
     const compact = formatContestClockCompact();
     updateWolfClocks();
+    updateChkhClocks();
     if ($('cbCountdown')) $('cbCountdown').textContent = compact;
     if ($('contestClock')) $('contestClock').textContent = full;
     if ($('contestClockLbl')) $('contestClockLbl').textContent = phase === 'ended' ? 'وضعیت مسابقه' : (phase === 'upcoming' ? 'تا شروع' : 'زمان باقی‌مانده');
@@ -1392,6 +1571,7 @@
     const PP = window.PixelPark;
     if (!PP || typeof PP.renderPetPreview !== 'function') return;
     contestAnimFrame++;
+    drawChkhCanvases();
     const cbCv = $('cbPetCv');
     if (cbCv && mode === 'hub' && activeTab === 'study' && !$('contestBanner')?.hidden) {
       const cyclePet = (Math.floor(contestAnimFrame / 14) % 4) + 1;
@@ -1582,17 +1762,19 @@
     const claimedPet = getMyAllowedPetId();
     const liveSet = buildOnlineSet();
 
-    // 1. Tab 1 Banner
+    // 1. Tab 1 Banner (auto-hides 3 days after Pet Cup ends!)
+    const showContest = isAbadi && isContestNoticeVisible();
     const banner = $('contestBanner');
     if (banner) {
-      banner.hidden = !isAbadi;
-      if (isAbadi) {
-        if ($('cbTitle')) $('cbTitle').textContent = phase === 'ended' ? 'نتیجه جام ۷ روزه پت آقای ابدی!' : 'جام ۷ روزه پت آقای ابدی!';
+      banner.hidden = !showContest;
+      banner.classList.toggle('is-ended', phase === 'ended');
+      if (showContest) {
+        if ($('cbTitle')) $('cbTitle').textContent = phase === 'ended' ? 'جام ۷ روزه پت آقای ابدی' : 'جام ۷ روزه پت آقای ابدی!';
         let metaTxt = 'نفر اول یکی از ۴ پت رو به انتخاب خودش جایزه می‌گیره!';
         if (phase === 'ended') {
-          if (myWin && !claimedPet) metaTxt = '🎉 تو برنده شدی! همین الان پت جایزه‌تو انتخاب کن!';
-          else if (myWin && claimedPet) metaTxt = `🏆 پت قهرمانیت (${PET_PRIZE_META[claimedPet]?.name || 'پت'}) روی میزته!`;
-          else if (leader) metaTxt = `برنده فصل ۱: ${leader.displayName} (${shortDurFa(leaderMins)})`;
+          if (myWin && !claimedPet) metaTxt = 'پایان یافت — برنده تویی! پت جایزه‌تو انتخاب کن.';
+          else if (leader) metaTxt = `پایان یافت — رسید به ${leader.displayName}`;
+          else metaTxt = 'پایان یافت';
         } else if (myIdx === 0 && leaderMins > 0) {
           const lead = Math.max(0, leaderMins - secondMins);
           metaTxt = lead > 0 ? `👑 تو اولی! ${shortDurFa(lead)} جلوتر از نفر دوم — پت مال توئه!` : '👑 تو اولی! شل نکن، رقبا پشت سرتن!';
@@ -1602,26 +1784,28 @@
           metaTxt = `پیشتاز: ${leader.displayName} (${shortDurFa(leaderMins)}) — بزن جلو!`;
         }
         if ($('cbMeta')) $('cbMeta').textContent = metaTxt;
-        if ($('cbCta')) $('cbCta').textContent = myWin && !claimedPet ? 'دریافت ←' : 'رقابت ←';
+        if ($('cbCta')) $('cbCta').textContent = phase === 'ended' ? (myWin && !claimedPet ? 'دریافت ←' : 'نتیجه') : 'رقابت ←';
       }
       if (typeof syncSmartDock === 'function') syncSmartDock();
     }
 
-    // 2. Tab 2 Arena Card
+    // 2. Tab 2 Arena Card (also auto-hides 3 days after Pet Cup ends!)
     const card = $('contestCard');
     if (card) {
+      card.hidden = !showContest;
+      card.classList.toggle('is-ended', phase === 'ended');
       renderContestPetsShowcase();
-      if ($('contestSeasonTag')) $('contestSeasonTag').textContent = CONTEST_SEASON.seasonLabel;
+      if ($('contestSeasonTag')) $('contestSeasonTag').textContent = phase === 'ended' ? 'نتیجه نهایی' : CONTEST_SEASON.seasonLabel;
       if ($('contestTitle')) $('contestTitle').textContent = CONTEST_SEASON.title;
       if ($('contestSub')) {
         $('contestSub').textContent = phase === 'ended'
-          ? 'مسابقه ۷ روزه پایان یافت — برنده یکی از ۴ پت را انتخاب می‌کند!'
+          ? (leader ? `پایان یافت — رسید به ${leader.displayName}. (۳ روز بعد حذف خودکار)` : 'پایان یافت. (۳ روز بعد حذف خودکار)')
           : 'هر کی تا پایان ۷ روز بیشترین مطالعه رو داشته باشه، یکی از ۴ پت رو دائمی می‌گیره!';
       }
 
       const raceBox = $('contestRaceBox');
       if (raceBox) {
-        raceBox.hidden = !isAbadi || !last7DaysBoard.length;
+        raceBox.hidden = phase === 'ended' || !isAbadi || !last7DaysBoard.length;
         if (!raceBox.hidden) {
           const remainingDays = Math.max(1, Math.ceil(Math.max(0, CONTEST_SEASON.endAtMs - Date.now()) / 86400000));
           const gapToFirst = Math.max(0, leaderMins - myMins);
@@ -1657,45 +1841,50 @@
 
       const boardEl = $('contestBoard');
       if (boardEl) {
-        boardEl.innerHTML = '';
-        if (!last7DaysBoard.length) {
-          boardEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز رتبه‌بندی ۷ روزه کلاس آقای ابدی لود نشده — کمی صبر کن یا روی تازه‌سازی بزن.</div>`;
+        if (phase === 'ended') {
+          boardEl.innerHTML = '';
+          boardEl.hidden = true;
         } else {
-          last7DaysBoard.slice(0, 10).forEach((r, idx) => {
-            const nm = String(r.displayName || 'دانش‌آموز');
-            const mins = Number(r.todayMinutes) || 0;
-            const isMe = myIdx === idx;
-            const isLeader = idx === 0 && mins > 0;
-            const isChaser = !isLeader && phase === 'active' && leaderMins > 0 && (leaderMins - mins) <= 60;
-            const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning);
-            const row = document.createElement('div');
-            row.className = `contest-row${isLeader ? ' is-leader' : ''}${isMe ? ' is-me' : ''}`;
-            const badgeText = isLeader
-              ? (phase === 'ended' ? 'برنده پت 🏆' : 'صاحب فعلی پت')
-              : isChaser ? 'تعقیب‌کننده'
-              : isLive ? 'در حال جنگ 🔥'
-              : mins > 0 ? 'فعال' : 'شروع نشده';
-            const badgeCls = isLeader ? 'owner' : isChaser ? 'chaser' : isLive ? 'hot' : '';
-            const gapTxt = isLeader
-              ? (r.updatedAt ? String(r.updatedAt) : 'پیشتاز کلاس')
-              : `فاصله: ${shortDurFa(Math.max(0, leaderMins - mins))}`;
-            row.innerHTML = `
-              <div class="contest-row-left">
-                <span class="contest-rank-num">${toFa(idx + 1)}</span>
-                <div class="contest-row-copy">
-                  <strong></strong>
-                  <span></span>
+          boardEl.hidden = false;
+          boardEl.innerHTML = '';
+          if (!last7DaysBoard.length) {
+            boardEl.innerHTML = `<div class="card-sub" style="text-align:center;padding:8px;">هنوز رتبه‌بندی ۷ روزه کلاس آقای ابدی لود نشده — کمی صبر کن یا روی تازه‌سازی بزن.</div>`;
+          } else {
+            last7DaysBoard.slice(0, 10).forEach((r, idx) => {
+              const nm = String(r.displayName || 'دانش‌آموز');
+              const mins = Number(r.todayMinutes) || 0;
+              const isMe = myIdx === idx;
+              const isLeader = idx === 0 && mins > 0;
+              const isChaser = !isLeader && phase === 'active' && leaderMins > 0 && (leaderMins - mins) <= 60;
+              const isLive = liveSet.has(normalizeFa(nm)) || (isMe && liveState.timerRunning);
+              const row = document.createElement('div');
+              row.className = `contest-row${isLeader ? ' is-leader' : ''}${isMe ? ' is-me' : ''}`;
+              const badgeText = isLeader ? 'صاحب فعلی پت'
+                : isChaser ? 'تعقیب‌کننده'
+                : isLive ? 'در حال جنگ 🔥'
+                : mins > 0 ? 'فعال' : 'شروع نشده';
+              const badgeCls = isLeader ? 'owner' : isChaser ? 'chaser' : isLive ? 'hot' : '';
+              const gapTxt = isLeader
+                ? (r.updatedAt ? String(r.updatedAt) : 'پیشتاز کلاس')
+                : `فاصله: ${shortDurFa(Math.max(0, leaderMins - mins))}`;
+              row.innerHTML = `
+                <div class="contest-row-left">
+                  <span class="contest-rank-num">${toFa(idx + 1)}</span>
+                  <div class="contest-row-copy">
+                    <strong></strong>
+                    <span></span>
+                  </div>
                 </div>
-              </div>
-              <div class="contest-row-right">
-                <span class="contest-row-time">${fmtWords(mins * 60)}</span>
-                <span class="contest-badge ${badgeCls}">${badgeText}</span>
-              </div>
-            `;
-            row.querySelector('strong').textContent = isMe ? `${nm} (شما)` : nm;
-            row.querySelector('.contest-row-copy span').textContent = gapTxt;
-            boardEl.appendChild(row);
-          });
+                <div class="contest-row-right">
+                  <span class="contest-row-time">${fmtWords(mins * 60)}</span>
+                  <span class="contest-badge ${badgeCls}">${badgeText}</span>
+                </div>
+              `;
+              row.querySelector('strong').textContent = isMe ? `${nm} (شما)` : nm;
+              row.querySelector('.contest-row-copy span').textContent = gapTxt;
+              boardEl.appendChild(row);
+            });
+          }
         }
       }
 
@@ -1705,13 +1894,14 @@
       }
     }
 
-    // 3. Tab 4 Park Strip
+    // 3. Tab 4 Park Strip (auto-hides 3 days after Pet Cup ends!)
     const strip = $('parkContestStrip');
     if (strip) {
-      strip.hidden = activeParkId !== 'abadi';
+      strip.hidden = activeParkId !== 'abadi' || !isContestNoticeVisible();
       if (!strip.hidden) {
         let txt = '🏆 جایزه نفر اول ۷ روزه آقای ابدی: انتخاب ۱ پت!';
-        if (phase === 'ended' && leader) txt = `🏆 برنده پت ۷ روزه آقای ابدی: ${leader.displayName} (${shortDurFa(leaderMins)})`;
+        if (phase === 'ended' && leader) txt = `پت ۷ روزه • رسید به ${leader.displayName}`;
+        else if (phase === 'ended') txt = 'پت ۷ روزه • پایان یافت';
         else if (leader && leaderMins > 0) txt = `🏆 جایزه پت ۷ روزه • پیشتاز: ${leader.displayName} (${shortDurFa(leaderMins)})`;
         if ($('parkContestText')) $('parkContestText').textContent = txt;
       }
@@ -1818,6 +2008,11 @@
         if (Array.isArray(r.wolfEventBoard)) {
           wolfEventBoard = r.wolfEventBoard;
           renderWolfEvent();
+          renderChkhEvent();
+        }
+        if (Array.isArray(r.chkhEventBoard)) {
+          chkhEventBoard = r.chkhEventBoard;
+          renderChkhEvent();
         }
         if (Array.isArray(r.classEvents)) {
           sharedClassEvents = r.classEvents
@@ -2133,6 +2328,8 @@
     renderBroadcast();
     renderCalReminderBanner();
     renderWolfEvent();
+    window.SyllabusIslands?.onLiveState?.(liveState);
+    window.SyllabusIslands?.renderHomeWidgets?.();
     if (typeof syncSmartDock === 'function') syncSmartDock();
     if (typeof syncAmbientMiniBar === 'function') syncAmbientMiniBar();
     if (typeof renderStudyBentoKpis === 'function') renderStudyBentoKpis();
@@ -4074,14 +4271,14 @@
       sc.id = 'edPetShowcase';
       sc.className = 'ed-pet-showcase';
       const themes = PP.PET_THEMES || {};
-      for (let pid = 1; pid <= 4; pid++) {
+      for (let pid = 1; pid <= 5; pid++) {
         const th = themes[pid] || { ring: '#fbbf24', soft: 'rgba(251,191,36,0.16)' };
         const mini = document.createElement('div');
-        mini.className = 'ed-pet-mini';
+        mini.className = `ed-pet-mini${pid === 5 ? ' is-legendary' : ''}`;
         mini.style.setProperty('--pet-ring', th.ring);
         mini.style.setProperty('--pet-soft', th.soft);
         mini.innerHTML = `<canvas width="56" height="56" data-pet-id="${pid}"></canvas><span></span>`;
-        mini.querySelector('span').textContent = PET_PRIZE_META[pid]?.name || '';
+        mini.querySelector('span').textContent = pid === 5 ? '👑 چ.خ (۱/۱)' : (PET_PRIZE_META[pid]?.name || '');
         sc.appendChild(mini);
         PP.renderPetPreview?.(mini.querySelector('canvas'), pid, contestAnimFrame);
       }
@@ -4875,6 +5072,27 @@
   });
   if ($('contestBanner')) $('contestBanner').addEventListener('click', () => openContestArena());
   if ($('parkContestStrip')) $('parkContestStrip').addEventListener('click', () => openContestArena());
+  if ($('chkhEventBanner')) $('chkhEventBanner').addEventListener('click', () => {
+    if (getChkhEventPhase() === 'ended') openChkhArena();
+    else { activeTab = 'lessons'; renderHub(); }
+  });
+  if ($('chkhGoLessonsBtn')) $('chkhGoLessonsBtn').addEventListener('click', () => { activeTab = 'lessons'; renderHub(); });
+  if ($('chkhClaimBtn')) $('chkhClaimBtn').addEventListener('click', async () => {
+    if (!isMyChkhWin()) return;
+    const r = await window.studyfaAPI.saveChkhEventWinner(CHKH_EVENT.petId);
+    if (r?.summary) chkhEventState = r.summary;
+    config.settings.wonPetId = CHKH_EVENT.petId;
+    config.settings.wonPetSeason = CHKH_EVENT.id;
+    const av = { ...getMyAvatar(CHKH_EVENT.petId), pet: CHKH_EVENT.petId };
+    config.settings.parkAvatarCode = window.PixelPark.serializeAvatar(av, CHKH_EVENT.petId, getMyAvatarUnlocks());
+    config.settings.parkAvatarDone = true;
+    await window.studyfaAPI.saveConfig(config);
+    renderChkhEvent();
+    renderParkTab();
+    showStatus('👑 پت افسانه‌ای ۱/۱ «چ.خ» مال تو شد!', 'جغد افسانه‌ای همین الان روی میزت توی پارک نشست!', 'ok', 5800);
+    playVoiceLine('rank_1');
+    fireConfetti(42);
+  });
   if ($('wolfEventBanner')) $('wolfEventBanner').addEventListener('click', () => openWolfEventArena());
   if ($('parkWolfStrip')) $('parkWolfStrip').addEventListener('click', () => openWolfEventArena());
   if ($('wolfEventClaimBtn')) $('wolfEventClaimBtn').addEventListener('click', async () => {
@@ -6699,6 +6917,57 @@
     renderProfilePhotoUI();
     renderPills();
     initFlagshipUiV2();
+    // Initialize 5-day «چ.خ» Legendary Owl event summary
+    try {
+      const chkhSum = await window.studyfaAPI.getChkhEventState?.();
+      if (chkhSum && typeof chkhSum === 'object') chkhEventState = { ...chkhEventState, ...chkhSum };
+    } catch { /* ignore */ }
+    renderChkhEvent();
+    // Initialize 3D Floating Study Islands («درس‌ها») — 100% local & offline!
+    if (window.SyllabusIslands?.init) {
+      await window.SyllabusIslands.init({
+        onAddTask: async (text) => {
+          const v = String(text || '').trim();
+          if (!v) return;
+          tasks.push({ text: v, done: false });
+          await window.studyfaAPI.saveTasks(tasks);
+          if (typeof renderTasks === 'function') renderTasks();
+        },
+        onStartStudy: (lessonName) => {
+          activeTab = 'study';
+          renderHub();
+          selectOrStartLesson(lessonName);
+        },
+        onOpenTab: () => {
+          activeTab = 'lessons';
+          renderHub();
+        },
+        onOpenChkh: () => openChkhArena(),
+        onChkhAction: async (payload) => {
+          try {
+            const res = await window.studyfaAPI.recordChkhAction?.(payload);
+            if (res?.summary) {
+              chkhEventState = { ...chkhEventState, ...res.summary };
+              updateChkhClocks();
+              if (activeTab === 'league') renderChkhEvent();
+            }
+            return res;
+          } catch { return null; }
+        },
+        onToast: (msg, tone) => showStatus(msg, '', tone || 'info', 3400),
+        onConfetti: (n) => fireConfetti(n || 24),
+        getLessons: () => getLessons(),
+        getHistory: () => studyHistory || {},
+        getLiveState: () => liveState,
+      });
+      window.SyllabusIslands.updateChkhPill?.(chkhEventState);
+      if (window.SyllabusIslands.isHypeUnseen?.() && mode === 'hub') {
+        setTimeout(() => {
+          showStatus('👑 رویداد ۵ روزه جزیره‌های ۳بعدی + پت افسانه‌ای «چ.خ»!', 'هرکی ۵ روز آینده بیشتر از تب «درس‌ها» استفاده کنه برنده جغد ۱/۱ «چ.خ» میشه!', 'ok', 8000, 'شروع مسابقه ←', () => { activeTab = 'lessons'; renderHub(); });
+          fireConfetti(30);
+        }, 1200);
+      }
+    }
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);
     // Honor mandatory update immediately if already downloading/ready before UI finished mounting!
@@ -6918,6 +7187,11 @@
       title: 'تنظیمات برنامه',
       icon: '⚙️', cat: 'ابزار', keywords: 'settings تنظیمات',
       run: () => { setMode('settings', { focus: true }); },
+    });
+    items.push({
+      title: 'باز کردن جزیره‌های ۳بعدی درس‌ها 🏝',
+      icon: '🏝', cat: 'درس‌ها', keywords: 'درس جزیره 3d سه بعدی پودمان فصل syllabus lessons',
+      run: () => { activeTab = 'lessons'; setMode('hub', { focus: true }); },
     });
     for (const l of getLessons().slice(0, 12)) {
       items.push({

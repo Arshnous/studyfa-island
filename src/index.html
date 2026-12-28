@@ -207,6 +207,11 @@
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
             <span>آمار</span>
           </button>
+          <button class="seg" data-tab="lessons" type="button">
+            <span class="syl-nav-dot" id="lessonsNewDot" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5 12 22l9-4.5"/></svg>
+            <span>درس‌ها</span>
+          </button>
         </nav>
 
         <!-- TAB 1: STUDY (v9.0 Widescreen Bento Command Studio) -->
@@ -346,8 +351,39 @@
                 <div class="smart-dock-tabs" id="smartDockTabs" aria-label="سوییچ اعلان‌ها"></div>
               </div>
 
+              <!-- NEW Feature Spotlight Hype + Live Compact Reminder for 3D Islands («درس‌ها») -->
+              <div id="syllabusHypeBanner" class="syl-hype-card" role="region" aria-label="معرفی ویژگی جدید جزیره‌های ۳بعدی">
+                <img src="assets/islands/tech_s4.webp" alt="" class="syl-hype-img" aria-hidden="true" />
+                <div class="syl-hype-copy">
+                  <span class="syl-hype-pill">✨ ویژگی جدید</span>
+                  <strong>جزیره‌های ۳بعدی درس‌ها اومد!</strong>
+                  <span>هر درس رو با چرخش ۳۶۰°، آسمان زنده و پودمان‌به‌پودمان دنبال کن!</span>
+                </div>
+                <button id="sylHypeGoBtn" class="syl-hype-btn" type="button">بپر تو ←</button>
+                <button id="sylHypeCloseBtn" class="syl-hype-x" type="button" title="بستن">×</button>
+              </div>
+              <button id="syllabusMiniReminder" class="syl-rem-strip" type="button" hidden>
+                <img id="sylRemImg" src="assets/islands/tech_s0.webp" alt="" aria-hidden="true" />
+                <div class="syl-rem-copy">
+                  <strong id="sylRemTitle">—</strong>
+                  <span id="sylRemSub">—</span>
+                </div>
+                <span class="syl-rem-go" id="sylRemBtn">ادامه ←</span>
+              </button>
+
               <!-- Separate Always-Visible Event Cards (Pet Cup & Wolf Cut NEVER merged!) -->
               <div class="bento-events-stack" id="bentoEventsStack">
+                <button id="chkhEventBanner" class="chkh-banner" type="button" hidden>
+                  <canvas id="chkhBannerCv" width="56" height="56" class="chkh-banner-cv" aria-hidden="true"></canvas>
+                  <div class="cb-copy">
+                    <div class="cb-title-row">
+                      <strong id="chkhBannerTitle">پت افسانه‌ای ۱/۱ «چ.خ»!</strong>
+                      <span class="chkh-countdown" id="chkhBannerClock">—</span>
+                    </div>
+                    <span class="cb-meta" id="chkhBannerMeta">هرکی ۵ روز آینده بیشتر از جزیره‌های ۳بعدی استفاده کنه برنده میشه!</span>
+                  </div>
+                  <span class="chkh-cta" id="chkhBannerCta">جزیره‌ها ←</span>
+                </button>
                 <button id="contestBanner" class="contest-banner" type="button" hidden>
                   <canvas id="cbPetCv" width="56" height="56" class="cb-pet-cv" aria-hidden="true"></canvas>
                   <div class="cb-copy">
@@ -359,16 +395,16 @@
                   </div>
                   <span class="cb-cta" id="cbCta">رقابت ←</span>
                 </button>
-                <button id="wolfEventBanner" class="wolf-banner" type="button" hidden>
+                <button id="wolfEventBanner" class="wolf-banner is-ended" type="button" hidden>
                   <canvas id="wolfBannerCv" width="60" height="56" class="wolf-banner-cv" aria-hidden="true"></canvas>
                   <div class="cb-copy">
                     <div class="cb-title-row">
-                      <strong id="wolfBannerTitle">🐺 جام ۲۴ ساعته «ولف کات کارگر»!</strong>
-                      <span class="wolf-countdown" id="wolfBannerClock">—</span>
+                      <strong id="wolfBannerTitle">ولف کات کارگر</strong>
+                      <span class="wolf-countdown" id="wolfBannerClock">پایان یافت</span>
                     </div>
-                    <span class="cb-meta" id="wolfBannerMeta">فقط تایمر آنلاین داخل همین برنامه حساب می‌شه (نه استادیفا!)</span>
+                    <span class="cb-meta" id="wolfBannerMeta">پایان یافت — رسید به محمد هادی کارگر</span>
                   </div>
-                  <span class="wolf-cta">بپر تو!</span>
+                  <span class="wolf-cta" id="wolfBannerCta">نتیجه</span>
                 </button>
               </div>
 
@@ -477,44 +513,95 @@
               </div>
             </div>
 
-            <!-- LEFT: Exclusive Tournaments Column (Wolf Cut Kargar + 7-Day Pet Contest) -->
+            <!-- LEFT: Exclusive Tournaments Column (Ch.Kh 1/1 Owl + Wolf Cut Kargar + 7-Day Pet Contest) -->
             <div class="league-col">
-              <!-- 24-Hour Legendary «ولف کات کارگر» Exclusive Event Card -->
-              <div class="card wolf-card" id="wolfEventCard" hidden>
+              <!-- 5-Day 3D Islands Event — 1-of-1 Limited Legendary Defense-Teacher Owl «چ.خ» -->
+              <div class="card chkh-card" id="chkhEventCard" hidden>
                 <div class="contest-head">
                   <div class="contest-title-wrap">
                     <div class="contest-kicker-row">
-                      <span class="wolf-kicker">🔥 ایونت ۲۴ ساعته آقای ابدی</span>
-                      <span class="wolf-badge">انحصاری • تک‌نسخه</span>
+                      <span class="chkh-kicker" id="chkhKicker">👑 افسانه‌ای • ۱/۱ لیمیتد</span>
+                      <span class="chkh-badge" id="chkhBadge">فقط برای ۱ نفر</span>
                     </div>
-                    <strong class="contest-title">جام افسانه‌ای «ولف کات کارگر» 🐺</strong>
-                    <span class="card-sub">از <strong>۱۲ امشب</strong> تا <strong>۱۲ شب فردا</strong> — هر کی بیشتر <strong>داخل همین برنامه</strong> درس بخونه، مدل موی لجندری رو ساعت ۱۲ شب تحویل می‌گیره!</span>
+                    <strong class="contest-title" id="chkhCardTitle">ایونت ۵ روزه جزیره‌ها: پت «چ.خ»</strong>
+                    <span class="card-sub" id="chkhCardSub">هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>چ.خ</strong> میشه!</span>
                   </div>
-                  <div class="wolf-clock-box" id="wolfClockBox">
-                    <span class="contest-clock-lbl" id="wolfClockLbl">تا شروع</span>
-                    <strong class="contest-clock" id="wolfClock">—</strong>
+                  <div class="chkh-clock-box live" id="chkhClockBox">
+                    <span class="contest-clock-lbl" id="chkhClockLbl">زمان باقی‌مانده</span>
+                    <strong class="contest-clock" id="chkhClock">—</strong>
+                  </div>
+                </div>
+
+                <div class="chkh-hero">
+                  <div class="chkh-preview-box">
+                    <span class="chkh-rarity">افسانه‌ای ۱/۱</span>
+                    <canvas id="chkhHeroCv" width="128" height="128" class="chkh-hero-cv"></canvas>
+                    <strong>چ.خ</strong>
+                    <small>پت اختصاصی ۱/۱</small>
+                  </div>
+                  <div class="chkh-info-col">
+                    <div class="chkh-my-score">
+                      <div>
+                        <span>امتیاز فعلی تو</span>
+                        <strong id="chkhMyPts">۰ امتیاز</strong>
+                      </div>
+                      <div class="chkh-my-min">
+                        <span>دقیقه فعال</span>
+                        <strong id="chkhMyMin">۰د</strong>
+                      </div>
+                    </div>
+                    <div class="chkh-rules" id="chkhRulesBox">
+                      <span>⏱ +۱/دقیقه فعال</span>
+                      <span>📈 +۳ تغییر پیشرفت</span>
+                      <span>🏆 +۱۵ تکمیل ۱۰۰٪</span>
+                      <span>▶ +۱۰ شروع مطالعه</span>
+                      <span>➕ +۴ جزیره/بخش جدید</span>
+                      <span>☑️ +۲ چک‌لیست</span>
+                    </div>
+                    <span class="chkh-cap-note">سقف روزانه ۱۵۰ امتیاز • ضد تقلب و اسپم</span>
+                    <button id="chkhGoLessonsBtn" class="chkh-go-btn" type="button">رفتن به جزیره‌های ۳بعدی ←</button>
+                  </div>
+                </div>
+
+                <div id="chkhEventBoard" class="contest-board"></div>
+                <span class="card-sub" id="chkhApiHint" style="font-size:9.3px;" hidden></span>
+                <button id="chkhClaimBtn" class="btn-solid wide chkh-claim-btn" type="button" hidden>دریافت پت افسانه‌ای «چ.خ»! 🦉</button>
+              </div>
+
+              <!-- 24-Hour «ولف کات کارگر» Completed Result Card (auto-hides after 3 days!) -->
+              <div class="card wolf-card is-ended" id="wolfEventCard" hidden>
+                <div class="contest-head">
+                  <div class="contest-title-wrap">
+                    <div class="contest-kicker-row">
+                      <span class="wolf-kicker" id="wolfKicker">🏁 پایان یافت</span>
+                      <span class="wolf-badge" id="wolfBadge">نتیجه نهایی</span>
+                    </div>
+                    <strong class="contest-title" id="wolfCardTitle">ولف کات کارگر</strong>
+                    <span class="card-sub" id="wolfCardSub">این ایونت به پایان رسید و جایزه رسید به <strong>محمد هادی کارگر</strong>.</span>
+                  </div>
+                  <div class="wolf-clock-box ended" id="wolfClockBox">
+                    <span class="contest-clock-lbl" id="wolfClockLbl">وضعیت</span>
+                    <strong class="contest-clock" id="wolfClock">پایان یافت</strong>
                   </div>
                 </div>
 
                 <div class="wolf-hero">
                   <div class="wolf-preview-box">
-                    <span class="wolf-rarity">افسانه‌ای ⚡</span>
+                    <span class="wolf-rarity">برنده نهایی</span>
                     <canvas id="wolfHeroCv" width="120" height="110" class="wolf-hero-cv"></canvas>
-                    <strong>ولف کات کارگر</strong>
+                    <strong id="wolfWinnerName">محمد هادی کارگر</strong>
                   </div>
-                  <div class="wolf-rules">
-                    <div class="wolf-rule"><span>⏱</span><span><strong>فقط تایمر فعال داخل Studyfa Island</strong> شمرده می‌شه!</span></div>
-                    <div class="wolf-rule"><span>🚫</span><span>ساعت مطالعه مستقیم از سایت استادیفا حساب <strong>نمی‌شه</strong>.</span></div>
-                    <div class="wolf-rule"><span>⚖️</span><span><strong>استثنای باگ برنامه:</strong> فقط محمد هادی کارگر از ساعت استادیفا حساب می‌شه.</span></div>
-                    <div class="wolf-rule"><span>🎁</span><span>نفر اول راس <strong>۱۲ شب فردا</strong> مدل مو رو دائمی می‌گیره!</span></div>
-                    <div class="wolf-my-timer">
+                  <div class="wolf-rules" id="wolfRulesBox">
+                    <div class="wolf-rule"><span>🏆</span><span>برنده رسمی: <strong>محمد هادی کارگر</strong></span></div>
+                    <div class="wolf-rule"><span>ℹ️</span><span>این اطلاعیه ۳ روز بعد از پایان به‌صورت خودکار حذف می‌شود.</span></div>
+                    <div class="wolf-my-timer" hidden>
                       <span>تایمر اختصاصی تو تو این ایونت:</span>
                       <strong id="wolfMyTimer">۰۰:۰۰:۰۰</strong>
                     </div>
                   </div>
                 </div>
 
-                <div id="wolfEventBoard" class="contest-board"></div>
+                <div id="wolfEventBoard" class="contest-board" hidden></div>
                 <span class="card-sub" id="wolfEventApiHint" style="font-size:9.3px;" hidden></span>
                 <button id="wolfEventClaimBtn" class="btn-solid wide contest-claim-btn" type="button" hidden>دریافت مدل موی «ولف کات کارگر»! 🐺</button>
               </div>
@@ -629,8 +716,8 @@
             </button>
             <button id="parkWolfStrip" class="park-wolf-strip" type="button" hidden>
               <canvas id="parkWolfCv" width="28" height="26" class="pcs-pet-cv" aria-hidden="true"></canvas>
-              <span class="pcs-txt" id="parkWolfText">🐺 ایونت ۲۴ ساعته ولف کات کارگر • فقط تایمر همین برنامه!</span>
-              <span class="pcs-time" id="parkWolfTime">—</span>
+              <span class="pcs-txt" id="parkWolfText">ولف کات کارگر • رسید به محمد هادی کارگر</span>
+              <span class="pcs-time" id="parkWolfTime">پایان</span>
             </button>
 
             <div class="park-canvas-wrap" id="parkCanvasWrap">
@@ -908,6 +995,11 @@
               </button>
             </div>
           </div>
+        </div>
+
+        <!-- TAB 7: 3D FLOATING STUDY ISLANDS («درس‌ها») -->
+        <div class="tab-pane syl-pane" data-pane="lessons" hidden>
+          <div id="syllabusHost"></div>
         </div>
 
         <footer class="hub-foot">
@@ -1675,6 +1767,7 @@
   <script src="mobin-dialogues.js"></script>
   <script src="park.js"></script>
   <script src="calendar.js"></script>
+  <script src="syllabus.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

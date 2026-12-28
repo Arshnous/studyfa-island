@@ -38,7 +38,7 @@
   const LOCKED_HAIR_STYLES = [10];      // ولف کات کارگر (24h exclusive event prize!)
   const LOCKED_OUTFIT_STYLES = [4];     // پالتو (VIP locked)
   const LOCKED_ACCESSORIES = [8, 9];    // تاج طلا & ماسک سایبر (rare locked)
-  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه'];
+  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه', 'چ.خ'];
   const PETS_LOCKED = true; // Temporarily locked for future rewards / premium unlock!
 
   // Fallback-only pure Module 3 prompts (used only if window.ABADI_MATIN_DIALOGUES fails to load)
@@ -530,6 +530,7 @@
     2: { glow: 'rgba(251,113,133,0.36)', ring: '#fb7185', soft: 'rgba(244,63,94,0.20)', accent: '#fda4af', spark: '#fecdd3', title: 'وفادار' },
     3: { glow: 'rgba(129,140,248,0.40)', ring: '#818cf8', soft: 'rgba(99,102,241,0.22)', accent: '#c084fc', spark: '#fef08a', title: 'حکیم' },
     4: { glow: 'rgba(253,224,71,0.42)', ring: '#fde047', soft: 'rgba(250,204,21,0.24)', accent: '#fb923c', spark: '#ffffff', title: 'فنری' },
+    5: { glow: 'rgba(250,204,21,0.56)', ring: '#facc15', soft: 'rgba(132,169,80,0.34)', accent: '#65a30d', spark: '#fef08a', title: 'افسانه‌ای ۱/۱' },
   };
 
   // Handcrafted AAA 16×16 pixel-art sprite matrices for all 4 Mr. Abadi Prize Pets!
@@ -619,13 +620,51 @@
         '....OO....OO....',
       ],
     },
+    5: { // Legendary 1-of-1 «چ.خ» — AAA Pixel-Art Defense-Teacher Owl (olive peaked cap, gold rank epaulets, round glasses, dignified mustache, whistle lanyard!)
+      w: 18, h: 18,
+      pal: {
+        O: '#181d12', // deep olive-charcoal outline
+        c: '#354524', // dark olive uniform shadow
+        k: '#4f6533', // olive-khaki defense uniform
+        l: '#718c4a', // sunlit olive highlight
+        b: '#232d18', // military leather visor/belt
+        g: '#facc15', // gleaming brass/gold badge, epaulets, glasses
+        y: '#fef08a', // bright gold specular
+        r: '#e11d48', // crimson rank pip & whistle cord
+        m: '#9b6738', // tawny owl plumage
+        h: '#cf9b61', // golden owl tuft highlight
+        w: '#fdf3dc', // warm cream facial disc
+        s: '#3a2414', // stern brow & mustache sepia
+        t: '#f59e0b', // owl amber beak/talons
+      },
+      rows: [
+        '......OOOOOO......',
+        '.....OkllllkO.....',
+        '....OklkggklkO....',
+        '...OckkgyygkkkO...',
+        '..ObbbbbbbbbbbbO..',
+        '..OmOhwwwwwwhOmO..',
+        '..OmwwwwwwwwwwmO..',
+        '..OmwwwwwwwwwwmO..',
+        '..OmmwwsttswwmmO..',
+        '...OmmssttssmmO...',
+        '..OygkllrrllkgyO..',
+        '..OrkclkwgwklkrO..',
+        '.OckkcklrrlkckkcO.',
+        '.OckkkklgklkkkkcO.',
+        '..ObbbbbggbbbbbO..',
+        '..OckkkckkckkkcO..',
+        '...OO.OtOOtO.OO...',
+        '......OO..OO......',
+      ],
+    },
   };
 
   /**
    * Draw AAA pixel-art pet anchored by bottom-center (cx, by) — or legacy top-left offset if opts.legacyAnchor
    */
   function drawPet(ctx, x, y, petId, frame = 0, opts = {}) {
-    const id = Math.max(1, Math.min(4, Number(petId) || 1));
+    const id = Math.max(1, Math.min(5, Number(petId) || 1));
     const sp = PET_SPRITES[id];
     const th = PET_THEMES[id];
     const blink = (frame + id * 11) % 26 === 0 || (frame + id * 11) % 26 === 1;
@@ -644,27 +683,43 @@
     } else if (id === 3) {
       // Owl: serene levitating breath
       bobY = Math.floor(frame / 7) % 2 === 0 ? 0 : -1;
+    } else if (id === 5) {
+      // «چ.خ» Defense-Teacher Owl: proud military chest-puff cadence!
+      bobY = Math.floor(frame / 9) % 2 === 0 ? 0 : -1;
     } else {
       // Cat: calm breathing loaf
       bobY = Math.floor(frame / 8) % 2 === 0 ? 0 : -1;
     }
 
-    const ox = Math.round(opts.centered ? x - 8 : x - 4);
-    const oy = Math.round((opts.centered ? y - 16 : y - 15) + bobY);
+    const spW = sp.w || 16;
+    const spH = sp.h || 16;
+    const ox = Math.round(opts.centered ? x - spW / 2 : x - Math.round(spW / 4));
+    const oy = Math.round((opts.centered ? y - spH : y - spH + 1) + bobY);
 
     // Subtle species aura halo on ground so prize pets pop immediately!
     const groundY = opts.centered ? y : y;
-    const groundCx = ox + 8;
+    const groundCx = ox + Math.round(spW / 2);
     if (opts.aura !== false) {
-      drawGlow(ctx, groundCx, groundY - 4, opts.bigAura ? 14 : 9, th.soft);
+      drawGlow(ctx, groundCx, groundY - 4, opts.bigAura ? 15 : (id === 5 ? 12 : 9), th.soft);
     }
-    px(ctx, groundCx - 6, groundY - 1, 12, 2, 'rgba(0,0,0,0.36)');
-    if (opts.haloRing) {
-      px(ctx, groundCx - 7, groundY - 1, 14, 1, th.ring);
+    px(ctx, groundCx - (id === 5 ? 7 : 6), groundY - 1, id === 5 ? 14 : 12, 2, 'rgba(0,0,0,0.38)');
+    if (opts.haloRing || id === 5) {
+      px(ctx, groundCx - 7, groundY - 1, 14, 1, id === 5 ? '#facc15' : th.ring);
     }
 
-    // 1. Animated behind-body tails / scarf tails BEFORE sprite!
-    if (id === 1) {
+    // 1. Animated behind-body tails / scarf tails / legendary cape BEFORE sprite!
+    if (id === 5) {
+      // Subtle heroic olive-gold cape/tail feathers fluttering proudly behind «چ.خ»!
+      const sw = frame % 8 < 4 ? 0 : 1;
+      px(ctx, ox + 1, oy + 12, 2, 4, '#25331a');
+      px(ctx, ox + 15, oy + 12, 2, 4, '#25331a');
+      px(ctx, ox + 15, oy + 13 + sw, 1, 2, '#65a30d');
+      // Radiant subtle golden mythic aura ray on left wing (right wing holds teacher baton!)
+      if (opts.royalSpark !== false) {
+        const pulse = Math.floor(frame / 4) % 2;
+        px(ctx, ox - 1 - pulse, oy + 8, 1, 3, '#fde047');
+      }
+    } else if (id === 1) {
       // Silky ginger tabby S-tail wagging smoothly!
       const tw = Math.round(Math.sin(frame * 0.42) * 1.4);
       px(ctx, ox + 13, oy + 11, 2, 2, '#3b1a0e');
@@ -779,6 +834,73 @@
         px(ctx, ox + 13, oy + 2, 1, 1, '#ffffff');
         px(ctx, ox + 14, oy + 1, 1, 1, '#fde047');
         px(ctx, ox + 2, oy + 1, 1, 1, '#fef08a');
+      }
+    } else if (id === 5) {
+      // «چ.خ» Legendary Defense-Teacher Owl details!
+      // Stern thick angled brows overhanging gold spectacles!
+      px(ctx, ox + 4, oy + 5, 3, 1, '#3a2414');
+      px(ctx, ox + 7, oy + 6, 1, 1, '#3a2414');
+      px(ctx, ox + 11, oy + 5, 3, 1, '#3a2414');
+      px(ctx, ox + 10, oy + 6, 1, 1, '#3a2414');
+
+      // Clean gold-rimmed spectacles frame + bridge
+      px(ctx, ox + 4, oy + 6, 1, 2, '#d97706');
+      px(ctx, ox + 13, oy + 6, 1, 2, '#d97706');
+      px(ctx, ox + 8, oy + 7, 2, 1, '#facc15');
+      px(ctx, ox + 5, oy + 8, 2, 1, '#eab308');
+      px(ctx, ox + 11, oy + 8, 2, 1, '#eab308');
+      if (!blink) {
+        // Crisp wise owl eyes inside lenses (bright ivory-amber + dark sharp pupil + catchlight)
+        px(ctx, ox + 5, oy + 6, 2, 2, '#fef9c3');
+        px(ctx, ox + 11, oy + 6, 2, 2, '#fef9c3');
+        px(ctx, ox + 6, oy + 7, 1, 1, '#0f172a');
+        px(ctx, ox + 11, oy + 7, 1, 1, '#0f172a');
+        px(ctx, ox + 5, oy + 6, 1, 1, '#ffffff');
+        px(ctx, ox + 12, oy + 6, 1, 1, '#ffffff');
+        if (frame % 16 < 3) {
+          px(ctx, ox + 6, oy + 6, 1, 1, '#ffffff');
+          px(ctx, ox + 11, oy + 6, 1, 1, '#ffffff');
+        }
+      } else {
+        // Clean closed stern eyelids inside golden lenses!
+        px(ctx, ox + 5, oy + 6, 2, 1, '#fdf3dc');
+        px(ctx, ox + 11, oy + 6, 2, 1, '#fdf3dc');
+        px(ctx, ox + 5, oy + 7, 2, 1, '#3a2414');
+        px(ctx, ox + 11, oy + 7, 2, 1, '#3a2414');
+      }
+
+      // Crisp golden beak + unmistakable dignified teacher mustache!
+      px(ctx, ox + 8, oy + 8, 2, 1, '#f59e0b');
+      px(ctx, ox + 8, oy + 9, 2, 1, '#d97706');
+      px(ctx, ox + 5, oy + 9, 3, 1, '#3a2414');
+      px(ctx, ox + 10, oy + 9, 3, 1, '#3a2414');
+      px(ctx, ox + 4, oy + 9, 1, 1, '#5c3a21');
+      px(ctx, ox + 13, oy + 9, 1, 1, '#5c3a21');
+
+      // Gleaming red & gold defense rank pips on shoulder epaulets!
+      px(ctx, ox + 2, oy + 10, 1, 1, '#e11d48');
+      px(ctx, ox + 15, oy + 10, 1, 1, '#e11d48');
+      if (frame % 10 < 5) px(ctx, ox + 8, oy + 2, 2, 1, '#ffffff'); // cap brass emblem glint!
+
+      // Iconic animated wooden-gold teacher pointer / command baton raised proudly!
+      const tipUp = happyBeat < 8 ? -2 : happyBeat < 14 ? -1 : 0;
+      px(ctx, ox + 17, oy + 11 + tipUp, 1, 3, '#78350f');
+      px(ctx, ox + 18, oy + 8 + tipUp, 1, 4, '#b45309');
+      px(ctx, ox + 18, oy + 7 + tipUp, 1, 1, '#fde047');
+
+      // Crisp crimson lanyard + silver whistle (cleanly separated from brass buttons!)
+      px(ctx, ox + 8, oy + 11, 2, 1, '#facc15');
+      px(ctx, ox + 7, oy + 12, 1, 1, '#e11d48');
+      px(ctx, ox + 10, oy + 12, 1, 1, '#cbd5e1');
+      if (frame % 12 < 3) px(ctx, ox + 10, oy + 12, 1, 1, '#ffffff');
+
+      // Legendary floating star-laurel halo sparkles above cap!
+      if (opts.royalSpark !== false) {
+        const sy = oy - 2 - (Math.floor(frame / 5) % 2);
+        px(ctx, ox + 8, sy, 2, 1, '#fde047');
+        px(ctx, ox + 3, oy + 1 + (frame % 4 < 2 ? 0 : -1), 1, 1, '#fef08a');
+        px(ctx, ox + 14, oy + 0 + (frame % 4 < 2 ? -1 : 0), 1, 1, '#ffffff');
+        if (happyBeat < 7) px(ctx, ox + 9, sy - 1, 1, 1, '#ffffff');
       }
     }
   }
@@ -3544,35 +3666,38 @@
     const W = canvas.width, H = canvas.height;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
-    const id = Math.max(1, Math.min(4, Number(petId) || 1));
+    const id = Math.max(1, Math.min(5, Number(petId) || 1));
     const th = PET_THEMES[id];
     const off = document.createElement('canvas');
-    off.width = 28; off.height = 28;
+    off.width = id === 5 ? 30 : 28; off.height = id === 5 ? 30 : 28;
     const ox = off.getContext('2d');
     ox.imageSmoothingEnabled = false;
     const f = frame != null ? frame : Math.floor(Date.now() / 160);
+    const cx = id === 5 ? 15 : 14;
+    const cy = id === 5 ? 16 : 15;
 
     // Rich themed radiant aura behind the prize pet
-    drawGlow(ox, 14, 15, 13, th.glow);
+    drawGlow(ox, cx, cy, id === 5 ? 15 : 13, th.glow);
     if (opts.pedestal !== false) {
-      // Royal crimson & gold velvet exhibition cushion!
-      px(ox, 6, 23, 16, 4, 'rgba(0,0,0,0.35)');
-      px(ox, 6, 21, 16, 4, '#451a03');
-      px(ox, 7, 22, 14, 2, '#9f1239');
-      px(ox, 7, 21, 14, 1, '#fbbf24');
-      px(ox, 8, 22, 12, 1, '#e11d48');
-      px(ox, 5, 22, 1, 2, '#fde047');
-      px(ox, 22, 22, 1, 2, '#fde047');
+      // Royal crimson & gold velvet exhibition cushion (extra mythic gold trim for 1/1 «چ.خ»!)
+      const py = id === 5 ? 23 : 21;
+      px(ox, cx - 8, py + 2, 16, 4, 'rgba(0,0,0,0.35)');
+      px(ox, cx - 8, py, 16, 4, '#451a03');
+      px(ox, cx - 7, py + 1, 14, 2, id === 5 ? '#365314' : '#9f1239');
+      px(ox, cx - 7, py, 14, 1, '#fbbf24');
+      px(ox, cx - 6, py + 1, 12, 1, id === 5 ? '#4d7c0f' : '#e11d48');
+      px(ox, cx - 9, py + 1, 1, 2, '#fde047');
+      px(ox, cx + 8, py + 1, 1, 2, '#fde047');
     }
-    drawPet(ox, 14, opts.pedestal === false ? 24 : 21, id, f, { centered: true, aura: false, royalSpark: true });
+    drawPet(ox, cx, opts.pedestal === false ? (id === 5 ? 26 : 24) : (id === 5 ? 23 : 21), id, f, { centered: true, aura: false, royalSpark: true });
     // Orbiting ambient star sparkles
     const sp = f % 14;
     if (sp < 8) {
       px(ox, 3, 7 + (sp % 3), 1, 1, th.spark);
-      px(ox, 24, 9 - (sp % 3), 1, 1, '#ffffff');
+      px(ox, off.width - 4, 9 - (sp % 3), 1, 1, '#ffffff');
     }
     if (sp >= 4 && sp < 11) {
-      px(ox, 21, 3, 1, 1, th.ring);
+      px(ox, off.width - 7, 3, 1, 1, th.ring);
       px(ox, 6, 4, 1, 1, th.spark);
     }
     ctx.drawImage(off, 0, 0, W, H);
@@ -4259,7 +4384,7 @@
 
     // Royal dais: walnut plinth, carved brass steps, tufted velvet, tassels, orbiting motes.
     function drawPrizePedestal(ctx, cx, by, frame = 0, hovered = false) {
-      const petId = (Math.floor(frame / 26) % 4) + 1;
+      const petId = (Math.floor(frame / 26) % 5) + 1;
       const th = PET_THEMES[petId];
       const s = propSprite('dais', 44, 24, 22, 14, cx, by, (g) => {
         const W = MAT.wood, B = MAT.gold, V = MAT.crimson;
