@@ -552,7 +552,11 @@
     document.querySelectorAll('[data-pick-layout]').forEach((b) => {
       b.classList.toggle('active', b.dataset.pickLayout === layout);
     });
-    window.studyfaAPI?.setParkWide?.(mode === 'hub' && (layout === 'bento' || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
+    const wantWide = mode === 'hub' && (layout === 'bento' || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons');
+    if (wantWide !== lastWideSent) {
+      lastWideSent = wantWide;
+      window.studyfaAPI?.setParkWide?.(wantWide);
+    }
     const tpl = config.settings.cardTemplate || 'emerald';
     document.querySelectorAll('[data-card-tpl]').forEach((b) => {
       b.classList.toggle('active', b.dataset.cardTpl === tpl);
@@ -576,10 +580,40 @@
     return liveState.timerRunning || liveState.timerPaused ? 'timer' : 'idle';
   }
 
+  let broadcastPopTimer = null;
+  let lastIgnoreMouseSent = null;
+  function hasBlockingOverlayOpen() {
+    if (broadcastModalOpen) return true;
+    if ($('broadcastModal') && !$('broadcastModal').hidden) return true;
+    if ($('cmdPaletteOverlay') && !$('cmdPaletteOverlay').hidden) return true;
+    if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) return true;
+    if (document.querySelector('dialog[open], .syl-cine-stage')) return true;
+    return false;
+  }
+  function setIgnoreMouseSafe(ignore) {
+    const next = Boolean(ignore) && (mode === 'idle' || mode === 'timer') && !hasBlockingOverlayOpen();
+    if (next === lastIgnoreMouseSent) return;
+    lastIgnoreMouseSent = next;
+    window.studyfaAPI?.setIgnoreMouse?.(next);
+  }
+  function clearAllFullscreenOverlays() {
+    clearTimeout(broadcastPopTimer);
+    broadcastPopTimer = null;
+    if ($('broadcastModal')) $('broadcastModal').hidden = true;
+    broadcastModalOpen = false;
+    if ($('cmdPaletteOverlay')) $('cmdPaletteOverlay').hidden = true;
+    if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
+    document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch { /* ignore */ } });
+    window.SyllabusIslands?.abortCinematic?.();
+  }
+
   function setMode(next, opts = {}) {
     if (updateBlocking && next !== 'update') return;
     clearTimeout(statusTimer);
-    if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
+    clearTimeout(broadcastPopTimer);
+    broadcastPopTimer = null;
+    if (next !== 'hub') clearAllFullscreenOverlays();
+    else if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
     if (next !== 'listening') {
       if (isListening) stopRecording(false);
       else listenReqId++;
@@ -593,17 +627,25 @@
 
     for (const [k, el] of Object.entries(views)) el.hidden = k !== next;
     const expanded = next !== 'idle' && next !== 'timer';
+    lastIgnoreMouseSent = !expanded;
     window.studyfaAPI.setExpanded(expanded, Boolean(opts.focus));
     const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
-    window.studyfaAPI.setParkWide?.(next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
+    const wantWide = next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons');
+    if (wantWide !== lastWideSent) {
+      lastWideSent = wantWide;
+      window.studyfaAPI.setParkWide?.(wantWide);
+    }
 
     if (next === 'hub') {
       renderHub();
       if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60);
       // Auto-pop spotlight modal whenever there's an unacknowledged broadcast from Management / Mr. Abadi!
       const bNorm = normalizeFa(broadcastData?.text || '');
-      if (bNorm && isBroadcastUnread() && broadcastSnoozedKey !== bNorm && !broadcastModalOpen && !config.settings.zenMode) {
-        setTimeout(() => { if (mode === 'hub' && isBroadcastUnread() && broadcastSnoozedKey !== bNorm) openBroadcastModal(false); }, 320);
+      if (bNorm && isBroadcastUnread() && broadcastSnoozedKey !== bNorm && !broadcastModalOpen && !config.settings.zenMode && !document.querySelector('dialog[open]')) {
+        broadcastPopTimer = setTimeout(() => {
+          broadcastPopTimer = null;
+          if (mode === 'hub' && isBroadcastUnread() && broadcastSnoozedKey !== bNorm && !document.querySelector('dialog[open]')) openBroadcastModal(false);
+        }, 320);
       }
     }
     else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
@@ -646,8 +688,18 @@
     if (!sticky && ms > 0) statusTimer = setTimeout(() => { if (mode === 'status') collapse(); }, ms);
   }
 
-  island.addEventListener('mouseenter', () => window.studyfaAPI.setIgnoreMouse(false));
-  island.addEventListener('mouseleave', () => { if (mode === 'idle' || mode === 'timer') window.studyfaAPI.setIgnoreMouse(true); });
+  // Rock-solid pointer hit-testing for transparent always-on-top Windows overlay (never locks mouse!)
+  const syncPointerPassthrough = (e) => {
+    if (mode !== 'idle' && mode !== 'timer') { setIgnoreMouseSafe(false); return; }
+    if (hasBlockingOverlayOpen()) { setIgnoreMouseSafe(false); return; }
+    const r = island.getBoundingClientRect();
+    const hit = e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4;
+    setIgnoreMouseSafe(!hit);
+  };
+  document.addEventListener('pointermove', syncPointerPassthrough, { passive: true });
+  island.addEventListener('pointerenter', () => setIgnoreMouseSafe(false));
+  island.addEventListener('pointerleave', () => { if ((mode === 'idle' || mode === 'timer') && !hasBlockingOverlayOpen()) setIgnoreMouseSafe(true); });
+  window.addEventListener('blur', () => { if ((mode === 'idle' || mode === 'timer') && !hasBlockingOverlayOpen()) setIgnoreMouseSafe(true); });
 
   function updateClock() {
     const n = new Date();
@@ -1155,6 +1207,7 @@
     const modal = $('broadcastModal');
     const txt = String(broadcastData?.text || '').trim();
     if (!modal || !txt) return;
+    if (!fromUserClick && (updateBlocking || document.querySelector('dialog[open], .syl-cine-stage'))) return;
     if (mode !== 'hub') setMode('hub', { focus: true });
     if ($('bcModalTitle')) $('bcModalTitle').textContent = broadcastTitleForUser();
     if ($('bcModalText')) $('bcModalText').textContent = txt;
@@ -1165,6 +1218,7 @@
     if ($('bcModalKicker')) $('bcModalKicker').textContent = isBroadcastUnread() ? '🔥 اطلاعیه مهم جدید' : '📣 پیام مدیریت';
     modal.hidden = false;
     broadcastModalOpen = true;
+    setIgnoreMouseSafe(false);
     if (fromUserClick) playChime('open');
   }
   function closeBroadcastModal(acknowledge = false) {
@@ -2330,7 +2384,10 @@
     }
   }
 
-  function renderHub() {
+  let lastLessonsChipKey = '';
+  let lastDockSig = '';
+  function renderHub(opts = {}) {
+    const isLightTick = Boolean(opts.lightTick);
     syncTabs();
     renderPills();
 
@@ -2393,35 +2450,44 @@
     if (typeof renderStudyBentoKpis === 'function') renderStudyBentoKpis();
 
     const strip = $('hubLessons');
-    strip.innerHTML = '';
-    for (const l of getLessons().slice(0, 9)) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `l-chip${active && isSameActiveLesson(liveState.activeLesson, l) ? ' active' : ''}`;
-      b.textContent = l;
-      b.title = 'کلیک: شروع/تعویض • راست‌کلیک: پین/تغییر نام/حذف';
-      b.addEventListener('click', () => selectOrStartLesson(l));
-      b.addEventListener('contextmenu', (e) => openLessonCtx(e, l));
-      strip.appendChild(b);
+    const visibleLessons = getLessons().slice(0, 9);
+    const chipKey = `${active ? normalizeFa(liveState.activeLesson || '') : ''}|${visibleLessons.join('\x1f')}`;
+    if (chipKey !== lastLessonsChipKey || !strip.children.length) {
+      lastLessonsChipKey = chipKey;
+      strip.innerHTML = '';
+      for (const l of visibleLessons) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `l-chip${active && isSameActiveLesson(liveState.activeLesson, l) ? ' active' : ''}`;
+        b.textContent = l;
+        b.title = 'کلیک: شروع/تعویض • راست‌کلیک: پین/تغییر نام/حذف';
+        b.addEventListener('click', () => selectOrStartLesson(l));
+        b.addEventListener('contextmenu', (e) => openLessonCtx(e, l));
+        strip.appendChild(b);
+      }
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'l-chip add-chip';
+      addBtn.title = 'افزودن درس جدید';
+      addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+      addBtn.addEventListener('click', () => {
+        const f = $('quickLessonForm');
+        f.hidden = !f.hidden;
+        if (!f.hidden) { $('quickLessonInput').value = ''; setTimeout(() => $('quickLessonInput').focus(), 40); }
+      });
+      strip.appendChild(addBtn);
     }
-    const addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'l-chip add-chip';
-    addBtn.title = 'افزودن درس جدید';
-    addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
-    addBtn.addEventListener('click', () => {
-      const f = $('quickLessonForm');
-      f.hidden = !f.hidden;
-      if (!f.hidden) { $('quickLessonInput').value = ''; setTimeout(() => $('quickLessonInput').focus(), 40); }
-    });
-    strip.appendChild(addBtn);
 
-    // Tab 3: Live Group Room & Tab 4: Pixel-Art Study Park
-    renderDailyBoard();
-    renderContestUI();
-    renderGroupTab();
+    // Tab 3: Live Group Room & Tab 4: Pixel-Art Study Park (skip heavy DOM rebuilds on 1s timer ticks!)
+    if (!isLightTick || activeTab === 'league') {
+      renderDailyBoard();
+      renderContestUI();
+    }
+    if (!isLightTick || activeTab === 'group') {
+      renderGroupTab();
+    }
     if (activeTab === 'park') {
-      renderParkTab();
+      if (!isLightTick) renderParkTab();
     } else if (parkInstance) {
       parkInstance.stop();
     }
@@ -5891,6 +5957,9 @@
     }
     if (e.key === 'Escape') {
       if (updateBlocking) return;
+      if (broadcastModalOpen || ($('broadcastModal') && !$('broadcastModal').hidden)) { closeBroadcastModal(false); return; }
+      if (document.querySelector('dialog[open]')) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); return; }
+      if (document.querySelector('.syl-cine-stage')) { window.SyllabusIslands?.abortCinematic?.(); return; }
       if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) { closeLessonCtx(); return; }
       if (isListening) stopRecording(false);
       else if (['settings', 'ask', 'summary', 'podium', 'admin', 'petprize', 'quiz', 'bulletin'].includes(mode)) {
@@ -5912,7 +5981,7 @@
     renderPills();
     if (mode === 'idle' && (liveState.timerRunning || liveState.timerPaused)) setMode('timer');
     else if (mode === 'timer' && !liveState.timerRunning && !liveState.timerPaused) setMode('idle');
-    else if (mode === 'hub') renderHub();
+    else if (mode === 'hub') renderHub({ lightTick: true });
   });
   window.studyfaAPI.onFocusGuardAlert((ctx) => {
     guardContext = ctx;
@@ -7067,7 +7136,10 @@
     const visible = nodes.filter((el) => !el.hidden);
     if (visible.length === 0) {
       dock.hidden = true;
-      tabsHost.innerHTML = '';
+      const dockSig = `${dockActiveKey}|${visible.map((el) => el.dataset.dockKey).join(',')}`;
+    if (dockSig === lastDockSig) return;
+    lastDockSig = dockSig;
+    tabsHost.innerHTML = '';
       return;
     }
     dock.hidden = false;
@@ -7077,6 +7149,9 @@
     for (const el of nodes) {
       el.classList.toggle('is-dock-active', !el.hidden && el.dataset.dockKey === dockActiveKey);
     }
+    const dockSig = `${dockActiveKey}|${visible.map((el) => el.dataset.dockKey).join(',')}`;
+    if (dockSig === lastDockSig) return;
+    lastDockSig = dockSig;
     tabsHost.innerHTML = '';
     tabsHost.hidden = visible.length <= 1;
     for (const el of visible) {

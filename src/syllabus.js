@@ -645,7 +645,20 @@
   }
 
   // ===== Cinematic 360° Fly-To-Center Showcase =====
-  let cineActive = false, cineRaf = 0;
+  let cineActive = false, cineRaf = 0, cineCleanupFn = null, cineGuardTimer = null;
+  function abortCinematic() {
+    if (cineGuardTimer) { clearTimeout(cineGuardTimer); cineGuardTimer = null; }
+    if (typeof cineCleanupFn === 'function') {
+      const fn = cineCleanupFn;
+      cineCleanupFn = null;
+      fn(false);
+    } else {
+      if (cineRaf) { cancelAnimationFrame(cineRaf); cineRaf = 0; }
+      document.querySelectorAll('.syl-cine-stage').forEach((el) => el.remove());
+      document.querySelectorAll('.is-launched').forEach((el) => el.classList.remove('is-launched'));
+      cineActive = false;
+    }
+  }
   function drawSheetFrame(ctx, img, idxFloat, W, H) {
     if (!img || !img.complete || !img.naturalWidth) return false;
     const f0 = ((Math.floor(idxFloat) % TURN_FRAMES) + TURN_FRAMES) % TURN_FRAMES;
@@ -725,6 +738,8 @@
     const cleanup = (callNext = true) => {
       if (finished) return;
       finished = true;
+      if (cineGuardTimer) { clearTimeout(cineGuardTimer); cineGuardTimer = null; }
+      if (cineCleanupFn === cleanup) cineCleanupFn = null;
       if (cineRaf) { cancelAnimationFrame(cineRaf); cineRaf = 0; }
       cardEl.classList.remove('is-launched');
       cardEl.classList.add('is-landed');
@@ -733,6 +748,9 @@
       cineActive = false;
       if (callNext) setTimeout(() => onDone?.(), 75);
     };
+    cineCleanupFn = cleanup;
+    // Hard fail-safe so the full-screen overlay can NEVER lock the user's mouse!
+    cineGuardTimer = setTimeout(() => cleanup(true), TOTAL + 550);
     stage.addEventListener('click', () => cleanup(true));
 
     const tick = (now) => {
@@ -2216,7 +2234,8 @@
     init,
     render,
     showToast,
-    onHide: () => { stopAtmo(); stopChkhHeartbeat(); spinAuto = false; },
+    abortCinematic,
+    onHide: () => { abortCinematic(); stopAtmo(); stopChkhHeartbeat(); spinAuto = false; },
     onOpenTab: () => {
       const dot = document.getElementById('lessonsNewDot'); if (dot) dot.hidden = true;
       if (!data.hypeSeen) { data.hypeSeen = true; persist(); }

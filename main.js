@@ -1315,7 +1315,10 @@ function positionIsland() {
   if (pos === 'top-right') { posX = x + width - targetW; posY = y; }
   else if (pos === 'top-left') { posX = x; posY = y; }
   else if (pos === 'bottom-right') { posX = x + width - targetW; posY = y + height - ISLAND_H; }
-  islandWin.setBounds({ x: posX, y: posY, width: targetW, height: ISLAND_H });
+  const curB = islandWin.getBounds();
+  if (curB.x !== posX || curB.y !== posY || curB.width !== targetW || curB.height !== ISLAND_H) {
+    islandWin.setBounds({ x: posX, y: posY, width: targetW, height: ISLAND_H });
+  }
 }
 
 function pushPayload() {
@@ -2093,7 +2096,9 @@ async function runFullSocialCycle() {
 
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
+  let pollBusy = false;
   pollTimer = setInterval(async () => {
+    if (pollBusy) return;
     const cfg = loadConfig();
     if (cfg.settings.connectionMode === 'chrome') {
       handleIncomingState(bridgeServer.getSnapshot(), 'chrome');
@@ -2101,11 +2106,19 @@ function startPolling() {
     }
     if (!studyfaWin || studyfaWin.isDestroyed()) return;
     if (studyfaWin.webContents.isLoading()) return;
+    pollBusy = true;
     try {
-      await injectDriver(studyfaWin.webContents);
-      const snap = await studyfaWin.webContents.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true);
+      const wc = studyfaWin.webContents;
+      const runP = (fn, ms = 3500) => Promise.race([
+        fn(),
+        new Promise((_res, rej) => setTimeout(() => rej(new Error('poll_timeout')), ms)),
+      ]);
+      await runP(() => injectDriver(wc), 3000);
+      if (wc.isDestroyed()) return;
+      const snap = await runP(() => wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true), 3500);
       if (snap) handleIncomingState({ ...snap, connected: true }, 'embedded');
-    } catch { /* ignore */ }
+    } catch { /* ignore transient timeout */ }
+    finally { pollBusy = false; }
   }, 1000);
 
   if (socialTimer) clearInterval(socialTimer);
@@ -2162,6 +2175,16 @@ function createIslandWindow() {
       islandWin.focus();
     } else {
       islandWin.showInactive();
+    }
+  });
+  islandWin.on('focus', () => {
+    if (isIslandExpanded && !islandWin.isDestroyed()) {
+      try { islandWin.setIgnoreMouseEvents(false); } catch { /* ignore */ }
+    }
+  });
+  islandWin.on('show', () => {
+    if (isIslandExpanded && !islandWin.isDestroyed()) {
+      try { islandWin.setIgnoreMouseEvents(false); } catch { /* ignore */ }
     }
   });
   islandWin.on('close', (e) => { if (!isQuitting) { e.preventDefault(); islandWin.webContents.send('island-command', { type: 'collapse' }); } });
@@ -2975,20 +2998,24 @@ ipcMain.handle('community-export-pdf', (_e, period = 'today') => {
 
 ipcMain.handle('set-ignore-mouse', (_e, ignore) => {
   if (!islandWin || islandWin.isDestroyed()) return;
-  if (ignore && !isIslandExpanded) islandWin.setIgnoreMouseEvents(true, { forward: true });
-  else if (!ignore) islandWin.setIgnoreMouseEvents(false);
+  try {
+    if (ignore && !isIslandExpanded) islandWin.setIgnoreMouseEvents(true, { forward: true });
+    else islandWin.setIgnoreMouseEvents(false);
+  } catch { /* ignore */ }
 });
 ipcMain.handle('set-expanded', (_e, expanded, shouldFocus = false) => {
   isIslandExpanded = Boolean(expanded);
   if (!islandWin || islandWin.isDestroyed()) return;
-  if (isIslandExpanded) {
-    islandWin.setIgnoreMouseEvents(false);
-    if (shouldFocus) { islandWin.show(); islandWin.focus(); }
-  } else {
-    if (isParkWide) { isParkWide = false; positionIsland(); }
-    islandWin.setIgnoreMouseEvents(true, { forward: true });
-    if (islandWin.isFocused()) islandWin.blur();
-  }
+  try {
+    if (isIslandExpanded) {
+      islandWin.setIgnoreMouseEvents(false);
+      if (shouldFocus) { islandWin.show(); islandWin.focus(); }
+    } else {
+      islandWin.setIgnoreMouseEvents(true, { forward: true });
+      if (isParkWide) { isParkWide = false; positionIsland(); }
+      if (islandWin.isFocused()) islandWin.blur();
+    }
+  } catch { /* ignore */ }
 });
 ipcMain.handle('set-park-wide', (_e, wide) => {
   const next = Boolean(wide) && isIslandExpanded;
