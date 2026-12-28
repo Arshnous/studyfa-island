@@ -1723,8 +1723,7 @@
     const img = document.getElementById('sylRemImg'); if (img) img.src = `assets/islands/${c.biome}_s${stageOf(u.pct)}.webp`;
     const ti = document.getElementById('sylRemTitle'); if (ti) ti.textContent = `ادامه: ${c.name}${c.mode !== 'single' ? ` • ${u.title}` : ''}`;
     const su = document.getElementById('sylRemSub'); if (su) su.textContent = `${folderMeta(c.biome).name} • ${toFa(u.pct)}٪${todo ? ` • ${toFa(todo)} اقدام مونده` : ''}`;
-    const btn = document.getElementById('sylRemBtn');
-    if (btn) btn.onclick = () => openFolder(c.biome, u.id);
+    rem.onclick = () => openFolder(c.biome, u.id);
   }
 
   function onLiveState(ls) {

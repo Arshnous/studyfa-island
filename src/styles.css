@@ -3873,6 +3873,7 @@ html[data-layout="classic"] .syl-nav-dot { top: 4px; left: 4px; width: 6px; heig
   position: relative;
   display: flex; align-items: center; gap: 10px;
   padding: 9px 11px 9px 10px; border-radius: 16px;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   background: linear-gradient(125deg, color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent), color-mix(in srgb, #fbbf24 14%, var(--surface-card, rgba(255,255,255,0.06))));
   border: 1px solid color-mix(in srgb, #fbbf24 44%, var(--border, rgba(255,255,255,0.15)));
   box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--accent, #38bdf8) 45%, transparent);
@@ -3909,12 +3910,21 @@ html[data-layout="classic"] .syl-nav-dot { top: 4px; left: 4px; width: 6px; heig
 .syl-rem-strip {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: right;
   padding: 7px 10px; border-radius: 14px; cursor: pointer; margin-bottom: 8px;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   background: color-mix(in srgb, var(--surface-card, rgba(255,255,255,0.06)) 92%, transparent);
   border: 1px solid var(--border-soft);
   color: var(--text);
   transition: border-color 150ms ease, transform 150ms ease;
 }
 .syl-rem-strip[hidden] { display: none !important; }
+.chkh-banner *, .chkh-card *, .syl-hype-card *, .syl-rem-strip *, .syl-root, .syl-root button, .syl-root input, .syl-root select, dialog.syl-dlg, dialog.syl-dlg button, dialog.syl-dlg input, dialog.syl-dlg select {
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+}
+.chkh-banner .cb-title-row strong { font-size: 11px; font-weight: 900; }
+.chkh-banner .cb-meta { font-size: 9.2px; font-weight: 600; }
+.syl-rem-strip .syl-rem-copy strong { font-size: 10.8px; font-weight: 800; }
+.syl-rem-strip .syl-rem-copy span { font-size: 9.6px; font-weight: 600; }
+.syl-hype-card .syl-hype-copy strong { font-size: 11.4px; font-weight: 900; }
 .syl-rem-strip:hover { border-color: var(--accent); transform: translateY(-1px); }
 .syl-rem-strip img { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; }
 .syl-rem-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -4271,6 +4281,7 @@ html[data-layout="classic"] .syl-node-stage { width: 92px; height: 82px; }
 .chkh-banner {
   width: 100%; display: flex; align-items: center; gap: 9px; text-align: right;
   padding: 7px 9px 7px 10px; border-radius: 15px; cursor: pointer;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   background: linear-gradient(125deg, rgba(79,101,51,0.34), rgba(250,204,21,0.16) 65%, var(--surface-card, rgba(16,22,28,0.85)));
   border: 1px solid rgba(250,204,21,0.58);
   box-shadow: 0 8px 24px -12px rgba(250,204,21,0.45);
