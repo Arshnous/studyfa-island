@@ -371,7 +371,7 @@
       const s = String(raw || '').trim();
       if (!s || s.length < 2 || s.length > 64) return;
       const k = normFa(s);
-      if (!k || k === normFa('چ.خ')) return; // Never confuse event pet name as a lesson!
+      if (!k || k === normFa('چ.خ') || k === normFa('ج.خ')) return; // Never confuse event pet name as a lesson!
       if (!pool.has(k)) pool.set(k, s);
     };
     (callbacks.getLessons?.() || []).forEach(push);
@@ -783,7 +783,7 @@
                 <button type="button" class="syl-sky-btn" data-sky="night">🌙</button>
               </div>
               <button type="button" class="syl-ico-pill" id="sylMuteBtn" title="قطع/وصل صدای لمسی">🔊</button>
-              <button type="button" class="syl-chkh-pill" id="sylChkhPill" title="رویداد ۵ روزه پت افسانه‌ای چ.خ" hidden>🦉 <span id="sylChkhPts">۰</span> امتیاز</button>
+              <button type="button" class="syl-chkh-pill" id="sylChkhPill" title="رویداد ۵ روزه پت افسانه‌ای ج.خ" hidden>🦉 <span id="sylChkhPts">۰</span> امتیاز</button>
             </div>
             <div class="syl-track-pills" id="sylTopLeft">
               <button type="button" class="syl-org-btn" id="sylOrgBtn" hidden>✨ <span id="sylOrgCnt">۰</span> درس استادیفا آماده دسته‌بندی</button>
@@ -883,62 +883,147 @@
       </div>
 
       <!-- Add Lesson into Folder Dialog -->
-      <dialog class="syl-dlg" id="sylAddDlg">
+      <dialog class="syl-dlg syl-dlg-add" id="sylAddDlg">
         <div class="syl-dlg-head">
-          <h3>افزودن درس جدید 🏝</h3>
-          <button type="button" class="syl-dlg-x" id="sylDlgClose">×</button>
-        </div>
-        <form id="sylAddForm">
-          <div class="syl-fld" id="sylPickWrap" hidden>
-            <label>انتخاب سریع از درس‌های واقعی استادیفات:</label>
-            <div class="syl-pick-chips" id="sylStudyfaChips"></div>
-          </div>
-          <div class="syl-fld">
-            <label for="sylNewName">نام درس</label>
-            <input id="sylNewName" type="text" placeholder="نام درس رو بنویس یا از بالا انتخاب کن…" required maxlength="64" />
-          </div>
-          <div class="syl-fld">
-            <label for="sylFolderPick">قرار بگیره در پوشه:</label>
-            <select id="sylFolderPick"></select>
-          </div>
-          <div class="syl-fld">
-            <label>ساختار دنبال کردن پیشرفت:</label>
-            <div class="syl-mode-row" id="sylModeRow">
-              <button type="button" class="syl-mode-btn active" data-mode="module">پودمان‌به‌پودمان</button>
-              <button type="button" class="syl-mode-btn" data-mode="chapter">فصل‌به‌فصل</button>
-              <button type="button" class="syl-mode-btn" data-mode="single">کلی (یک‌تکه)</button>
+          <div class="syl-dlg-title">
+            <span class="syl-dlg-ico"><img src="assets/islands/scholar_s4.webp" alt="" /></span>
+            <div>
+              <h3>افزودن درس جدید</h3>
+              <small>از استادیفات بردار یا اسم دلخواه بنویس و بذارش داخل پوشه</small>
             </div>
           </div>
-          <div class="syl-fld" id="sylCountWrap">
-            <label id="sylCountLbl" for="sylNewCount">تعداد پودمان (۱ تا ۱۲)</label>
-            <input id="sylNewCount" type="number" min="1" max="12" value="5" />
+          <button type="button" class="syl-dlg-x" id="sylDlgClose" aria-label="بستن">×</button>
+        </div>
+        <form id="sylAddForm" class="syl-dlg-form" novalidate>
+          <div class="syl-fld" id="sylPickWrap" hidden>
+            <div class="syl-fld-top">
+              <label>انتخاب سریع از درس‌های استادیفات</label>
+              <input id="sylPickSearch" class="syl-search-inp" type="search" placeholder="جستجو…" hidden />
+            </div>
+            <div class="syl-pick-chips" id="sylStudyfaChips"></div>
           </div>
+
+          <div class="syl-fld">
+            <label for="sylNewName">نام درس</label>
+            <div class="syl-inp-wrap">
+              <input id="sylNewName" class="syl-inp" type="text" placeholder="مثلاً اسم درس رو بنویس یا از بالا بزن روش…" required maxlength="64" autocomplete="off" />
+              <button type="button" class="syl-inp-clr" id="sylNameClear" hidden aria-label="پاک کردن">×</button>
+            </div>
+            <div class="syl-dup-warn" id="sylDupWarn" hidden></div>
+          </div>
+
+          <div class="syl-fld">
+            <label>قرار بگیره در پوشه:</label>
+            <div class="syl-folder-cards" id="sylFolderGrid" role="radiogroup" aria-label="انتخاب پوشه"></div>
+            <input type="hidden" id="sylFolderPick" value="" />
+          </div>
+
+          <div class="syl-fld">
+            <label>چجوری پیشرفتش رو دنبال کنی؟</label>
+            <div class="syl-mode-cards" id="sylModeRow" role="radiogroup" aria-label="ساختار پیشرفت">
+              <button type="button" class="syl-mode-card active" data-mode="module">
+                <span class="syl-mc-ico">🧱</span>
+                <strong>پودمان‌به‌پودمان</strong>
+                <small>پودمان ۱، ۲، …</small>
+              </button>
+              <button type="button" class="syl-mode-card" data-mode="chapter">
+                <span class="syl-mc-ico">📑</span>
+                <strong>فصل‌به‌فصل</strong>
+                <small>فصل ۱، ۲، …</small>
+              </button>
+              <button type="button" class="syl-mode-card" data-mode="single">
+                <span class="syl-mc-ico">🎯</span>
+                <strong>کلی (یک‌تکه)</strong>
+                <small>یک نوار درصد ساده</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="syl-count-panel" id="sylCountWrap">
+            <div class="syl-count-top">
+              <span id="sylCountLbl">تعداد پودمان</span>
+              <div class="syl-stepper" dir="ltr" role="group" aria-label="تعداد بخش‌ها">
+                <button type="button" class="syl-step-btn" id="sylCntDec" aria-label="کم کردن">−</button>
+                <input id="sylNewCount" class="syl-step-val" type="number" min="1" max="12" value="5" aria-label="تعداد" />
+                <button type="button" class="syl-step-btn" id="sylCntInc" aria-label="زیاد کردن">+</button>
+              </div>
+              <div class="syl-quick-cnts" id="sylQuickCnts">
+                <button type="button" data-cnt="3">۳</button>
+                <button type="button" data-cnt="4">۴</button>
+                <button type="button" data-cnt="5">۵</button>
+                <button type="button" data-cnt="6">۶</button>
+                <button type="button" data-cnt="8">۸</button>
+              </div>
+            </div>
+            <div class="syl-unit-preview" id="sylUnitPreview"></div>
+          </div>
+
+          <div class="syl-single-note" id="sylSingleNote" hidden>
+            <span>✓</span>
+            <div><strong>یک نوار درصد تمیز و جمع‌وجور برای کل درس ساخته می‌شه.</strong> هر وقت خواستی می‌تونی با یک کلیک تبدیلش کنی به پودمان یا فصل، بدون هیچ حذف یا دردسری!</div>
+          </div>
+
           <div class="syl-dlg-foot">
             <button type="button" class="syl-btn-ghost" id="sylDlgCancel">انصراف</button>
-            <button type="submit" class="syl-cta">افزودن به پوشه ←</button>
+            <button type="submit" class="syl-cta syl-cta-lg" id="sylAddSubmitBtn">افزودن به پوشه ←</button>
           </div>
         </form>
       </dialog>
 
-      <!-- Quick Studyfa Organizer Dialog (user chooses folder & mode for each real lesson!) -->
-      <dialog class="syl-dlg" id="sylOrgDlg">
+      <!-- Quick Studyfa Organizer Dialog (visual cards, 1-click folder pills, bulk bar!) -->
+      <dialog class="syl-dlg syl-dlg-org" id="sylOrgDlg">
         <div class="syl-dlg-head">
-          <h3>دسته‌بندی درس‌های استادیفا 🗂</h3>
-          <button type="button" class="syl-dlg-x" id="sylOrgClose">×</button>
+          <div class="syl-dlg-title">
+            <span class="syl-dlg-ico"><img src="assets/islands/tech_s4.webp" alt="" /></span>
+            <div>
+              <h3>دسته‌بندی سریع درس‌های استادیفا</h3>
+              <small>روی پوشه هر درس بزن تا همون لحظه انتخاب بشه — می‌تونی چندتا رو باهم هم تنظیم کنی</small>
+            </div>
+          </div>
+          <button type="button" class="syl-dlg-x" id="sylOrgClose" aria-label="بستن">×</button>
         </div>
-        <p style="font-size:10px;color:var(--muted);margin:0 0 6px;">برای هر درسی که می‌خوای اضافه بشه، پوشه و نوع (پودمان‌به‌پودمان / فصل‌به‌فصل / کلی) رو خودت انتخاب کن:</p>
+
+        <div class="syl-org-bar" id="sylOrgBar">
+          <div class="syl-org-bar-row">
+            <input id="sylOrgSearch" class="syl-search-inp syl-org-search" type="search" placeholder="🔍 جستجو در درس‌ها…" />
+            <div class="syl-org-bulk-acts">
+              <button type="button" class="syl-mini-pill" id="sylOrgSelAll">انتخاب همه</button>
+              <button type="button" class="syl-mini-pill" id="sylOrgClearAll">پاک کردن</button>
+            </div>
+          </div>
+          <div class="syl-org-bulk-row" id="sylOrgBulkRow" hidden>
+            <span class="syl-org-bulk-lbl">اعمال سریع روی <b id="sylOrgBulkCnt">۰</b> درس انتخاب‌شده:</span>
+            <div class="syl-org-bulk-folders" id="sylOrgBulkFolders"></div>
+            <div class="syl-org-bulk-modes" id="sylOrgBulkModes">
+              <button type="button" data-bm="module">پودمان</button>
+              <button type="button" data-bm="chapter">فصل</button>
+              <button type="button" data-bm="single">کلی</button>
+            </div>
+          </div>
+        </div>
+
         <div class="syl-org-list" id="sylOrgList"></div>
-        <div class="syl-dlg-foot">
-          <button type="button" class="syl-btn-ghost" id="sylOrgCancel">بستن</button>
-          <button type="button" class="syl-cta" id="sylOrgSaveBtn">ثبت درس‌های انتخاب‌شده</button>
+
+        <div class="syl-dlg-foot syl-org-foot">
+          <span class="syl-org-status" id="sylOrgStatus">هنوز درسی انتخاب نشده</span>
+          <div class="syl-dlg-foot-btns">
+            <button type="button" class="syl-btn-ghost" id="sylOrgCancel">بستن</button>
+            <button type="button" class="syl-cta syl-cta-lg" id="sylOrgSaveBtn" disabled>ثبت درس‌های انتخاب‌شده</button>
+          </div>
         </div>
       </dialog>
 
       <!-- Post-study Check-in Dialog -->
-      <dialog class="syl-dlg" id="sylPostDlg">
+      <dialog class="syl-dlg syl-dlg-post" id="sylPostDlg">
         <div class="syl-dlg-head">
-          <h3>چقدر از این بخش جلو رفتی؟ 🎯</h3>
-          <button type="button" class="syl-dlg-x" id="sylPostClose">×</button>
+          <div class="syl-dlg-title">
+            <span class="syl-dlg-ico"><img src="assets/islands/physics_s4.webp" alt="" /></span>
+            <div>
+              <h3>چقدر از این بخش جلو رفتی؟</h3>
+              <small>درصد رو بکش تا جزیره فوراً آپدیت بشه</small>
+            </div>
+          </div>
+          <button type="button" class="syl-dlg-x" id="sylPostClose" aria-label="بستن">×</button>
         </div>
         <form id="sylPostForm">
           <div class="syl-post-top">
@@ -951,7 +1036,7 @@
           </div>
           <div class="syl-dlg-foot">
             <button type="button" class="syl-btn-ghost" id="sylPostCancel">بعداً</button>
-            <button type="submit" class="syl-cta">ثبت درصد ✨</button>
+            <button type="submit" class="syl-cta syl-cta-lg">ثبت درصد ✨</button>
           </div>
         </form>
       </dialog>
@@ -1022,46 +1107,165 @@
       if (spinAuto && !spinRaf) spinRaf = requestAnimationFrame(stepSpinLoop);
     });
 
-    // Add Lesson Dialog
+    // Add Lesson Dialog — Visual 3D Folder Cards + Stepper + Structure Preview + Duplicate Guard
     let pickMode = 'module';
+    let pickBiome = '';
     const dlg = document.getElementById('sylAddDlg');
-    const syncModeUi = () => {
-      host.querySelectorAll('.syl-mode-btn').forEach((x) => x.classList.toggle('active', x.dataset.mode === pickMode));
-      document.getElementById('sylCountWrap').hidden = pickMode === 'single';
-      document.getElementById('sylCountLbl').textContent = pickMode === 'module' ? 'تعداد پودمان (۱ تا ۱۲)' : 'تعداد فصل (۱ تا ۱۲)';
+    const nameInp = document.getElementById('sylNewName');
+    const nameClear = document.getElementById('sylNameClear');
+    const dupWarn = document.getElementById('sylDupWarn');
+    const cntInp = document.getElementById('sylNewCount');
+    const pickSearch = document.getElementById('sylPickSearch');
+    const submitBtn = document.getElementById('sylAddSubmitBtn');
+    const folderGrid = document.getElementById('sylFolderGrid');
+    const folderHidden = document.getElementById('sylFolderPick');
+    const previewEl = document.getElementById('sylUnitPreview');
+
+    const clampCnt = (v) => Math.max(1, Math.min(12, Math.round(Number(v) || 4)));
+    const refreshDupWarn = () => {
+      const val = nameInp.value.trim();
+      if (nameClear) nameClear.hidden = !val;
+      const nVal = normFa(val);
+      if (!nVal) { dupWarn.hidden = true; return; }
+      const hit = (data.courses || []).find((c) => normFa(c.name) === nVal);
+      if (hit) {
+        dupWarn.hidden = false;
+        dupWarn.textContent = `توجه: «${hit.name}» الان داخل پوشه «${folderMeta(hit.biome).name}» وجود داره.`;
+      } else { dupWarn.hidden = true; }
     };
-    host.querySelectorAll('.syl-mode-btn').forEach((b) => b.addEventListener('click', () => {
-      pickMode = b.dataset.mode; syncModeUi();
+    const renderUnitPreview = () => {
+      const cnt = clampCnt(cntInp.value);
+      const prefix = pickMode === 'module' ? 'پودمان' : 'فصل';
+      const show = Math.min(cnt, 5);
+      const pills = Array.from({ length: show }, (_, i) => `<span>${prefix} ${toFa(i + 1)}</span>`).join('');
+      const more = cnt > show ? `<span>+ ${toFa(cnt - show)} تا دیگه</span>` : '';
+      previewEl.innerHTML = pills + more;
+      host.querySelectorAll('#sylQuickCnts button').forEach((b) => b.classList.toggle('active', Number(b.dataset.cnt) === cnt));
+    };
+    const syncSubmitLbl = () => {
+      const fm = folderMeta(pickBiome || getTrackDef().folders[0]);
+      submitBtn.textContent = `افزودن به ${fm.name} ←`;
+    };
+    const syncModeUi = () => {
+      host.querySelectorAll('#sylModeRow .syl-mode-card').forEach((x) => {
+        const on = x.dataset.mode === pickMode;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      const isSingle = pickMode === 'single';
+      document.getElementById('sylCountWrap').hidden = isSingle;
+      document.getElementById('sylSingleNote').hidden = !isSingle;
+      document.getElementById('sylCountLbl').textContent = pickMode === 'module' ? 'تعداد پودمان' : 'تعداد فصل';
+      if (!isSingle) renderUnitPreview();
+    };
+    const renderFolderCards = () => {
+      const tr = getTrackDef();
+      folderGrid.innerHTML = '';
+      tr.folders.forEach((b) => {
+        const m = folderMeta(b);
+        const cnt = folderCourses(b).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `syl-fcard${b === pickBiome ? ' active' : ''}`;
+        btn.style.setProperty('--fc-accent', BIOME_ACCENT[b] || '#38bdf8');
+        btn.setAttribute('aria-checked', b === pickBiome ? 'true' : 'false');
+        btn.innerHTML = `<img src="assets/islands/${b}_s4.webp" alt="" /><strong>${m.name}</strong><small>${cnt ? `${toFa(cnt)} درس` : 'خالی'}</small>`;
+        btn.addEventListener('click', () => {
+          pickBiome = b; folderHidden.value = b;
+          folderGrid.querySelectorAll('.syl-fcard').forEach((el) => {
+            const on = el === btn;
+            el.classList.toggle('active', on);
+            el.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+          if (!nameInp.dataset.modeTouched) {
+            pickMode = data.track === 'fanni' && (b === 'tech' || b === 'biz') ? 'module' : (b === 'lang' || b === 'math' || b === 'physics' || b === 'chem' ? 'chapter' : pickMode);
+            syncModeUi();
+          }
+          syncSubmitLbl(); playPop(520);
+        });
+        folderGrid.appendChild(btn);
+      });
+    };
+
+    host.querySelectorAll('#sylModeRow .syl-mode-card').forEach((b) => b.addEventListener('click', () => {
+      pickMode = b.dataset.mode;
+      nameInp.dataset.modeTouched = '1';
+      syncModeUi(); playPop(pickMode === 'single' ? 460 : 560);
     }));
+    document.getElementById('sylCntDec').addEventListener('click', () => { cntInp.value = String(clampCnt(Number(cntInp.value) - 1)); renderUnitPreview(); playPop(420); });
+    document.getElementById('sylCntInc').addEventListener('click', () => { cntInp.value = String(clampCnt(Number(cntInp.value) + 1)); renderUnitPreview(); playPop(580); });
+    cntInp.addEventListener('input', () => { renderUnitPreview(); });
+    cntInp.addEventListener('blur', () => { cntInp.value = String(clampCnt(cntInp.value)); renderUnitPreview(); });
+    host.querySelectorAll('#sylQuickCnts button').forEach((b) => b.addEventListener('click', () => {
+      cntInp.value = b.dataset.cnt; renderUnitPreview(); playPop(520);
+    }));
+    nameInp.addEventListener('input', () => {
+      refreshDupWarn();
+      const nv = normFa(nameInp.value);
+      host.querySelectorAll('#sylStudyfaChips .syl-pick-chip').forEach((x) => {
+        x.classList.toggle('active', Boolean(nv) && normFa(x.dataset.lesson) === nv);
+      });
+    });
+    nameClear.addEventListener('click', () => {
+      nameInp.value = ''; refreshDupWarn();
+      host.querySelectorAll('#sylStudyfaChips .syl-pick-chip').forEach((x) => x.classList.remove('active'));
+      nameInp.focus();
+    });
+
+    const renderPickChips = (unassigned, q = '') => {
+      const chips = document.getElementById('sylStudyfaChips');
+      chips.innerHTML = '';
+      const nq = normFa(q);
+      const filtered = nq ? unassigned.filter((ln) => normFa(ln).includes(nq)) : unassigned;
+      if (!filtered.length) {
+        chips.innerHTML = '<span class="syl-pick-empty">درسی با این عبارت پیدا نشد</span>';
+        return;
+      }
+      const curNorm = normFa(nameInp.value);
+      filtered.forEach((ln) => {
+        const ch = document.createElement('button');
+        ch.type = 'button'; ch.className = `syl-pick-chip${curNorm && normFa(ln) === curNorm ? ' active' : ''}`;
+        ch.dataset.lesson = ln;
+        ch.innerHTML = `<i>✓</i><span></span>`;
+        ch.querySelector('span').textContent = ln;
+        ch.addEventListener('click', () => {
+          const same = normFa(nameInp.value) === normFa(ln);
+          nameInp.value = same ? '' : ln;
+          chips.querySelectorAll('.syl-pick-chip').forEach((x) => x.classList.toggle('active', !same && x === ch));
+          refreshDupWarn(); playPop(same ? 420 : 560);
+        });
+        chips.appendChild(ch);
+      });
+    };
 
     const openAddDialog = (defaultBiome = null) => {
       const tr = getTrackDef();
-      const sel = document.getElementById('sylFolderPick');
-      sel.innerHTML = tr.folders.map((b) => `<option value="${b}">${folderMeta(b).name}</option>`).join('');
-      const want = (defaultBiome && tr.folders.includes(defaultBiome)) ? defaultBiome : (activeFolderBiome && tr.folders.includes(activeFolderBiome) ? activeFolderBiome : tr.folders[0]);
-      sel.value = want;
+      pickBiome = (defaultBiome && tr.folders.includes(defaultBiome))
+        ? defaultBiome
+        : (activeFolderBiome && tr.folders.includes(activeFolderBiome) ? activeFolderBiome : tr.folders[0]);
+      folderHidden.value = pickBiome;
+      delete nameInp.dataset.modeTouched;
+      nameInp.value = '';
+      dupWarn.hidden = true;
+      nameClear.hidden = true;
 
       const unassigned = collectUnassignedStudyfaLessons();
       const wrap = document.getElementById('sylPickWrap');
-      const chips = document.getElementById('sylStudyfaChips');
       if (unassigned.length) {
-        wrap.hidden = false; chips.innerHTML = '';
-        unassigned.forEach((ln) => {
-          const ch = document.createElement('button');
-          ch.type = 'button'; ch.className = 'syl-pick-chip'; ch.textContent = ln;
-          ch.addEventListener('click', () => {
-            document.getElementById('sylNewName').value = ln;
-            chips.querySelectorAll('.syl-pick-chip').forEach((x) => x.classList.toggle('active', x === ch));
-          });
-          chips.appendChild(ch);
-        });
+        wrap.hidden = false;
+        pickSearch.value = '';
+        pickSearch.hidden = unassigned.length < 6;
+        pickSearch.oninput = () => renderPickChips(unassigned, pickSearch.value);
+        renderPickChips(unassigned, '');
       } else { wrap.hidden = true; }
 
-      pickMode = data.track === 'fanni' && (want === 'tech' || want === 'biz') ? 'module' : 'chapter';
-      document.getElementById('sylNewName').value = '';
-      document.getElementById('sylNewCount').value = pickMode === 'module' ? '5' : '4';
+      pickMode = data.track === 'fanni' && (pickBiome === 'tech' || pickBiome === 'biz') ? 'module' : 'chapter';
+      cntInp.value = pickMode === 'module' ? '5' : '4';
+      renderFolderCards();
       syncModeUi();
+      syncSubmitLbl();
       dlg.showModal();
+      setTimeout(() => nameInp.focus(), 60);
     };
     document.getElementById('sylOpenAddBtn').addEventListener('click', () => openAddDialog(null));
     document.getElementById('sylFolderAddBtn').addEventListener('click', () => openAddDialog(activeFolderBiome));
@@ -1071,10 +1275,13 @@
 
     document.getElementById('sylAddForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = document.getElementById('sylNewName').value.trim();
-      if (!name) return;
-      const biome = document.getElementById('sylFolderPick').value || getTrackDef().folders[0];
-      const cnt = Number(document.getElementById('sylNewCount').value) || 4;
+      const name = nameInp.value.trim();
+      if (!name) {
+        nameInp.classList.remove('syl-shake'); void nameInp.offsetWidth; nameInp.classList.add('syl-shake');
+        nameInp.focus(); showToast('اول اسم درس رو بنویس یا از بالا انتخاب کن', 'warn'); return;
+      }
+      const biome = pickBiome || folderHidden.value || getTrackDef().folders[0];
+      const cnt = clampCnt(cntInp.value);
       const units = makeInitialUnits(pickMode, cnt);
       data.courses.push({
         id: `c_${Date.now()}`,
@@ -1106,6 +1313,9 @@
     const closePd = () => pd.close();
     document.getElementById('sylPostClose').addEventListener('click', closePd);
     document.getElementById('sylPostCancel').addEventListener('click', closePd);
+    pd.addEventListener('click', (e) => { if (e.target === pd) closePd(); });
+    const orgDlgEl = document.getElementById('sylOrgDlg');
+    orgDlgEl.addEventListener('click', (e) => { if (e.target === orgDlgEl) orgDlgEl.close(); });
     document.getElementById('sylPostForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const c = data.courses.find((x) => x.id === activeFocusCourseId);
@@ -1127,58 +1337,153 @@
     });
   }
 
-  // ===== Quick Studyfa Organizer Dialog =====
+  // ===== Quick Studyfa Organizer Dialog (1-Click Folder Icons + Checkboxes + Bulk Bar!) =====
+  let orgItems = []; // [{ lesson, checked, biome, mode, cnt }]
+  function updateOrgFooter() {
+    const selected = orgItems.filter((it) => it.checked && it.biome);
+    const saveBtn = document.getElementById('sylOrgSaveBtn');
+    const status = document.getElementById('sylOrgStatus');
+    const bulkRow = document.getElementById('sylOrgBulkRow');
+    const bulkCnt = document.getElementById('sylOrgBulkCnt');
+    if (bulkCnt) bulkCnt.textContent = toFa(orgItems.filter((it) => it.checked).length);
+    if (bulkRow) bulkRow.hidden = orgItems.filter((it) => it.checked).length === 0;
+    if (saveBtn) {
+      saveBtn.disabled = selected.length === 0;
+      saveBtn.textContent = selected.length ? `ثبت ${toFa(selected.length)} درس انتخاب‌شده ←` : 'ثبت درس‌های انتخاب‌شده';
+    }
+    if (status) {
+      const checkedNoFolder = orgItems.filter((it) => it.checked && !it.biome).length;
+      if (checkedNoFolder > 0) status.textContent = `${toFa(selected.length)} آماده ثبت • برای ${toFa(checkedNoFolder)} درس پوشه بزن`;
+      else if (selected.length > 0) status.textContent = `${toFa(selected.length)} درس آماده افزودن به پوشه‌ها`;
+      else status.textContent = 'روی پوشه یا تیک هر درس بزن تا اضافه بشه';
+    }
+  }
+  function renderOrgRows() {
+    const list = document.getElementById('sylOrgList');
+    const search = document.getElementById('sylOrgSearch');
+    const tr = getTrackDef();
+    const nq = normFa(search?.value || '');
+    list.innerHTML = '';
+    if (!orgItems.length) {
+      list.innerHTML = '<div class="syl-folder-empty"><strong>همه درس‌های استادیفات مرتب شدن! ✅</strong><span>درس جدیدی برای دسته‌بندی نمونده.</span></div>';
+      updateOrgFooter(); return;
+    }
+    const visible = nq ? orgItems.filter((it) => normFa(it.lesson).includes(nq)) : orgItems;
+    if (!visible.length) {
+      list.innerHTML = '<div class="syl-folder-empty"><span>درسی با این جستجو پیدا نشد.</span></div>';
+      updateOrgFooter(); return;
+    }
+    visible.forEach((it) => {
+      const row = document.createElement('div');
+      row.className = `syl-org-card${it.checked ? ' is-checked' : ''}${it.checked && !it.biome ? ' needs-folder' : ''}`;
+      if (it.biome) row.style.setProperty('--oc-accent', BIOME_ACCENT[it.biome] || '#38bdf8');
+
+      const folderBtns = tr.folders.map((b) => {
+        const m = folderMeta(b);
+        return `<button type="button" class="syl-of-btn${it.biome === b ? ' active' : ''}" data-b="${b}" title="${m.name}" style="--fb-col:${BIOME_ACCENT[b] || '#38bdf8'}"><img src="assets/islands/${b}_s4.webp" alt="" /></button>`;
+      }).join('');
+      const pickedLabel = it.biome ? folderMeta(it.biome).name : 'انتخاب پوشه…';
+
+      row.innerHTML = `
+        <div class="syl-oc-top">
+          <button type="button" class="syl-oc-chk" aria-label="انتخاب درس">${it.checked ? '✓' : ''}</button>
+          <span class="syl-oc-name"></span>
+          <span class="syl-oc-badge${it.biome ? ' has-b' : ''}">${pickedLabel}</span>
+        </div>
+        <div class="syl-oc-controls">
+          <div class="syl-oc-folders" role="group" aria-label="پوشه">${folderBtns}</div>
+          <div class="syl-oc-modes" role="group" aria-label="نوع">
+            <button type="button" data-m="module"${it.mode === 'module' ? ' class="active"' : ''}>پودمان</button>
+            <button type="button" data-m="chapter"${it.mode === 'chapter' ? ' class="active"' : ''}>فصل</button>
+            <button type="button" data-m="single"${it.mode === 'single' ? ' class="active"' : ''}>کلی</button>
+          </div>
+          <div class="syl-oc-cnt-wrap">
+            ${it.mode === 'single'
+              ? '<span class="syl-oc-single-tag">یک‌تکه</span>'
+              : `<div class="syl-stepper mini" dir="ltr"><button type="button" class="dec">−</button><span class="num">${toFa(it.cnt)}</span><button type="button" class="inc">+</button></div>`}
+          </div>
+        </div>
+      `;
+      const nameEl = row.querySelector('.syl-oc-name');
+      nameEl.textContent = it.lesson;
+      const toggleCheck = () => {
+        it.checked = !it.checked;
+        if (it.checked && !it.biome) { it.biome = tr.folders[0]; }
+        playPop(it.checked ? 560 : 400);
+        renderOrgRows();
+      };
+      row.querySelector('.syl-oc-chk').addEventListener('click', toggleCheck);
+      nameEl.addEventListener('click', toggleCheck);
+
+      row.querySelectorAll('.syl-of-btn').forEach((fb) => fb.addEventListener('click', () => {
+        const nb = fb.dataset.b;
+        if (it.biome === nb && it.checked) { it.biome = ''; it.checked = false; playPop(390); }
+        else { it.biome = nb; it.checked = true; playPop(540); }
+        renderOrgRows();
+      }));
+      row.querySelectorAll('.syl-oc-modes button').forEach((mb) => mb.addEventListener('click', () => {
+        it.mode = mb.dataset.m;
+        if (!it.checked) { it.checked = true; if (!it.biome) it.biome = tr.folders[0]; }
+        playPop(it.mode === 'single' ? 460 : 560);
+        renderOrgRows();
+      }));
+      const dec = row.querySelector('.dec'), inc = row.querySelector('.inc');
+      if (dec) dec.addEventListener('click', () => { it.cnt = Math.max(1, it.cnt - 1); renderOrgRows(); });
+      if (inc) inc.addEventListener('click', () => { it.cnt = Math.min(12, it.cnt + 1); renderOrgRows(); });
+      list.appendChild(row);
+    });
+    updateOrgFooter();
+  }
   function openOrganizerDialog() {
     const dlg = document.getElementById('sylOrgDlg');
-    const list = document.getElementById('sylOrgList');
     const unassigned = collectUnassignedStudyfaLessons();
     const tr = getTrackDef();
-    list.innerHTML = '';
-    if (!unassigned.length) {
-      list.innerHTML = '<div class="syl-folder-empty">همه درس‌های استادیفات الان داخل پوشه‌ها دسته‌بندی شدن! ✅</div>';
-    } else {
-      unassigned.forEach((ln) => {
-        const row = document.createElement('div');
-        row.className = 'syl-org-row';
-        row.dataset.lesson = ln;
-        const folderOpts = `<option value="">— رد کردن —</option>` + tr.folders.map((b) => `<option value="${b}">${folderMeta(b).name}</option>`).join('');
-        row.innerHTML = `
-          <strong></strong>
-          <select class="org-folder">${folderOpts}</select>
-          <select class="org-mode">
-            <option value="module">پودمان‌به‌پودمان</option>
-            <option value="chapter" selected>فصل‌به‌فصل</option>
-            <option value="single">کلی</option>
-          </select>
-          <input class="org-cnt" type="number" min="1" max="12" value="4" style="width:46px;" title="تعداد پودمان/فصل" />
-        `;
-        row.querySelector('strong').textContent = ln;
-        const ms = row.querySelector('.org-mode');
-        const ci = row.querySelector('.org-cnt');
-        ms.addEventListener('change', () => { ci.disabled = ms.value === 'single'; });
-        list.appendChild(row);
-      });
+    orgItems = unassigned.map((ln) => ({ lesson: ln, checked: false, biome: '', mode: data.track === 'fanni' ? 'module' : 'chapter', cnt: data.track === 'fanni' ? 5 : 4 }));
+
+    const bar = document.getElementById('sylOrgBar');
+    if (bar) bar.hidden = unassigned.length === 0;
+    const search = document.getElementById('sylOrgSearch');
+    if (search) { search.value = ''; search.oninput = () => renderOrgRows(); }
+    const selAll = document.getElementById('sylOrgSelAll');
+    if (selAll) selAll.onclick = () => {
+      orgItems.forEach((it) => { it.checked = true; if (!it.biome) it.biome = tr.folders[0]; });
+      playPop(600); renderOrgRows();
+    };
+    const clrAll = document.getElementById('sylOrgClearAll');
+    if (clrAll) clrAll.onclick = () => {
+      orgItems.forEach((it) => { it.checked = false; it.biome = ''; });
+      playPop(400); renderOrgRows();
+    };
+    const bulkF = document.getElementById('sylOrgBulkFolders');
+    if (bulkF) {
+      bulkF.innerHTML = tr.folders.map((b) => `<button type="button" class="syl-of-btn" data-bb="${b}" title="همه انتخاب‌شده‌ها ← ${folderMeta(b).name}"><img src="assets/islands/${b}_s4.webp" alt="" /></button>`).join('');
+      bulkF.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => {
+        orgItems.forEach((it) => { if (it.checked) it.biome = btn.dataset.bb; });
+        playPop(580); renderOrgRows();
+      }));
     }
+    document.querySelectorAll('#sylOrgBulkModes button').forEach((btn) => {
+      btn.onclick = () => {
+        orgItems.forEach((it) => { if (it.checked) it.mode = btn.dataset.bm; });
+        playPop(520); renderOrgRows();
+      };
+    });
+    renderOrgRows();
     dlg.showModal();
   }
   function commitOrganizerDialog() {
-    const rows = document.querySelectorAll('#sylOrgList .syl-org-row');
     let added = 0;
-    rows.forEach((row) => {
-      const biome = row.querySelector('.org-folder').value;
-      if (!biome) return;
-      const name = row.dataset.lesson;
-      const mode = row.querySelector('.org-mode').value;
-      const cnt = Number(row.querySelector('.org-cnt').value) || 4;
+    orgItems.forEach((it) => {
+      if (!it.checked || !it.biome) return;
       data.courses.push({
         id: `c_${Date.now()}_${added}`,
-        name: name.slice(0, 64),
-        biome,
-        mode,
+        name: it.lesson.slice(0, 64),
+        biome: it.biome,
+        mode: it.mode,
         pinned: false,
-        matchLesson: name.slice(0, 64),
+        matchLesson: it.lesson.slice(0, 64),
         updatedAt: Date.now(),
-        units: makeInitialUnits(mode, cnt),
+        units: makeInitialUnits(it.mode, it.cnt),
       });
       added++;
     });
@@ -1399,30 +1704,85 @@
     });
   }
 
+  const cloneUnits = (arr) => JSON.parse(JSON.stringify(arr || []));
   function convertCourseMode(c, nextMode) {
     if (c.mode === nextMode) return;
+    const prevMode = c.mode || 'chapter';
     const prevAvg = avgPct(c);
+    if (!c._savedUnits || typeof c._savedUnits !== 'object') c._savedUnits = {};
+    // Preserve previous multi-unit list safely so toggling to/from «کلی» NEVER destroys user progress!
+    if (prevMode !== 'single' && Array.isArray(c.units) && c.units.length) {
+      c._savedUnits[prevMode] = cloneUnits(c.units);
+    } else if (prevMode === 'single' && c.units?.[0]) {
+      c._savedUnits.single = cloneUnits(c.units);
+    }
+
+    let restored = false;
     c.mode = nextMode;
     if (nextMode === 'single') {
-      c.units = [uSeed(`u_${Date.now()}_0`, 'کل درس', prevAvg)];
+      const prevSingle = c._savedUnits.single?.[0];
+      c.units = [prevSingle
+        ? { ...cloneUnits([prevSingle])[0], title: 'کل درس', pct: prevAvg }
+        : uSeed(`u_${Date.now()}_0`, 'کل درس', prevAvg)];
+      if (prevMode !== 'single') showToast('نمای کلی فعال شد — بخش‌های قبلیت محفوظ موندن و با یک کلیک برمی‌گردن ✓', 'info', 2800);
     } else {
       const prefix = nextMode === 'module' ? 'پودمان' : 'فصل';
-      // Replace lonely 'کل درس' cleanly starting at ۱ (never leave 'کل درس' stuck!)
-      if (c.units.length === 1 && isSinglePlaceholderUnit(c.units[0])) {
-        c.units = [uSeed(`u_${Date.now()}_1`, `${prefix} ۱`, c.units[0].pct)];
-      } else {
+      const saved = c._savedUnits[nextMode];
+      if (Array.isArray(saved) && saved.length) {
+        c.units = cloneUnits(saved);
+        restored = true;
+        showToast(`${prefix}‌های قبلیت با تمام درصدها و تگ‌ها برگشتن! ✨`, 'ok', 2600);
+      } else if (prevMode !== 'single') {
+        // Converting directly between پودمان ↔ فصل preserves every unit's progress/tags/notes!
         c.units.forEach((u, idx) => {
           if (isSinglePlaceholderUnit(u) || /^(پودمان|فصل)\s+[\d۰-۹]+$/.test(u.title)) {
             u.title = `${prefix} ${toFa(idx + 1)}`;
           }
         });
+      } else {
+        // Expanding from single → module/chapter for first time: keep single progress in unit ۱!
+        const base = c.units?.[0];
+        c.units = [base
+          ? { ...cloneUnits([base])[0], title: `${prefix} ۱` }
+          : uSeed(`u_${Date.now()}_1`, `${prefix} ۱`, prevAvg)];
       }
     }
+    if (restored && c.units[0]) expandedUnitId = null;
     c.updatedAt = Date.now();
     persist(true);
     playPop(580);
     renderDetail();
     renderHomeWidgets();
+  }
+
+  // Inline text editor (replaces ugly native window.prompt!)
+  function beginInlineEdit(el, initialVal, onCommit) {
+    if (el.dataset.editing) return;
+    el.dataset.editing = '1';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'syl-inline-inp';
+    inp.value = initialVal;
+    inp.maxLength = 64;
+    const orig = el.textContent;
+    el.textContent = '';
+    el.appendChild(inp);
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      delete el.dataset.editing;
+      const val = inp.value.trim();
+      if (save && val && val !== initialVal) onCommit(val.slice(0, 64));
+      else el.textContent = orig;
+    };
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
   }
 
   function renderDetail() {
@@ -1452,33 +1812,41 @@
     const trFolders = getTrackDef().folders;
 
     list.forEach((c) => {
+      const isSingle = c.mode === 'single';
       const cPct = avgPct(c);
       const card = document.createElement('div');
-      card.className = 'syl-lesson-card';
+      card.className = `syl-lesson-card${isSingle ? ' is-single' : ''}${isSingle && cPct >= 100 ? ' is-done' : ''}`;
       card.style.setProperty('--l-col', pctColor(cPct));
 
       const moveOpts = trFolders.map((fb) => `<option value="${fb}"${fb === c.biome ? ' selected' : ''}>${folderMeta(fb).name}</option>`).join('');
       card.innerHTML = `
         <div class="syl-lesson-head">
-          <span class="syl-lesson-name" title="دابل‌کلیک برای تغییر نام"></span>
+          <div class="syl-lesson-title-wrap">
+            <span class="syl-lesson-name" title="کلیک یا دابل‌کلیک برای تغییر نام"></span>
+            <button type="button" class="syl-edit-ico" title="تغییر نام" aria-label="تغییر نام">✎</button>
+          </div>
           <span class="syl-lesson-pct">${toFa(cPct)}٪</span>
           <div class="syl-mode-seg" role="group" aria-label="ساختار">
             <button type="button" class="syl-mbtn${c.mode === 'module' ? ' active' : ''}" data-m="module">پودمان</button>
             <button type="button" class="syl-mbtn${c.mode === 'chapter' ? ' active' : ''}" data-m="chapter">فصل</button>
-            <button type="button" class="syl-mbtn${c.mode === 'single' ? ' active' : ''}" data-m="single">کلی</button>
+            <button type="button" class="syl-mbtn${isSingle ? ' active' : ''}" data-m="single">کلی</button>
           </div>
-          <select class="syl-folder-sel" title="انتقال به پوشه دیگر">${moveOpts}</select>
-          <button type="button" class="syl-lesson-del" title="حذف درس">🗑</button>
+          <div class="syl-fsel-wrap">
+            <select class="syl-folder-sel" title="انتقال به پوشه دیگر">${moveOpts}</select>
+          </div>
+          <button type="button" class="syl-lesson-del" title="حذف درس" aria-label="حذف درس">🗑</button>
         </div>
         <div class="syl-lesson-units"></div>
-        ${c.mode !== 'single' ? `<button type="button" class="syl-add-unit">${c.mode === 'module' ? '+ افزودن پودمان' : '+ افزودن فصل'}</button>` : ''}
+        ${!isSingle ? `<button type="button" class="syl-add-unit">${c.mode === 'module' ? '+ افزودن پودمان' : '+ افزودن فصل'}</button>` : ''}
       `;
       const nameEl = card.querySelector('.syl-lesson-name');
       nameEl.textContent = c.name;
-      nameEl.addEventListener('dblclick', () => {
-        const nn = window.prompt('نام جدید درس:', c.name);
-        if (nn && nn.trim()) { c.name = nn.trim().slice(0, 64); c.matchLesson = c.name; persist(true); renderDetail(); renderHomeWidgets(); }
+      const startRenameCourse = () => beginInlineEdit(nameEl, c.name, (nn) => {
+        c.name = nn; c.matchLesson = nn; persist(true); renderDetail(); renderHomeWidgets();
       });
+      nameEl.addEventListener('dblclick', startRenameCourse);
+      card.querySelector('.syl-edit-ico').addEventListener('click', startRenameCourse);
+
       card.querySelectorAll('.syl-mbtn').forEach((mb) => mb.addEventListener('click', () => convertCourseMode(c, mb.dataset.m)));
       card.querySelector('.syl-folder-sel').addEventListener('change', (e) => {
         const nb = e.target.value;
@@ -1488,8 +1856,19 @@
           renderDetail(); renderHomeWidgets();
         }
       });
-      card.querySelector('.syl-lesson-del').addEventListener('click', () => {
-        if (!window.confirm(`درس «${c.name}» از این پوشه حذف بشه؟`)) return;
+      // Two-click inline delete confirmation (NO ugly native window.confirm!)
+      const delBtn = card.querySelector('.syl-lesson-del');
+      let delArmTimer = null;
+      delBtn.addEventListener('click', () => {
+        if (!delBtn.classList.contains('armed')) {
+          delBtn.classList.add('armed');
+          delBtn.textContent = 'حذف؟';
+          delBtn.title = 'دوباره کلیک کن تا حذف بشه';
+          clearTimeout(delArmTimer);
+          delArmTimer = setTimeout(() => { delBtn.classList.remove('armed'); delBtn.textContent = '🗑'; delBtn.title = 'حذف درس'; }, 3200);
+          return;
+        }
+        clearTimeout(delArmTimer);
         data.courses = data.courses.filter((x) => x.id !== c.id);
         persist(true);
         showToast(`«${c.name}» حذف شد`, 'info');
@@ -1499,7 +1878,6 @@
       const addUnitBtn = card.querySelector('.syl-add-unit');
       if (addUnitBtn) addUnitBtn.addEventListener('click', () => {
         const prefix = c.mode === 'module' ? 'پودمان' : 'فصل';
-        // Never leave 'کل درس' stuck & start at ۱ if replacing it!
         if (c.units.length === 1 && isSinglePlaceholderUnit(c.units[0])) {
           c.units[0].title = `${prefix} ۱`;
         } else {
@@ -1514,19 +1892,19 @@
       const lessonPctEl = card.querySelector('.syl-lesson-pct');
       c.units.forEach((u, idx) => {
         const tile = document.createElement('div');
-        tile.className = `syl-unit${u.pct >= 100 ? ' is-done' : ''}${expandedUnitId === u.id ? ' is-expanded' : ''}`;
+        tile.className = `syl-unit${isSingle ? ' is-single-unit' : ''}${u.pct >= 100 ? ' is-done' : ''}${expandedUnitId === u.id ? ' is-expanded' : ''}`;
         tile.style.setProperty('--u-col', pctColor(u.pct));
         const customCnt = (u.custom || []).length;
         const beads = BASE_TAGS.map((bt) => `<i class="syl-bead ${u.tags?.[bt.id] || 'off'}" title="${bt.label}"></i>`).join('') + (customCnt ? `<span class="syl-more" dir="ltr">+${toFa(customCnt)}</span>` : '');
+        // For «کلی» mode: clean full-width single slider — ZERO redundant «۰۱ | کل درس» or double percentage!
         tile.innerHTML = `
-          <div class="syl-ut-main">
-            <span class="syl-ut-num">${u.pct >= 100 ? '★' : toFa(String(idx + 1).padStart(2, '0'))}</span>
-            <span class="syl-ut-title" title="دابل‌کلیک برای ویرایش"></span>
+          <div class="syl-ut-main${isSingle ? ' is-single-main' : ''}">
+            ${isSingle ? '' : `<span class="syl-ut-num">${u.pct >= 100 ? '★' : toFa(String(idx + 1).padStart(2, '0'))}</span><span class="syl-ut-title" title="دابل‌کلیک برای ویرایش"></span>`}
             <div class="syl-sl-box">
               <div class="syl-ticks"><i></i><i></i><i></i><i></i><i></i></div>
               <input type="range" class="syl-slider" min="0" max="100" step="5" value="${u.pct}" style="--v:${u.pct};--sc:${pctColor(u.pct)}" />
             </div>
-            <span class="syl-ut-pct">${toFa(u.pct)}٪</span>
+            ${isSingle ? '' : `<span class="syl-ut-pct">${toFa(u.pct)}٪</span>`}
             <button type="button" class="syl-beads-btn" title="تگ‌ها و اقدامات">${beads}</button>
           </div>
           <div class="syl-drawer">
@@ -1536,17 +1914,18 @@
                 <input type="text" class="syl-note" placeholder="یادداشت کوتاه…" />
                 <button type="button" class="syl-focus-btn">▶ مطالعه</button>
                 <button type="button" class="syl-task-btn">+ چک‌لیست</button>
-                ${c.units.length > 1 ? '<button type="button" class="syl-del-u-btn" title="حذف">×</button>' : ''}
+                ${!isSingle && c.units.length > 1 ? '<button type="button" class="syl-del-u-btn" title="حذف">×</button>' : ''}
               </div>
             </div>
           </div>
         `;
-        const titleEl = tile.querySelector('.syl-ut-title');
-        titleEl.textContent = u.title;
-        titleEl.addEventListener('dblclick', () => {
-          const nt = window.prompt('نام جدید بخش:', u.title);
-          if (nt && nt.trim()) { u.title = nt.trim().slice(0, 64); persist(true); renderDetail(); }
-        });
+        if (!isSingle) {
+          const titleEl = tile.querySelector('.syl-ut-title');
+          titleEl.textContent = u.title;
+          titleEl.addEventListener('dblclick', () => beginInlineEdit(titleEl, u.title, (nt) => {
+            u.title = nt; persist(true); renderDetail();
+          }));
+        }
         tile.querySelector('.syl-note').value = u.note || '';
         tile.querySelector('.syl-beads-btn').addEventListener('click', () => {
           expandedUnitId = expandedUnitId === u.id ? null : u.id; playPop(460); renderDetail();
@@ -1573,16 +1952,16 @@
           committedOnce = false;
           showBubble(dragStartPct);
         });
-        // ZERO spam during drag: pure smooth visuals only!
         slider.addEventListener('input', (e) => {
           let v = Number(e.target.value);
           if (!e.shiftKey) for (const m of [0, 25, 50, 75, 100]) { if (Math.abs(v - m) <= 2) v = m; }
           u.pct = v; c.updatedAt = Date.now();
           slider.style.setProperty('--v', v); slider.style.setProperty('--sc', pctColor(v));
           tile.style.setProperty('--u-col', pctColor(v));
-          pctEl.textContent = `${toFa(v)}٪`;
+          if (pctEl) pctEl.textContent = `${toFa(v)}٪`;
           tile.classList.toggle('is-done', v >= 100);
-          numEl.textContent = v >= 100 ? '★' : toFa(String(idx + 1).padStart(2, '0'));
+          if (isSingle) card.classList.toggle('is-done', v >= 100);
+          if (numEl) numEl.textContent = v >= 100 ? '★' : toFa(String(idx + 1).padStart(2, '0'));
           const newCoursePct = avgPct(c);
           lessonPctEl.textContent = `${toFa(newCoursePct)}٪`;
           card.style.setProperty('--l-col', pctColor(newCoursePct));
@@ -1603,7 +1982,7 @@
             reportChkh('complete', u.id);
             playGoldenChime();
             callbacks.onConfetti?.(18);
-            showToast(`★ «${u.title}» ۱۰۰٪ کامل شد!`, 'ok');
+            showToast(`★ «${isSingle ? c.name : u.title}» ۱۰۰٪ کامل شد!`, 'ok');
           } else if (endStage > dragStartFolderStage) {
             playPop(620);
             showToast(`✨ پوشه ${folderMeta(biome).name} رسید به مرحله «${STAGE_LABELS[endStage]}»!`, 'ok');
@@ -1794,7 +2173,7 @@
     const root = document.getElementById('sylRoot');
     if (!root || pts <= 0) return;
     const pop = document.createElement('div');
-    pop.className = 'syl-xp-pop'; pop.textContent = `+${toFa(pts)} امتیاز چ.خ! 🦉`;
+    pop.className = 'syl-xp-pop'; pop.textContent = `+${toFa(pts)} امتیاز ج.خ! 🦉`;
     root.appendChild(pop);
     const pill = document.getElementById('sylChkhPill');
     if (pill) { pill.classList.remove('pulse'); void pill.offsetWidth; pill.classList.add('pulse'); }

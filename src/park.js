@@ -38,7 +38,7 @@
   const LOCKED_HAIR_STYLES = [10];      // ولف کات کارگر (24h exclusive event prize!)
   const LOCKED_OUTFIT_STYLES = [4];     // پالتو (VIP locked)
   const LOCKED_ACCESSORIES = [8, 9];    // تاج طلا & ماسک سایبر (rare locked)
-  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه', 'چ.خ'];
+  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه', 'ج.خ'];
   const PETS_LOCKED = true; // Temporarily locked for future rewards / premium unlock!
 
   // Fallback-only pure Module 3 prompts (used only if window.ABADI_MATIN_DIALOGUES fails to load)

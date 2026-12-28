@@ -597,7 +597,15 @@
     const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
     window.studyfaAPI.setParkWide?.(next === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
 
-    if (next === 'hub') { renderHub(); if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60); }
+    if (next === 'hub') {
+      renderHub();
+      if (opts.focus && activeTab === 'study') setTimeout(() => $('cmdInput').focus(), 60);
+      // Auto-pop spotlight modal whenever there's an unacknowledged broadcast from Management / Mr. Abadi!
+      const bNorm = normalizeFa(broadcastData?.text || '');
+      if (bNorm && isBroadcastUnread() && broadcastSnoozedKey !== bNorm && !broadcastModalOpen && !config.settings.zenMode) {
+        setTimeout(() => { if (mode === 'hub' && isBroadcastUnread() && broadcastSnoozedKey !== bNorm) openBroadcastModal(false); }, 320);
+      }
+    }
     else if (next === 'idle' || next === 'timer') { renderPills(); if (parkInstance) parkInstance.stop(); stopWhipSfx(); wasAbadiParkOpen = false; }
     else if (next === 'ask') { renderAsk(); if (opts.focus) setTimeout(() => $('askInput').focus(), 60); }
     else if (next === 'settings') renderSettings();
@@ -763,6 +771,8 @@
   // -------------------------------------------------------------------------
   // Render Hub & Tabs
   // -------------------------------------------------------------------------
+  let lastSyncedTab = '';
+  let lastWideSent = null;
   function syncTabs() {
     const idx = Math.max(0, TAB_ORDER.indexOf(activeTab));
     const nav = document.querySelector('.seg-tabs');
@@ -775,10 +785,18 @@
       island.classList.toggle('is-lessons-tab', activeTab === 'lessons');
     }
     const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
-    window.studyfaAPI.setParkWide?.(mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons'));
+    const wantWide = mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons');
+    if (wantWide !== lastWideSent) {
+      lastWideSent = wantWide;
+      window.studyfaAPI.setParkWide?.(wantWide);
+    }
     if (activeTab !== 'park' || mode !== 'hub') { stopWhipSfx(); wasAbadiParkOpen = false; restoreManualAmbientSound(); }
-    if (activeTab === 'lessons' && mode === 'hub') window.SyllabusIslands?.onOpenTab?.();
-    else window.SyllabusIslands?.onHide?.();
+    // Transition-only mount/hide — prevents rebuilding #syllabusHost DOM every 1s on study ticks!
+    const inLessons = activeTab === 'lessons' && mode === 'hub';
+    const key = inLessons ? 'lessons' : '';
+    if (key === 'lessons' && lastSyncedTab !== 'lessons') window.SyllabusIslands?.onOpenTab?.();
+    else if (key !== 'lessons' && lastSyncedTab === 'lessons') window.SyllabusIslands?.onHide?.();
+    lastSyncedTab = key;
   }
 
   function renderPills() {
@@ -948,7 +966,7 @@
     2: { id: 2, name: 'سگ وفادار', sub: 'همراه همیشگی میز مطالعه' },
     3: { id: 3, name: 'جغد شب‌خون', sub: 'رفیق تمرکزهای شبانه' },
     4: { id: 4, name: 'جوجه فنری', sub: 'پر انرژی با پرش بامزه' },
-    5: { id: 5, name: 'چ.خ', sub: 'پت افسانه‌ای ۱/۱!' },
+    5: { id: 5, name: 'ج.خ', sub: 'پت افسانه‌ای ۱/۱!' },
   };
   const FREE_PET_GRANTS = [
     { matchTight: 'lighta', petId: 2, note: 'هدیه ویژه' },
@@ -972,6 +990,8 @@
   let lastBoardSnap = null;
   let broadcastData = { text: '', updatedAt: '' };
   let lastSeenBroadcastKey = '';
+  let broadcastSnoozedKey = '';
+  let broadcastModalOpen = false;
   let lastTierId = '';
   const lastAlertByKey = {};
   const SWORD_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
@@ -1122,13 +1142,62 @@
     $('rivalFill').style.width = `${pct}%`;
   }
 
-  function renderBroadcast() {
-    const box = $('broadcastBanner');
-    if (!box) return;
+  function broadcastTitleForUser() {
     const isAbadi = Boolean(config.community?.isAbadiStudent);
+    return isAbadi ? 'پیام مهم مدیریت / آقای ابدی' : 'اطلاعیه مهم مدیریت';
+  }
+  function isBroadcastUnread() {
+    const bNorm = normalizeFa(broadcastData?.text || '');
+    if (!bNorm) return false;
+    return bNorm !== (config.settings.lastAckBroadcastText || '');
+  }
+  function openBroadcastModal(fromUserClick = false) {
+    const modal = $('broadcastModal');
     const txt = String(broadcastData?.text || '').trim();
-    box.hidden = !isAbadi || !txt;
-    if (!box.hidden) $('broadcastText').textContent = txt;
+    if (!modal || !txt) return;
+    if (mode !== 'hub') setMode('hub', { focus: true });
+    if ($('bcModalTitle')) $('bcModalTitle').textContent = broadcastTitleForUser();
+    if ($('bcModalText')) $('bcModalText').textContent = txt;
+    if ($('bcModalDate')) {
+      const d = String(broadcastData?.updatedAt || '').trim();
+      $('bcModalDate').textContent = d ? `زمان ارسال: ${d}` : 'اعلان ویژه برای همه کاربران';
+    }
+    if ($('bcModalKicker')) $('bcModalKicker').textContent = isBroadcastUnread() ? '🔥 اطلاعیه مهم جدید' : '📣 پیام مدیریت';
+    modal.hidden = false;
+    broadcastModalOpen = true;
+    if (fromUserClick) playChime('open');
+  }
+  function closeBroadcastModal(acknowledge = false) {
+    const modal = $('broadcastModal');
+    if (modal) modal.hidden = true;
+    broadcastModalOpen = false;
+    const bNorm = normalizeFa(broadcastData?.text || '');
+    if (bNorm) {
+      broadcastSnoozedKey = bNorm;
+      if (acknowledge) {
+        config.settings.lastAckBroadcastText = bNorm;
+        config.settings.lastSeenBroadcastText = bNorm;
+        window.studyfaAPI.saveConfig(config).catch(() => {});
+      }
+    }
+    renderBroadcast();
+  }
+  function renderBroadcast() {
+    const txt = String(broadcastData?.text || '').trim();
+    const unread = isBroadcastUnread();
+    // Hide duplicate inside smartTickerDock carousel so it shines in the prominent top card!
+    const box = $('broadcastBanner');
+    if (box) box.hidden = true;
+    const pin = $('broadcastPinCard');
+    if (pin) {
+      pin.hidden = !txt;
+      pin.classList.toggle('is-unread', unread);
+      if (!pin.hidden) {
+        if ($('bcPinTitle')) $('bcPinTitle').textContent = broadcastTitleForUser();
+        if ($('bcPinText')) $('bcPinText').textContent = txt;
+        if ($('bcPinNew')) $('bcPinNew').hidden = !unread;
+      }
+    }
     if (typeof syncSmartDock === 'function') syncSmartDock();
   }
 
@@ -1286,8 +1355,8 @@
     if ($('chkhRulesBox')) $('chkhRulesBox').hidden = phase === 'ended';
     if ($('chkhCardSub')) {
       $('chkhCardSub').innerHTML = phase === 'ended'
-        ? (leader ? `پایان یافت — پت افسانه‌ای ۱/۱ «چ.خ» رسید به <strong></strong>. (۳ روز بعد حذف خودکار)` : 'پایان یافت. (۳ روز بعد حذف خودکار)')
-        : 'هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>چ.خ</strong> میشه!';
+        ? (leader ? `پایان یافت — پت افسانه‌ای ۱/۱ «ج.خ» رسید به <strong></strong>. (۳ روز بعد حذف خودکار)` : 'پایان یافت. (۳ روز بعد حذف خودکار)')
+        : 'هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>ج.خ</strong> میشه!';
       if (phase === 'ended' && leader && $('chkhCardSub').querySelector('strong')) {
         $('chkhCardSub').querySelector('strong').textContent = leader.displayName;
       }
@@ -1309,7 +1378,7 @@
             const isMe = myTight && tightFa(row.displayName) === myTight;
             const el = document.createElement('div');
             el.className = `contest-row${idx === 0 ? ' is-leader' : ''}${isMe ? ' is-me' : ''}`;
-            el.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${toFa(row.points)} امتیاز</span><span class="contest-badge ${idx === 0 ? 'owner' : ''}">${idx === 0 ? 'صاحب فعلی چ.خ' : `${toFa(row.minutes)}د`}</span></div>`;
+            el.innerHTML = `<div class="contest-row-left"><span class="contest-rank-num">${toFa(idx + 1)}</span><div class="contest-row-copy"><strong></strong><span></span></div></div><div class="contest-row-right"><span class="contest-row-time">${toFa(row.points)} امتیاز</span><span class="contest-badge ${idx === 0 ? 'owner' : ''}">${idx === 0 ? 'صاحب فعلی ج.خ' : `${toFa(row.minutes)}د`}</span></div>`;
             el.querySelector('strong').textContent = isMe ? `${row.displayName} (شما)` : row.displayName;
             el.querySelector('.contest-row-copy span').textContent = `${toFa(row.minutes)} دقیقه فعالیت واقعی`;
             boardEl.appendChild(el);
@@ -1477,10 +1546,8 @@
     const isAbadi = Boolean(config.community?.isAbadiStudent);
     const phase = getWolfEventPhase();
     const show = isAbadi && isWolfNoticeVisible();
-    if ($('wolfEventBanner')) {
-      $('wolfEventBanner').hidden = !show;
-      $('wolfEventBanner').classList.toggle('is-ended', phase === 'ended');
-    }
+    // Keep Wolf Cut off Tab 1 (Study) banner ONLY; Tab 2 League card & Tab 4 Park strip stay untouched!
+    if ($('wolfEventBanner')) $('wolfEventBanner').hidden = true;
     if ($('wolfEventCard')) {
       $('wolfEventCard').hidden = !show;
       $('wolfEventCard').classList.toggle('is-ended', phase === 'ended');
@@ -1762,30 +1829,11 @@
     const claimedPet = getMyAllowedPetId();
     const liveSet = buildOnlineSet();
 
-    // 1. Tab 1 Banner (auto-hides 3 days after Pet Cup ends!)
+    // 1. Keep Pet Cup off Tab 1 (Study) banner ONLY; Tab 2 League card & Tab 4 Park strip stay untouched!
     const showContest = isAbadi && isContestNoticeVisible();
     const banner = $('contestBanner');
     if (banner) {
-      banner.hidden = !showContest;
-      banner.classList.toggle('is-ended', phase === 'ended');
-      if (showContest) {
-        if ($('cbTitle')) $('cbTitle').textContent = phase === 'ended' ? 'جام ۷ روزه پت آقای ابدی' : 'جام ۷ روزه پت آقای ابدی!';
-        let metaTxt = 'نفر اول یکی از ۴ پت رو به انتخاب خودش جایزه می‌گیره!';
-        if (phase === 'ended') {
-          if (myWin && !claimedPet) metaTxt = 'پایان یافت — برنده تویی! پت جایزه‌تو انتخاب کن.';
-          else if (leader) metaTxt = `پایان یافت — رسید به ${leader.displayName}`;
-          else metaTxt = 'پایان یافت';
-        } else if (myIdx === 0 && leaderMins > 0) {
-          const lead = Math.max(0, leaderMins - secondMins);
-          metaTxt = lead > 0 ? `👑 تو اولی! ${shortDurFa(lead)} جلوتر از نفر دوم — پت مال توئه!` : '👑 تو اولی! شل نکن، رقبا پشت سرتن!';
-        } else if (myIdx > 0 && leader) {
-          metaTxt = `رتبه ${toFa(myIdx + 1)} • ${shortDurFa(Math.max(1, leaderMins - myMins))} فاصله تا پت (${leader.displayName})`;
-        } else if (leader && leaderMins > 0) {
-          metaTxt = `پیشتاز: ${leader.displayName} (${shortDurFa(leaderMins)}) — بزن جلو!`;
-        }
-        if ($('cbMeta')) $('cbMeta').textContent = metaTxt;
-        if ($('cbCta')) $('cbCta').textContent = phase === 'ended' ? (myWin && !claimedPet ? 'دریافت ←' : 'نتیجه') : 'رقابت ←';
-      }
+      banner.hidden = true;
       if (typeof syncSmartDock === 'function') syncSmartDock();
     }
 
@@ -2025,20 +2073,30 @@
         if (r.broadcast && typeof r.broadcast === 'object') {
           broadcastData = r.broadcast;
           const bNorm = normalizeFa(broadcastData.text || '');
-          const savedNorm = config.settings.lastSeenBroadcastText || '';
-          if (bNorm && config.community?.isAbadiStudent && bNorm !== savedNorm && bNorm !== lastSeenBroadcastKey && !config.settings.zenMode) {
-            playVoiceLine('broadcast');
-          }
-          if (bNorm !== lastSeenBroadcastKey || bNorm !== savedNorm) {
+          const ackNorm = config.settings.lastAckBroadcastText || '';
+          const isBrandNew = Boolean(bNorm && bNorm !== ackNorm && bNorm !== lastSeenBroadcastKey);
+          renderBroadcast();
+          renderCalReminderBanner();
+          renderWolfEvent();
+          if (isBrandNew) {
             lastSeenBroadcastKey = bNorm;
-            if (bNorm !== savedNorm) {
-              config.settings.lastSeenBroadcastText = bNorm;
-              window.studyfaAPI.saveConfig(config).catch(() => {});
+            if (!config.settings.zenMode) playVoiceLine('broadcast');
+            // Unmissable alert for ALL users regardless of whether Hub is open or collapsed!
+            if (mode === 'hub' && broadcastSnoozedKey !== bNorm) {
+              openBroadcastModal(false);
+            } else if ((mode === 'idle' || mode === 'timer') && !updateBlocking) {
+              showStatus(
+                `📣 ${broadcastTitleForUser()}`,
+                String(broadcastData.text || '').trim().slice(0, 140),
+                'warn',
+                0,
+                'مشاهده کامل',
+                () => openBroadcastModal(true),
+                true,
+                'broadcast'
+              );
             }
           }
-          renderBroadcast();
-    renderCalReminderBanner();
-    renderWolfEvent();
         }
         remotePhotos.clear();
         for (const row of r.board) {
@@ -3129,7 +3187,15 @@
   async function perform(action, payload = {}) {
     $('thinkText').textContent = payload.lesson ? `در حال انجام (${payload.lesson})…` : 'در حال انجام…';
     setMode('thinking');
-    const res = await window.studyfaAPI.studyfaAction({ action, ...payload });
+    let res = null;
+    try {
+      res = await Promise.race([
+        window.studyfaAPI.studyfaAction({ action, ...payload }),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: false, status: 'timeout', message: 'استادیفا دیر جواب داد — دوباره امتحان کن یا صفحه استادیفا رو باز کن' }), 13000)),
+      ]);
+    } catch (err) {
+      res = { ok: false, message: err?.message || 'خطا در برقراری ارتباط با استادیفا' };
+    }
     if (res?.status === 'needs_login') {
       showStatus('اول وارد حساب استادیفا شو', '', 'warn', 0, 'ورود', () => window.studyfaAPI.showStudyfa(), true);
     } else if (res?.status === 'needs_user_verification') {
@@ -4278,7 +4344,7 @@
         mini.style.setProperty('--pet-ring', th.ring);
         mini.style.setProperty('--pet-soft', th.soft);
         mini.innerHTML = `<canvas width="56" height="56" data-pet-id="${pid}"></canvas><span></span>`;
-        mini.querySelector('span').textContent = pid === 5 ? '👑 چ.خ (۱/۱)' : (PET_PRIZE_META[pid]?.name || '');
+        mini.querySelector('span').textContent = pid === 5 ? '👑 ج.خ (۱/۱)' : (PET_PRIZE_META[pid]?.name || '');
         sc.appendChild(mini);
         PP.renderPetPreview?.(mini.querySelector('canvas'), pid, contestAnimFrame);
       }
@@ -5072,6 +5138,10 @@
   });
   if ($('contestBanner')) $('contestBanner').addEventListener('click', () => openContestArena());
   if ($('parkContestStrip')) $('parkContestStrip').addEventListener('click', () => openContestArena());
+  if ($('broadcastPinCard')) $('broadcastPinCard').addEventListener('click', () => openBroadcastModal(true));
+  if ($('bcModalAckBtn')) $('bcModalAckBtn').addEventListener('click', () => closeBroadcastModal(true));
+  if ($('bcModalLaterBtn')) $('bcModalLaterBtn').addEventListener('click', () => closeBroadcastModal(false));
+  if ($('broadcastModal')) $('broadcastModal').addEventListener('click', (e) => { if (e.target === $('broadcastModal')) closeBroadcastModal(false); });
   if ($('chkhEventBanner')) $('chkhEventBanner').addEventListener('click', () => {
     if (getChkhEventPhase() === 'ended') openChkhArena();
     else { activeTab = 'lessons'; renderHub(); }
@@ -5089,7 +5159,7 @@
     await window.studyfaAPI.saveConfig(config);
     renderChkhEvent();
     renderParkTab();
-    showStatus('👑 پت افسانه‌ای ۱/۱ «چ.خ» مال تو شد!', 'جغد افسانه‌ای همین الان روی میزت توی پارک نشست!', 'ok', 5800);
+    showStatus('👑 پت افسانه‌ای ۱/۱ «ج.خ» مال تو شد!', 'جغد افسانه‌ای همین الان روی میزت توی پارک نشست!', 'ok', 5800);
     playVoiceLine('rank_1');
     fireConfetti(42);
   });

@@ -2001,9 +2001,13 @@ async function executeStudyfaAction(action, payload = {}) {
   }
   await injectDriver(wc);
   try {
-    const res = await wc.executeJavaScript(
+    const runJsWithTimeout = (code, ms = 8500) => Promise.race([
+      wc.isDestroyed() ? Promise.resolve(null) : wc.executeJavaScript(code, true),
+      new Promise((_res, rej) => setTimeout(() => rej(new Error('زمان پاسخ‌دهی صفحه استادیفا تمام شد')), ms)),
+    ]);
+    const res = await runJsWithTimeout(
       `window.__studyfaIslandDriver ? window.__studyfaIslandDriver.runAction(${JSON.stringify({ action, ...payload })}) : { ok: false, message: 'صفحه آماده نیست' }`,
-      true
+      8500
     );
     if (res?.status === 'needs_login' || res?.status === 'needs_user_verification' || res?.status === 'start_button_not_found') {
       bringStudyfaToFront(win);
@@ -2038,7 +2042,7 @@ async function executeStudyfaAction(action, payload = {}) {
       if (action === 'finish_session') { continuousStudySec = 0; breakAlertSentForBlock = 0; }
       runCommunitySync(false);
     }
-    const snap = await wc.executeJavaScript(`window.__studyfaIslandDriver?.snapshot()`, true).catch(() => null);
+    const snap = await runJsWithTimeout(`window.__studyfaIslandDriver?.snapshot()`, 4000).catch(() => null);
     if (res?.ok && res.matchedLesson && isCleanLesson(res.matchedLesson)) {
       mergeLessons([res.matchedLesson]);
     }

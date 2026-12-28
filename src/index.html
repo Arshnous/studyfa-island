@@ -326,6 +326,19 @@
                 </div>
               </div>
 
+              <!-- Prominent Unmissable Broadcast Pin Card (Management / Mr. Abadi) -->
+              <button id="broadcastPinCard" class="bc-pin-card" type="button" hidden>
+                <div class="bc-pin-ico" aria-hidden="true">📣</div>
+                <div class="bc-pin-copy">
+                  <div class="bc-pin-head">
+                    <strong id="bcPinTitle">پیام مهم مدیریت / آقای ابدی</strong>
+                    <span class="bc-pin-new" id="bcPinNew">جدید!</span>
+                  </div>
+                  <span id="bcPinText">—</span>
+                </div>
+                <span class="bc-pin-open">نمایش کامل ←</span>
+              </button>
+
               <!-- Bento Tile B: Broadcast & Exam Reminders Carousel -->
               <div class="smart-dock" id="smartTickerDock" hidden>
                 <div class="smart-dock-stage">
@@ -377,7 +390,7 @@
                   <canvas id="chkhBannerCv" width="56" height="56" class="chkh-banner-cv" aria-hidden="true"></canvas>
                   <div class="cb-copy">
                     <div class="cb-title-row">
-                      <strong id="chkhBannerTitle">پت افسانه‌ای ۱/۱ «چ.خ»!</strong>
+                      <strong id="chkhBannerTitle">پت افسانه‌ای ۱/۱ «ج.خ»!</strong>
                       <span class="chkh-countdown" id="chkhBannerClock">—</span>
                     </div>
                     <span class="cb-meta" id="chkhBannerMeta">هرکی ۵ روز آینده بیشتر از جزیره‌های ۳بعدی استفاده کنه برنده میشه!</span>
@@ -523,8 +536,8 @@
                       <span class="chkh-kicker" id="chkhKicker">👑 افسانه‌ای • ۱/۱ لیمیتد</span>
                       <span class="chkh-badge" id="chkhBadge">فقط برای ۱ نفر</span>
                     </div>
-                    <strong class="contest-title" id="chkhCardTitle">ایونت ۵ روزه جزیره‌ها: پت «چ.خ»</strong>
-                    <span class="card-sub" id="chkhCardSub">هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>چ.خ</strong> میشه!</span>
+                    <strong class="contest-title" id="chkhCardTitle">ایونت ۵ روزه جزیره‌ها: پت «ج.خ»</strong>
+                    <span class="card-sub" id="chkhCardSub">هرکی تا پایان ۵ روز بیشترین استفاده واقعی رو از تب «درس‌ها» (جزیره‌های ۳بعدی) داشته باشه، تنها صاحب جغد افسانه‌ای <strong>ج.خ</strong> میشه!</span>
                   </div>
                   <div class="chkh-clock-box live" id="chkhClockBox">
                     <span class="contest-clock-lbl" id="chkhClockLbl">زمان باقی‌مانده</span>
@@ -536,7 +549,7 @@
                   <div class="chkh-preview-box">
                     <span class="chkh-rarity">افسانه‌ای ۱/۱</span>
                     <canvas id="chkhHeroCv" width="128" height="128" class="chkh-hero-cv"></canvas>
-                    <strong>چ.خ</strong>
+                    <strong>ج.خ</strong>
                     <small>پت اختصاصی ۱/۱</small>
                   </div>
                   <div class="chkh-info-col">
@@ -565,7 +578,7 @@
 
                 <div id="chkhEventBoard" class="contest-board"></div>
                 <span class="card-sub" id="chkhApiHint" style="font-size:9.3px;" hidden></span>
-                <button id="chkhClaimBtn" class="btn-solid wide chkh-claim-btn" type="button" hidden>دریافت پت افسانه‌ای «چ.خ»! 🦉</button>
+                <button id="chkhClaimBtn" class="btn-solid wide chkh-claim-btn" type="button" hidden>دریافت پت افسانه‌ای «ج.خ»! 🦉</button>
               </div>
 
               <!-- 24-Hour «ولف کات کارگر» Completed Result Card (auto-hides after 3 days!) -->
@@ -1514,7 +1527,7 @@
         <p class="card-sub" id="adminMsg" style="margin-top:6px;">خروجی PDF گزارش‌ها فقط مخصوص Arshnous است.</p>
         <div id="adminTools" hidden style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
           <form id="adminBroadcastForm" class="inline-form" autocomplete="off">
-            <input id="adminBroadcastInput" type="text" placeholder="پیام/تکلیف روزانه برای دانش‌آموزان آقای ابدی…" maxlength="180" />
+            <input id="adminBroadcastInput" type="text" placeholder="پیام مهم (نمایش ویژه و فوری برای همه کاربران)…" maxlength="180" />
             <button type="submit" class="btn-solid sm">ارسال</button>
             <button id="adminBroadcastClearBtn" type="button" class="btn-soft sm">پاک</button>
           </form>
@@ -1762,6 +1775,24 @@
       </div>
     </div>
   </div>
+  <!-- Unmissable Full-Spotlight Announcement Modal (Management / Mr. Abadi) -->
+  <div id="broadcastModal" class="bc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bcModalTitle" hidden>
+    <div class="bc-modal-card">
+      <div class="bc-modal-beacon" aria-hidden="true">
+        <span class="bc-beacon-ring"></span>
+        <span class="bc-beacon-ico">📣</span>
+      </div>
+      <div class="bc-modal-kicker" id="bcModalKicker">اطلاعیه مهم</div>
+      <h2 class="bc-modal-title" id="bcModalTitle">پیام مهم از مدیریت / آقای ابدی</h2>
+      <div class="bc-modal-body" id="bcModalText">—</div>
+      <div class="bc-modal-meta" id="bcModalDate">—</div>
+      <div class="bc-modal-acts">
+        <button type="button" class="bc-modal-ack" id="bcModalAckBtn">✓ خواندم و فهمیدم</button>
+        <button type="button" class="bc-modal-later" id="bcModalLaterBtn">بعداً یادآوری کن</button>
+      </div>
+    </div>
+  </div>
+
   <script src="soundscapes.js"></script>
   <script src="abadi-matin-dialogues.js"></script>
   <script src="mobin-dialogues.js"></script>
