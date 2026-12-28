@@ -1255,8 +1255,8 @@
     if ($('chkhBannerClock')) $('chkhBannerClock').textContent = compact;
     if ($('chkhBannerMeta')) {
       $('chkhBannerMeta').textContent = leader && leader.points > 0
-        ? `امتیاز تو: ${toFa(pts)} • پیشتاز: ${leader.displayName} (${toFa(leader.points)})`
-        : `امتیاز تو: ${toFa(pts)} — هرکی ۵ روز آینده بیشتر از جزیره‌ها استفاده کنه!`;
+        ? `امتیاز تو: ${toFa(pts)} | پیشتاز: ${leader.displayName} — ${toFa(leader.points)} امتیاز`
+        : `امتیاز تو: ${toFa(pts)} — بیشترین استفاده واقعی از جزیره‌های ۳بعدی`;
     }
     if ($('chkhBannerCta')) $('chkhBannerCta').textContent = 'جزیره‌ها ←';
     if ($('chkhClockLbl')) $('chkhClockLbl').textContent = phase === 'upcoming' ? 'تا شروع' : 'زمان باقی‌مانده';
@@ -6954,19 +6954,13 @@
             return res;
           } catch { return null; }
         },
-        onToast: (msg, tone) => showStatus(msg, '', tone || 'info', 3400),
-        onConfetti: (n) => fireConfetti(n || 24),
+        onToast: (msg, tone) => window.SyllabusIslands?.showToast?.(msg, tone || 'info'),
+        onConfetti: (n) => fireConfetti(n || 18),
         getLessons: () => getLessons(),
         getHistory: () => studyHistory || {},
         getLiveState: () => liveState,
       });
       window.SyllabusIslands.updateChkhPill?.(chkhEventState);
-      if (window.SyllabusIslands.isHypeUnseen?.() && mode === 'hub') {
-        setTimeout(() => {
-          showStatus('👑 رویداد ۵ روزه جزیره‌های ۳بعدی + پت افسانه‌ای «چ.خ»!', 'هرکی ۵ روز آینده بیشتر از تب «درس‌ها» استفاده کنه برنده جغد ۱/۱ «چ.خ» میشه!', 'ok', 8000, 'شروع مسابقه ←', () => { activeTab = 'lessons'; renderHub(); });
-          fireConfetti(30);
-        }, 1200);
-      }
     }
     soundscapes.setVolume(config.settings.ambientVolume ?? 0.35);
     if (config.settings.ambientSound && config.settings.ambientSound !== 'none') soundscapes.play(config.settings.ambientSound);

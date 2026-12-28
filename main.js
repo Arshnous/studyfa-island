@@ -209,6 +209,7 @@ function defaultSyllabusState() {
   return {
     version: 1,
     track: 'fanni',
+    trackChosen: false,
     viewMode: 'grid',
     skyMode: 'auto',
     soundOn: true,
@@ -285,6 +286,7 @@ function sanitizeSyllabusState(raw) {
   return {
     version: 1,
     track: ALLOWED_SYLLABUS_TRACKS.has(raw.track) ? raw.track : 'fanni',
+    trackChosen: Boolean(raw.trackChosen),
     viewMode: raw.viewMode === 'sky' ? 'sky' : 'grid',
     skyMode: (raw.skyMode === 'day' || raw.skyMode === 'sunset' || raw.skyMode === 'night') ? raw.skyMode : 'auto',
     soundOn: raw.soundOn !== false,
