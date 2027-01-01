@@ -29,16 +29,16 @@
   const OUTFITS = ['#10b981', '#6366f1', '#e11d48', '#f59e0b', '#ec4899', '#0ea5e9', '#475569', '#e2e8f0', '#7c3aed', '#06b6d4'];
   const OUTFIT_LABELS = ['زمردی', 'نیلی', 'شرابی', 'خردلی', 'صورتی', 'آسمانی', 'ذغالی', 'کرمی', 'بنفش', 'فیروزه‌ای'];
 
-  const OUTFIT_STYLES = ['هودی', 'راه‌راه', 'کت رسمی', 'دانشگاهی', 'پالتو', 'پیراهن باز'];
+  const OUTFIT_STYLES = ['هودی', 'راه‌راه', 'کت رسمی', 'دانشگاهی', 'پالتو', 'پیراهن باز', 'فضانوردی'];
   const EYE_STYLES = ['معمولی', 'مصمم', 'شاد', 'خواب‌آلود', 'پرستاره', 'چشمک'];
-  const ACCESSORIES = ['بدون', 'هدفون', 'عینک', 'کلاه بافت', 'گوش گربه', 'شال‌گردن', 'آفتابی', 'گل سر', 'تاج طلا', 'ماسک سایبر', 'کلاه کپ'];
+  const ACCESSORIES = ['بدون', 'هدفون', 'عینک', 'کلاه بافت', 'گوش گربه', 'شال‌گردن', 'آفتابی', 'گل سر', 'تاج طلا', 'ماسک سایبر', 'کلاه کپ', 'حلقه زحل', 'تاج شهاب', 'هاله شفق'];
   const AVATAR_VERSION = 2;
   const WOLF_HAIR_ID = 10;
   // Rare trophy items locked for future events & rewards!
   const LOCKED_HAIR_STYLES = [10];      // ولف کات کارگر (24h exclusive event prize!)
-  const LOCKED_OUTFIT_STYLES = [4];     // پالتو (VIP locked)
-  const LOCKED_ACCESSORIES = [8, 9];    // تاج طلا & ماسک سایبر (rare locked)
-  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه', 'ج.خ'];
+  const LOCKED_OUTFIT_STYLES = [4, 6];  // پالتو (VIP) & فضانوردی (Cosmic Orbit Day-7 prize!)
+  const LOCKED_ACCESSORIES = [8, 9, 11, 12, 13]; // تاج طلا، ماسک سایبر، حلقه زحل، تاج شهاب، هاله شفق
+  const PETS = ['بدون', 'گربه', 'سگ', 'جغد', 'جوجه', 'ج.خ', 'ققنوس خورشیدی', 'اژدهای سحابی', 'مینی‌فضانورد'];
   const PETS_LOCKED = true; // Temporarily locked for future rewards / premium unlock!
 
   // Fallback-only pure Module 3 prompts (used only if window.ABADI_MATIN_DIALOGUES fails to load)
@@ -442,7 +442,9 @@
     const u = unlocks && typeof unlocks === 'object' ? unlocks : {};
     const rawPet = Math.max(0, Math.min(PETS.length - 1, Number(d.pet) || 0));
     const allowed = Math.max(0, Math.min(PETS.length - 1, Number(allowPetId) || 0));
-    const petVal = !PETS_LOCKED ? rawPet : (rawPet > 0 && rawPet === allowed ? rawPet : 0);
+    const unlockedPets = Array.isArray(u.pets) ? u.pets.map((n) => Number(n) || 0) : [];
+    const petAllowed = !PETS_LOCKED || (rawPet > 0 && (rawPet === allowed || unlockedPets.includes(rawPet)));
+    const petVal = rawPet > 0 && petAllowed ? rawPet : 0;
 
     let hairVal = Math.max(0, Math.min(HAIR_STYLES.length - 1, Number(d.hairStyle) || 0));
     if (LOCKED_HAIR_STYLES.includes(hairVal) && !(Array.isArray(u.hairs) && u.hairs.includes(hairVal))) hairVal = 0;
@@ -531,6 +533,9 @@
     3: { glow: 'rgba(129,140,248,0.40)', ring: '#818cf8', soft: 'rgba(99,102,241,0.22)', accent: '#c084fc', spark: '#fef08a', title: 'حکیم' },
     4: { glow: 'rgba(253,224,71,0.42)', ring: '#fde047', soft: 'rgba(250,204,21,0.24)', accent: '#fb923c', spark: '#ffffff', title: 'فنری' },
     5: { glow: 'rgba(250,204,21,0.56)', ring: '#facc15', soft: 'rgba(132,169,80,0.34)', accent: '#65a30d', spark: '#fef08a', title: 'افسانه‌ای ۱/۱' },
+    6: { glow: 'rgba(251,146,60,0.58)', ring: '#fbbf24', soft: 'rgba(249,115,22,0.34)', accent: '#ef4444', spark: '#fef08a', title: 'اسطوره‌ای خورشیدی', cosmic: true },
+    7: { glow: 'rgba(34,211,238,0.56)', ring: '#38bdf8', soft: 'rgba(124,58,237,0.34)', accent: '#c084fc', spark: '#a5f3fc', title: 'اسطوره‌ای سحابی', cosmic: true },
+    8: { glow: 'rgba(96,165,250,0.56)', ring: '#7dd3fc', soft: 'rgba(56,189,248,0.30)', accent: '#facc15', spark: '#e0f2fe', title: 'کیهانی مدار ۷', cosmic: true },
   };
 
   // Handcrafted AAA 16×16 pixel-art sprite matrices for all 4 Mr. Abadi Prize Pets!
@@ -658,15 +663,117 @@
         '......OO..OO......',
       ],
     },
+    6: { // Mythic Solar Phoenix — blazing crown plumes, ruby wings, golden sun-core breast!
+      w: 18, h: 18,
+      pal: {
+        O: '#3b0d06', // warm crimson-obsidian outline
+        m: '#991b1b', // deep ember shadow
+        r: '#dc2626', // rich ruby plumage
+        o: '#f97316', // blazing solar orange
+        g: '#facc15', // molten gold
+        y: '#fef08a', // bright sunbeam gold
+        w: '#fffbeb', // incandescent core
+        c: '#fb923c', // warm amber highlight
+      },
+      rows: [
+        '....OyO.OO.OyO....',
+        '....OgOOggOOgO....',
+        '.O...OoggggoO...O.',
+        'OyO..Ooyyyyoo..OyO',
+        'OroO.OoggggoO.OorO',
+        'OcroOOgOggOgOOorcO',
+        'OoroogogggogogoroO',
+        'OmroogogggogogormO',
+        '.OmoogggwwgggoomO.',
+        '..OrogogggogogorO.',
+        '..OmrooggggoormO..',
+        '...OmooggggoomO...',
+        '....OmooooooomO...',
+        '....OmmO..OmmO....',
+        '....OrO....OrO....',
+        '...OgO......OgO...',
+        '....O........O....',
+        '..................',
+      ],
+    },
+    7: { // Mythic Nebula Dragon — royal violet scales, cyan crescent horns, starry wings!
+      w: 18, h: 18,
+      pal: {
+        O: '#140b2e', // deep cosmic indigo outline
+        d: '#4c1d95', // shadow royal violet
+        v: '#7c3aed', // vibrant nebula amethyst
+        p: '#c084fc', // pastel orchid highlight
+        c: '#22d3ee', // electric nebula cyan
+        b: '#0284c7', // astral teal
+        s: '#e0f2fe', // starlight specular
+        g: '#fde047', // golden astral core
+        m: '#f472b6', // cosmic magenta shimmer
+      },
+      rows: [
+        '..OO..........OO..',
+        '.OcO...OOOO...OcO.',
+        '.ObO..OvpvvO..ObO.',
+        '..OcOOvvppvvOOcO..',
+        '...OvvppppppvvO...',
+        '.OOOvppvvppvvvOOO.',
+        'OcbOvvpvvppvppObcO',
+        'OcbOvvsvvvvsvvObcO',
+        'OdbOvmvvvvvvmdObdO',
+        '.OO.OdvcccvvdO.OO.',
+        '...OdvvcssccvdO...',
+        '..OdvvvccgcvvvdO..',
+        '..OdvdvccccvdvdO..',
+        '...OOdvvvvvvdOO...',
+        '....OdOO..OOdO....',
+        '....OO......OO....',
+        '..................',
+        '..................',
+      ],
+    },
+    8: { // Cosmic Mini Astronaut — pearl space helmet, sapphire glossy visor, zero-G jetpack!
+      w: 18, h: 18,
+      pal: {
+        O: '#0f172a', // deep space outline
+        w: '#f8fafc', // pearl-white helmet/suit
+        s: '#cbd5e1', // cool silver armor shadow
+        d: '#64748b', // slate joints
+        v: '#1e3a5f', // deep sapphire visor
+        b: '#38bdf8', // bright cyan reflection & LED
+        k: '#0284c7', // azure suit stripe
+        g: '#facc15', // gold antenna & visor trim
+        y: '#fef08a', // bright specular
+        r: '#f43f5e', // coral heart telemetry LED
+      },
+      rows: [
+        '........OgO.......',
+        '........OsO.......',
+        '.....OOwwwwOO.....',
+        '...OOwwsssswwOO...',
+        '..OwwOggggggOwwO..',
+        '..OwOgvvvvvvgOwO..',
+        '..OwOgvvbvvvgOwO..',
+        '..OsOgvvvvvvgOsO..',
+        '..OwsOggggggOswO..',
+        '...OOwwsssswwOO...',
+        '..OdwOwwkkwwOwdO..',
+        '..OdwOwsbbrwOwdO..',
+        '.OswsOwwsswwOswsO.',
+        '.Ods.OwdOOdwO.sdO.',
+        '..O..OwO..OwO..O..',
+        '.....OdO..OdO.....',
+        '.....OO....OO.....',
+        '..................',
+      ],
+    },
   };
 
   /**
    * Draw AAA pixel-art pet anchored by bottom-center (cx, by) — or legacy top-left offset if opts.legacyAnchor
    */
   function drawPet(ctx, x, y, petId, frame = 0, opts = {}) {
-    const id = Math.max(1, Math.min(5, Number(petId) || 1));
-    const sp = PET_SPRITES[id];
-    const th = PET_THEMES[id];
+    const id = Math.max(1, Math.min(PETS.length - 1, Number(petId) || 1));
+    const sp = PET_SPRITES[id] || PET_SPRITES[1];
+    const th = PET_THEMES[id] || PET_THEMES[1];
     const blink = (frame + id * 11) % 26 === 0 || (frame + id * 11) % 26 === 1;
     const happyBeat = (frame + id * 7) % 20;
 
@@ -684,8 +791,11 @@
       // Owl: serene levitating breath
       bobY = Math.floor(frame / 7) % 2 === 0 ? 0 : -1;
     } else if (id === 5) {
-      // «چ.خ» Defense-Teacher Owl: proud military chest-puff cadence!
+      // «ج.خ» Defense-Teacher Owl: proud military chest-puff cadence!
       bobY = Math.floor(frame / 9) % 2 === 0 ? 0 : -1;
+    } else if (id === 6 || id === 7 || id === 8) {
+      // Cosmic Mythic Pets: majestic zero-G / hovering glide!
+      bobY = Math.round(Math.sin(frame * (id === 8 ? 0.28 : 0.34)) * 1.4) - 1;
     } else {
       // Cat: calm breathing loaf
       bobY = Math.floor(frame / 8) % 2 === 0 ? 0 : -1;
@@ -700,15 +810,40 @@
     const groundY = opts.centered ? y : y;
     const groundCx = ox + Math.round(spW / 2);
     if (opts.aura !== false) {
-      drawGlow(ctx, groundCx, groundY - 4, opts.bigAura ? 15 : (id === 5 ? 12 : 9), th.soft);
+      drawGlow(ctx, groundCx, groundY - 4, opts.bigAura ? 16 : (id >= 5 ? 13 : 9), th.soft);
     }
-    px(ctx, groundCx - (id === 5 ? 7 : 6), groundY - 1, id === 5 ? 14 : 12, 2, 'rgba(0,0,0,0.38)');
-    if (opts.haloRing || id === 5) {
+    px(ctx, groundCx - (id >= 5 ? 7 : 6), groundY - 1, id >= 5 ? 14 : 12, 2, 'rgba(0,0,0,0.38)');
+    if (opts.haloRing || id >= 5) {
       px(ctx, groundCx - 7, groundY - 1, 14, 1, id === 5 ? '#facc15' : th.ring);
     }
 
     // 1. Animated behind-body tails / scarf tails / legendary cape BEFORE sprite!
-    if (id === 5) {
+    if (id === 6) {
+      // Solar Phoenix: blazing twin golden-crimson flame tail ribbons!
+      const sw = Math.round(Math.sin(frame * 0.45) * 1.2);
+      px(ctx, ox + 1, oy + 12 + (sw > 0 ? 1 : 0), 2, 3, '#dc2626');
+      px(ctx, ox + 2, oy + 13, 1, 2, '#facc15');
+      px(ctx, ox + 15, oy + 12 - (sw > 0 ? 1 : 0), 2, 3, '#dc2626');
+      px(ctx, ox + 15, oy + 13, 1, 2, '#facc15');
+    } else if (id === 7) {
+      // Nebula Dragon: curving stardust tail with glowing cyan tip!
+      const tw = frame % 8 < 4 ? 0 : -1;
+      px(ctx, ox + 14, oy + 11, 2, 2, '#4c1d95');
+      px(ctx, ox + 16, oy + 10 + tw, 2, 2, '#7c3aed');
+      px(ctx, ox + 17, oy + 9 + tw, 1, 1, '#22d3ee');
+      if (frame % 6 < 3) px(ctx, ox + 17, oy + 8 + tw, 1, 1, '#fef08a');
+    } else if (id === 8) {
+      // Mini Astronaut: sleek slate jetpack side fins & flickering blue zero-G thrusters!
+      px(ctx, ox + 1, oy + 11, 1, 4, '#334155');
+      px(ctx, ox + 16, oy + 11, 1, 4, '#334155');
+      const jet = frame % 4 < 2 ? 2 : 1;
+      px(ctx, ox + 5, oy + 17, 2, jet, '#38bdf8');
+      px(ctx, ox + 11, oy + 17, 2, jet, '#38bdf8');
+      if (jet === 2) {
+        px(ctx, ox + 5, oy + 17, 1, 1, '#e0f2fe');
+        px(ctx, ox + 11, oy + 17, 1, 1, '#e0f2fe');
+      }
+    } else if (id === 5) {
       // Subtle heroic olive-gold cape/tail feathers fluttering proudly behind «چ.خ»!
       const sw = frame % 8 < 4 ? 0 : 1;
       px(ctx, ox + 1, oy + 12, 2, 4, '#25331a');
@@ -902,6 +1037,83 @@
         px(ctx, ox + 14, oy + 0 + (frame % 4 < 2 ? -1 : 0), 1, 1, '#ffffff');
         if (happyBeat < 7) px(ctx, ox + 9, sy - 1, 1, 1, '#ffffff');
       }
+    } else if (id === 6) {
+      // Solar Phoenix animated details: fierce glowing eyes, beak glint, pulsing sun-core & rising embers!
+      if (!blink) {
+        px(ctx, ox + 6, oy + 6, 2, 2, '#fffbeb');
+        px(ctx, ox + 10, oy + 6, 2, 2, '#fffbeb');
+        px(ctx, ox + 7, oy + 7, 1, 1, '#dc2626');
+        px(ctx, ox + 10, oy + 7, 1, 1, '#dc2626');
+        px(ctx, ox + 6, oy + 6, 1, 1, '#ffffff');
+        px(ctx, ox + 11, oy + 6, 1, 1, '#ffffff');
+      } else {
+        px(ctx, ox + 6, oy + 7, 2, 1, '#991b1b');
+        px(ctx, ox + 10, oy + 7, 2, 1, '#991b1b');
+      }
+      // Golden pointed beak + chest sun-diamond pulse
+      px(ctx, ox + 8, oy + 8, 2, 1, '#fef08a');
+      px(ctx, ox + 8, oy + 9, 2, 1, '#f59e0b');
+      if (frame % 8 < 4) px(ctx, ox + 8, oy + 9, 2, 1, '#fffbeb');
+      // Subtle animated wing-flare embers
+      const wf = frame % 10 < 5 ? -1 : 0;
+      if (wf < 0) {
+        px(ctx, ox - 1, oy + 5, 1, 2, '#fb923c');
+        px(ctx, ox + 18, oy + 5, 1, 2, '#fb923c');
+      }
+      if (opts.royalSpark !== false) {
+        const ey = oy - 1 - (frame % 6);
+        px(ctx, ox + 1 + (frame % 3), ey + 4, 1, 1, '#fef08a');
+        px(ctx, ox + 16 - (frame % 2), ey + 2, 1, 1, '#fb923c');
+        if (happyBeat < 8) px(ctx, ox + 8, oy - 1, 2, 1, '#fef08a');
+      }
+    } else if (id === 7) {
+      // Nebula Dragon animated details: starlight eyes, glowing cyan horn glints, orbiting astral dust!
+      if (!blink) {
+        px(ctx, ox + 6, oy + 5, 2, 2, '#e0f2fe');
+        px(ctx, ox + 10, oy + 5, 2, 2, '#e0f2fe');
+        px(ctx, ox + 7, oy + 6, 1, 1, '#4c1d95');
+        px(ctx, ox + 10, oy + 6, 1, 1, '#4c1d95');
+        px(ctx, ox + 6, oy + 5, 1, 1, '#ffffff');
+        px(ctx, ox + 11, oy + 5, 1, 1, '#22d3ee');
+      } else {
+        px(ctx, ox + 6, oy + 6, 2, 1, '#4c1d95');
+        px(ctx, ox + 10, oy + 6, 2, 1, '#4c1d95');
+      }
+      // Glowing belly star pulse
+      if (frame % 10 < 5) px(ctx, ox + 9, oy + 11, 1, 1, '#fef08a');
+      // Subtle wingbeat lift
+      if (frame % 12 < 4) {
+        px(ctx, ox - 1, oy + 6, 1, 2, '#22d3ee');
+        px(ctx, ox + 18, oy + 6, 1, 2, '#22d3ee');
+      }
+      if (opts.royalSpark !== false) {
+        const sy = oy + 1 - (Math.floor(frame / 4) % 3);
+        px(ctx, ox + 3, sy, 1, 1, '#22d3ee');
+        px(ctx, ox + 14, sy + 1, 1, 1, '#c084fc');
+        if (happyBeat < 6) px(ctx, ox + 9, oy - 1, 1, 1, '#ffffff');
+      }
+    } else if (id === 8) {
+      // Mini Astronaut animated details: sweeping curved visor reflection, blinking LEDs & antenna beacon!
+      const sweep = frame % 18;
+      if (sweep < 5) {
+        px(ctx, ox + 6 + sweep, oy + 5, 1, 3, '#7dd3fc');
+        px(ctx, ox + 6 + sweep, oy + 5, 1, 1, '#ffffff');
+      } else {
+        // Subtle twin glossy visor eyes/reflections
+        px(ctx, ox + 7, oy + 6, 1, 1, '#e0f2fe');
+        px(ctx, ox + 11, oy + 6, 1, 1, '#38bdf8');
+      }
+      // Chest telemetry blinking coral/cyan status LEDs
+      px(ctx, ox + 9, oy + 11, 1, 1, frame % 8 < 4 ? '#f43f5e' : '#38bdf8');
+      // Gold antenna pulsing star beacon
+      if (frame % 10 < 5) px(ctx, ox + 8, oy - 1, 1, 1, '#fef08a');
+      if (opts.royalSpark !== false) {
+        // Orbiting micro-star around helmet!
+        const ang = frame * 0.45;
+        const sx = Math.round(ox + 9 + Math.cos(ang) * 9);
+        const sy = Math.round(oy + 5 + Math.sin(ang) * 3);
+        px(ctx, sx, sy, 1, 1, frame % 6 < 3 ? '#fef08a' : '#7dd3fc');
+      }
     }
   }
 
@@ -1016,6 +1228,7 @@
     const isVarsity = a.outfitStyle === 3;
     const isCoat = a.outfitStyle === 4;
     const isOvershirt = a.outfitStyle === 5;
+    const isSpacesuit = a.outfitStyle === 6;
 
     // Hoodie bunched hood behind neck
     if (isHoodie) {
@@ -1096,6 +1309,21 @@
       px(ctx, x + 7, y + 13, 2, 1, '#fbbf24');
       px(ctx, x + 3, y + 10, 2, 8, outfit); px(ctx, x + 11, y + 10, 2, 8, outfit);
       px(ctx, x + 3, y + 13, 2, 1, outfitHi); px(ctx, x + 11, y + 13, 2, 1, outfitHi);
+    } else if (isSpacesuit) {
+      // Cosmic Orbit Day-7 Astronaut Suit: pearl-silver plating, golden neck ring, glowing chest telemetry!
+      px(ctx, x + 3, y + 10, 10, 8, '#e2e8f0');
+      px(ctx, x + 3, y + 10, 10, 1, '#f8fafc');
+      px(ctx, x + 2, y + 11, 1, 5, '#cbd5e1'); px(ctx, x + 13, y + 11, 1, 5, '#cbd5e1');
+      px(ctx, x + 2, y + 12, 1, 1, '#0284c7'); px(ctx, x + 13, y + 12, 1, 1, '#0284c7');
+      px(ctx, x + 4, y + 10, 8, 1, '#fbbf24'); // golden helmet collar seal
+      // Chest control pack + blinking cyan/coral status LEDs
+      px(ctx, x + 5, y + 12, 6, 4, '#334155');
+      px(ctx, x + 6, y + 13, 2, 1, t % 10 < 5 ? '#22d3ee' : '#38bdf8');
+      px(ctx, x + 9, y + 13, 1, 1, t % 8 < 4 ? '#f43f5e' : '#fbbf24');
+      px(ctx, x + 6, y + 15, 4, 1, '#64748b');
+      // Metallic waist utility belt
+      px(ctx, x + 3, y + 16, 10, 1, '#475569');
+      px(ctx, x + 7, y + 16, 2, 1, '#fde047');
     }
 
     // Neck connecting head cleanly to shoulders
@@ -1300,6 +1528,36 @@
       px(ctx, x + 3, y - 2, 6, 1, lighten(outfit, 0.25));
       px(ctx, x + 11, y - 1, 4, 2, '#f8fafc'); // backwards visor rim
       px(ctx, x + 6, y - 4, 2, 1, '#fde047');
+    } else if (a.accessory === 11) { // Cosmic #1 Orbit Prize: Mini Saturn Ring Crown!
+      const bobR = Math.floor(t / 6) % 2;
+      const ry = y - 5 - bobR;
+      px(ctx, x + 1, ry + 1, 14, 1, '#d97706');
+      px(ctx, x + 2, ry, 12, 1, '#fde047');
+      px(ctx, x + 5, ry - 1, 6, 1, '#fbbf24');
+      // Tiny orbiting ringed planet jewel on left/right!
+      const orbX = Math.round(x + 8 + Math.cos(t * 0.28) * 7);
+      px(ctx, orbX, ry - 1, 2, 2, '#38bdf8');
+      px(ctx, orbX, ry - 1, 1, 1, '#fef08a');
+      if (t % 8 < 4) px(ctx, x + 3, ry - 2, 1, 1, '#ffffff');
+    } else if (a.accessory === 12) { // Silver Meteor Crown!
+      px(ctx, x + 3, y - 5, 10, 3, '#1e293b');
+      px(ctx, x + 4, y - 4, 1, 2, '#cbd5e1');
+      px(ctx, x + 7, y - 6, 2, 4, '#e2e8f0');
+      px(ctx, x + 11, y - 4, 1, 2, '#cbd5e1');
+      px(ctx, x + 5, y - 3, 6, 1, '#38bdf8');
+      px(ctx, x + 7, y - 4, 2, 1, '#7dd3fc');
+      if (t % 10 < 4) px(ctx, x + 8, y - 7, 1, 1, '#ffffff');
+    } else if (a.accessory === 13) { // Animated Aurora Halo!
+      const shift = Math.floor(t / 4) % 3;
+      const cols = ['#22d3ee', '#34d399', '#a78bfa'];
+      for (let i = 0; i < 10; i++) {
+        const wy = y - 5 + (Math.round(Math.sin(t * 0.35 + i * 0.7)) > 0 ? -1 : 0);
+        px(ctx, x + 3 + i, wy, 1, 1, cols[(i + shift) % 3]);
+      }
+      if (t % 8 < 3) {
+        px(ctx, x + 4, y - 7, 1, 1, '#a5f3fc');
+        px(ctx, x + 11, y - 7, 1, 1, '#c4b5fd');
+      }
     }
 
     // Companion Pet
@@ -1309,7 +1567,7 @@
 
     // Sparkling #1 King Crown (floats cleanly above any hat/ears!)
     if (opts.isKing) {
-      const cy = y - (a.accessory === 3 || a.accessory === 4 || a.accessory === 8 || a.hairStyle === 5 ? 9 : 7);
+      const cy = y - ([3, 4, 8, 11, 12, 13].includes(a.accessory) || a.hairStyle === 5 ? 9 : 7);
       px(ctx, x + 4, cy + 1, 8, 4, '#451a03');
       px(ctx, x + 5, cy + 2, 6, 2, '#f59e0b');
       px(ctx, x + 5, cy, 1, 2, '#fde047'); px(ctx, x + 7, cy - 1, 2, 3, '#fde047'); px(ctx, x + 10, cy, 1, 2, '#fde047');
@@ -3666,30 +3924,32 @@
     const W = canvas.width, H = canvas.height;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
-    const id = Math.max(1, Math.min(5, Number(petId) || 1));
-    const th = PET_THEMES[id];
+    const id = Math.max(1, Math.min(PETS.length - 1, Number(petId) || 1));
+    const th = PET_THEMES[id] || PET_THEMES[1];
+    const isLarge = id >= 5;
+    const isCosmic = Boolean(th.cosmic);
     const off = document.createElement('canvas');
-    off.width = id === 5 ? 30 : 28; off.height = id === 5 ? 30 : 28;
+    off.width = isLarge ? 30 : 28; off.height = isLarge ? 30 : 28;
     const ox = off.getContext('2d');
     ox.imageSmoothingEnabled = false;
     const f = frame != null ? frame : Math.floor(Date.now() / 160);
-    const cx = id === 5 ? 15 : 14;
-    const cy = id === 5 ? 16 : 15;
+    const cx = isLarge ? 15 : 14;
+    const cy = isLarge ? 16 : 15;
 
     // Rich themed radiant aura behind the prize pet
-    drawGlow(ox, cx, cy, id === 5 ? 15 : 13, th.glow);
+    drawGlow(ox, cx, cy, isLarge ? 15 : 13, th.glow);
     if (opts.pedestal !== false) {
-      // Royal crimson & gold velvet exhibition cushion (extra mythic gold trim for 1/1 «چ.خ»!)
-      const py = id === 5 ? 23 : 21;
+      // Royal velvet exhibition cushion (cosmic obsidian-gold/cyan for Space Season pets!)
+      const py = isLarge ? 23 : 21;
       px(ox, cx - 8, py + 2, 16, 4, 'rgba(0,0,0,0.35)');
-      px(ox, cx - 8, py, 16, 4, '#451a03');
-      px(ox, cx - 7, py + 1, 14, 2, id === 5 ? '#365314' : '#9f1239');
-      px(ox, cx - 7, py, 14, 1, '#fbbf24');
-      px(ox, cx - 6, py + 1, 12, 1, id === 5 ? '#4d7c0f' : '#e11d48');
-      px(ox, cx - 9, py + 1, 1, 2, '#fde047');
-      px(ox, cx + 8, py + 1, 1, 2, '#fde047');
+      px(ox, cx - 8, py, 16, 4, isCosmic ? '#0f172a' : '#451a03');
+      px(ox, cx - 7, py + 1, 14, 2, isCosmic ? (id === 6 ? '#7c2d12' : id === 7 ? '#2e1065' : '#0c4a6e') : (id === 5 ? '#365314' : '#9f1239'));
+      px(ox, cx - 7, py, 14, 1, isCosmic ? th.ring : '#fbbf24');
+      px(ox, cx - 6, py + 1, 12, 1, isCosmic ? th.accent : (id === 5 ? '#4d7c0f' : '#e11d48'));
+      px(ox, cx - 9, py + 1, 1, 2, isCosmic ? th.spark : '#fde047');
+      px(ox, cx + 8, py + 1, 1, 2, isCosmic ? th.spark : '#fde047');
     }
-    drawPet(ox, cx, opts.pedestal === false ? (id === 5 ? 26 : 24) : (id === 5 ? 23 : 21), id, f, { centered: true, aura: false, royalSpark: true });
+    drawPet(ox, cx, opts.pedestal === false ? (isLarge ? 26 : 24) : (isLarge ? 23 : 21), id, f, { centered: true, aura: false, royalSpark: true });
     // Orbiting ambient star sparkles
     const sp = f % 14;
     if (sp < 8) {
@@ -5291,6 +5551,31 @@
 
       // 1. Sky, stars, clouds
       ctx.drawImage(sc.sky, 0, 0);
+      // Subtle faction-lead cosmic aurora ribbon across sky!
+      const cLead = o.cosmosLead === 'solar' || o.cosmosLead === 'lunar' ? o.cosmosLead : '';
+      if (cLead && !OVERCAST[weather]) {
+        const strength = tod === 'night' ? 0.36 : tod === 'sunset' ? 0.22 : tod === 'morning' ? 0.11 : 0.08;
+        const palRgb = cLead === 'solar'
+          ? ['253,224,71', '251,146,60', '244,63,94']
+          : ['34,211,238', '129,140,248', '192,132,252'];
+        const celX = CEL_X[parkId];
+        for (let x = 0; x < VW; x += 2) {
+          const w1 = Math.sin(x * 0.017 + f * 0.045) * 6 + Math.sin(x * 0.041 - f * 0.025) * 3;
+          const baseY = 18 + w1;
+          const moonDist = Math.abs(x - celX);
+          const moonFade = moonDist < 18 ? 0.18 + 0.82 * (moonDist / 18) : 1;
+          for (let dy = -9; dy <= 9; dy += 2) {
+            const yy = Math.round(baseY + dy);
+            if (yy < 1 || yy > 46) continue;
+            const norm = 1 - Math.abs(dy) / 10;
+            const dither = BAYER4[yy & 3][x & 3] / 16;
+            if (norm < dither * 0.45) continue;
+            const band = dy < -3 ? palRgb[0] : (dy < 3 ? palRgb[1] : palRgb[2]);
+            ctx.fillStyle = `rgba(${band},${(strength * moonFade * norm * norm).toFixed(3)})`;
+            ctx.fillRect(x, yy, 2, 2);
+          }
+        }
+      }
       if (pal.star && !OVERCAST[weather]) {
         for (const s of pick(o.stars, DEF.stars)) {
           if (tod === 'sunset' && (s.y > 26 || !s.big)) continue;
@@ -5484,6 +5769,7 @@
       this.seedStage = 0;
       this.waterDrops = 0;
       this.hasBroadcast = false;
+      this.cosmosLead = '';
       this.lastEmittedWeather = '';
       this.mapCache = {};
       this.onSelectUser = opts.onSelectUser || (() => {});
@@ -5638,6 +5924,7 @@
       }
       if (typeof next.waterDrops === 'number') this.waterDrops = Math.max(0, Math.floor(next.waterDrops));
       if (typeof next.hasBroadcast === 'boolean') this.hasBroadcast = next.hasBroadcast;
+      if (next.cosmosLead !== undefined) this.cosmosLead = (next.cosmosLead === 'solar' || next.cosmosLead === 'lunar') ? next.cosmosLead : '';
       this.renderOnce();
     }
 
@@ -6068,7 +6355,7 @@
       renderMapBackground(ctx, {
         parkId: this.parkId, tod, pal, frame: f, weather: effWeather, sway,
         stars: this.stars, smoke: this.smoke, hoveredProp: this.hoveredProp,
-        hasBroadcast: this.hasBroadcast, cache: this.mapCache,
+        hasBroadcast: this.hasBroadcast, cosmosLead: this.cosmosLead, cache: this.mapCache,
       });
       // 6. Seats, Outlined Characters & Desks (back-to-front y-order!)
       const { placed } = this._assignSeats(seats);
@@ -6147,7 +6434,7 @@
           });
         }
         drawDesk(ctx, seat.x, seat.y, { pal, empty: false, rank: user.rank || 0, isStudying: Boolean(user.isStudying), isMe: Boolean(user.isMe), goalPct: this.goalPct, frame: f, avatarSkin: isMatinHero ? '' : SKINS[clampAvatar(resolvedAvatar, userAllowPet).skin] });
-        const safeUserAvatar = clampAvatar(resolvedAvatar, userAllowPet);
+        const safeUserAvatar = clampAvatar(resolvedAvatar, userAllowPet, user.avatarUnlocks || null);
         if (safeUserAvatar.pet > 0) {
           drawPet(ctx, seat.x - 23, seat.y + 3, safeUserAvatar.pet, f, { centered: true, haloRing: true, royalSpark: true });
         }

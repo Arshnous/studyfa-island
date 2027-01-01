@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Studyfa Island — by Arshnous</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="cosmos.css" />
 </head>
 <body>
   <div class="stage" id="stage">
@@ -384,8 +385,19 @@
                 <span class="syl-rem-go" id="sylRemBtn">ادامه ←</span>
               </button>
 
-              <!-- Separate Always-Visible Event Cards (Pet Cup & Wolf Cut NEVER merged!) -->
+              <!-- Separate Always-Visible Event Cards (Cosmic War + Pet Cup & Wolf Cut NEVER merged!) -->
               <div class="bento-events-stack" id="bentoEventsStack">
+                <button id="cosmosEventBanner" class="cosmos-banner" type="button" hidden>
+                  <img class="cosmos-banner-orb" src="assets/cosmos/eclipse_core.webp" alt="" aria-hidden="true" />
+                  <div class="cb-copy">
+                    <div class="cb-title-row">
+                      <strong id="cosBannerTitle">نبرد کهکشانی و مدار ۱۴۰۵</strong>
+                      <span class="cos-banner-clock" id="cosBannerClock">—</span>
+                    </div>
+                    <span class="cb-meta" id="cosBannerMeta">ویژه کلاس آقای ابدی — جناحتو انتخاب کن و ۷ سیاره رو فتح کن!</span>
+                  </div>
+                  <span class="cos-banner-cta" id="cosBannerCta">ورود ←</span>
+                </button>
                 <button id="chkhEventBanner" class="chkh-banner" type="button" hidden>
                   <canvas id="chkhBannerCv" width="56" height="56" class="chkh-banner-cv" aria-hidden="true"></canvas>
                   <div class="cb-copy">
@@ -1273,6 +1285,8 @@
               <button class="theme-opt" data-pick-theme="rose" type="button"><span class="sw rs"></span>Sakura</button>
               <button class="theme-opt" data-pick-theme="noir" type="button"><span class="sw nr"></span>Noir</button>
               <button class="theme-opt" data-pick-theme="tmnt" type="button"><span class="sw tm"></span>TMNT</button>
+              <button class="theme-opt is-locked" data-pick-theme="cosmos-winter" data-cosmos-theme="cosmos-winter" type="button"><span class="sw cw"></span>🔒 کیهان زمستانی</button>
+              <button class="theme-opt is-locked" data-pick-theme="cosmos-nebula" data-cosmos-theme="cosmos-nebula" type="button"><span class="sw cn"></span>🔒 سحابی کیهانی</button>
             </div>
             <label class="sw-row"><span>تغییر خودکار تم روز و شب</span><input id="optAutoTheme" type="checkbox" /></label>
             <div class="auto-theme-row" id="autoThemePickers" hidden>
@@ -1793,12 +1807,18 @@
     </div>
   </div>
 
+  <!-- Abadi-Only Cosmic Mega-Season Arena Modal -->
+  <div id="cosmosModal" class="cos-modal-backdrop" role="dialog" aria-modal="true" aria-label="نبرد کهکشانی و مدار ۱۴۰۵" hidden>
+    <div class="cos-modal-shell" id="cosmosHost"></div>
+  </div>
+
   <script src="soundscapes.js"></script>
   <script src="abadi-matin-dialogues.js"></script>
   <script src="mobin-dialogues.js"></script>
   <script src="park.js"></script>
   <script src="calendar.js"></script>
   <script src="syllabus.js"></script>
+  <script src="cosmos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

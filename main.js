@@ -100,7 +100,11 @@ let socialCache = {
   groupSyncedAt: 0,
   parkSyncedAt: 0,
   lastSocialSyncAt: 0,
+  lastLiveTimerSnap: null, // { key, lessonNorm, timerSec, atMs, running } — persisted across midnight/restarts!
+  midnightCarry: null,     // { forKey, fromKey, lessonNorm, carrySec, maxCarrySec }
 };
+
+let lastTimerSnapSaveAt = 0;
 
 const TEHRAN_OFFSET_MS = 3.5 * 3600 * 1000; // Iran Standard Time (UTC+03:30, no DST since 2022)
 
@@ -164,7 +168,7 @@ let pendingFinishedSession = null; // { lesson, lessonNorm, seconds, finishedAt,
 
 function parseTimerClockSeconds(timerText) {
   const s = String(timerText || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
-  const m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  const m = s.match(/^(\d{1,3}):(\d{2}):(\d{2})$/);
   if (m) return parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10);
   const m2 = s.match(/^(\d{1,2}):(\d{2})$/);
   if (m2) return parseInt(m2[1], 10) * 60 + parseInt(m2[2], 10);
@@ -570,6 +574,7 @@ function defaultConfig() {
       wonPetId: 0, // Unlocked strictly for verified 7-day Abadi Pet Contest winner!
       wonPetSeason: '',
       lastSeenContestId: '',
+      cosmosFaction: '',
       shareFocusReport: false, // Strictly OPT-IN (OFF by default)!
       examTitle: 'کنکور',
       examDate: '',
@@ -801,7 +806,47 @@ function capLessonsMap(mapObj, maxTotalSec) {
   return clean;
 }
 
+function tehranMidnightMsForKey(dateKey) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return NaN;
+  return Date.parse(`${dateKey}T00:00:00+03:30`);
+}
+
+function buildMidnightCarryFromSnap(tk, prevSnap) {
+  if (!prevSnap || !prevSnap.key || prevSnap.key >= tk) return null;
+  const carrySec = Math.max(0, Math.floor(Number(prevSnap.timerSec) || 0));
+  if (carrySec <= 0) return null;
+  let maxCarrySec = carrySec;
+  if (prevSnap.running && Number(prevSnap.atMs) > 0) {
+    const midMs = tehranMidnightMsForKey(tk);
+    if (!Number.isNaN(midMs) && midMs > Number(prevSnap.atMs)) {
+      const gapSec = Math.max(0, Math.floor((midMs - Number(prevSnap.atMs)) / 1000));
+      maxCarrySec = carrySec + Math.min(gapSec, 7 * 86400);
+    }
+  }
+  return {
+    forKey: tk,
+    fromKey: prevSnap.key,
+    lessonNorm: String(prevSnap.lessonNorm || ''),
+    carrySec,
+    maxCarrySec,
+  };
+}
+
 function ensureTehranCacheFresh(tk) {
+  let dirty = false;
+  if (socialCache.lastLiveTimerSnap && socialCache.lastLiveTimerSnap.key && socialCache.lastLiveTimerSnap.key < tk) {
+    const nextCarry = buildMidnightCarryFromSnap(tk, socialCache.lastLiveTimerSnap);
+    if (nextCarry) {
+      socialCache.midnightCarry = nextCarry;
+      dirty = true;
+    }
+    socialCache.lastLiveTimerSnap = null;
+    dirty = true;
+  }
+  if (socialCache.midnightCarry && socialCache.midnightCarry.forKey !== tk) {
+    socialCache.midnightCarry = null;
+    dirty = true;
+  }
   if (socialCache.todayDateKey && socialCache.todayDateKey !== tk) {
     socialCache.todayDateKey = tk;
     socialCache.todaySeconds = 0;
@@ -810,6 +855,55 @@ function ensureTehranCacheFresh(tk) {
     socialCache.statsTodaySyncedAt = 0;
     pendingFinishedSession = null;
     activeSessionTrack = null;
+    dirty = true;
+  }
+  if (dirty) saveJson(cachePath(), socialCache);
+}
+
+function getMidnightCarrySeconds(key, liveNorm, rawLiveSec) {
+  const c = socialCache.midnightCarry;
+  if (!c || c.forKey !== key) return 0;
+  const lessonMismatch = Boolean(c.lessonNorm && liveNorm && c.lessonNorm !== liveNorm);
+  if (lessonMismatch || rawLiveSec + 30 < Number(c.carrySec || 0)) {
+    socialCache.midnightCarry = null;
+    saveJson(cachePath(), socialCache);
+    return 0;
+  }
+  const maxC = Math.max(Number(c.carrySec || 0), Number(c.maxCarrySec || 0));
+  if (maxC > Number(c.carrySec || 0) && rawLiveSec >= maxC - 120) {
+    return Math.min(rawLiveSec, maxC);
+  }
+  return Math.min(rawLiveSec, Number(c.carrySec || 0));
+}
+
+function syncLiveTimerPersist(tk, stateNow, nowMs = Date.now()) {
+  const active = Boolean(stateNow?.timerRunning || stateNow?.timerPaused);
+  if (!active) {
+    if (socialCache.lastLiveTimerSnap || socialCache.midnightCarry) {
+      socialCache.lastLiveTimerSnap = null;
+      socialCache.midnightCarry = null;
+      saveJson(cachePath(), socialCache);
+    }
+    return;
+  }
+  const rawSec = parseTimerClockSeconds(stateNow.timerText);
+  if (rawSec <= 0) return;
+  const lessonNorm = normLessonKey(isCleanLesson(stateNow.activeLesson) ? stateNow.activeLesson : '');
+  const running = Boolean(stateNow.timerRunning);
+  const prev = socialCache.lastLiveTimerSnap;
+  if (prev && prev.key && prev.key < tk) {
+    const nextCarry = buildMidnightCarryFromSnap(tk, prev);
+    if (nextCarry) socialCache.midnightCarry = nextCarry;
+  }
+  const c = socialCache.midnightCarry;
+  if (c && c.forKey === tk && ((c.lessonNorm && lessonNorm && c.lessonNorm !== lessonNorm) || rawSec + 30 < Number(c.carrySec || 0))) {
+    socialCache.midnightCarry = null;
+  }
+  const structuralChange = !prev || prev.key !== tk || prev.lessonNorm !== lessonNorm || prev.running !== running || rawSec + 30 < Number(prev.timerSec || 0);
+  socialCache.lastLiveTimerSnap = { key: tk, lessonNorm, timerSec: rawSec, atMs: nowMs, running };
+  if (structuralChange || nowMs - lastTimerSnapSaveAt >= 15000) {
+    lastTimerSnapSaveAt = nowMs;
+    saveJson(cachePath(), socialCache);
   }
 }
 
@@ -826,15 +920,23 @@ function lookupServerLessonSec(byLessonObj, lessonName) {
 }
 
 function computeUncountedLiveSession(key, serverTodaySec, maxSecToday, hasFreshServerStats) {
-  const liveActiveSec = (liveState.timerRunning || liveState.timerPaused)
-    ? Math.min(maxSecToday, parseTimerClockSeconds(liveState.timerText))
+  const rawLiveSec = (liveState.timerRunning || liveState.timerPaused)
+    ? parseTimerClockSeconds(liveState.timerText)
     : 0;
   const liveActiveLesson = isCleanLesson(liveState.activeLesson) ? String(liveState.activeLesson).trim() : '';
   const liveNorm = normLessonKey(liveActiveLesson);
 
-  if (liveActiveSec <= 0) {
+  if (rawLiveSec <= 0) {
     activeSessionTrack = null;
     return { uncountedSec: 0, liveActiveLesson, rawLiveSec: 0 };
+  }
+
+  // Subtract yesterday's pre-midnight portion BEFORE clamping to maxSecToday so overnight timers NEVER count 2 days on League/Counselor panel!
+  const carrySec = getMidnightCarrySeconds(key, liveNorm, rawLiveSec);
+  const liveActiveSec = Math.min(maxSecToday, Math.max(0, rawLiveSec - carrySec));
+  if (liveActiveSec <= 0) {
+    activeSessionTrack = null;
+    return { uncountedSec: 0, liveActiveLesson, rawLiveSec };
   }
 
   const serverLessonSec = hasFreshServerStats ? lookupServerLessonSec(socialCache.todayByLesson, liveActiveLesson) : 0;
@@ -1144,13 +1246,24 @@ function getStatsSummary() {
     else if (i > 0) break;
   }
 
+  const chkhSum = chkhSummary();
+  const tasksList = loadJson(tasksPath(), []);
+  const doneTasksToday = Array.isArray(tasksList)
+    ? tasksList.filter((t) => t && t.done).length
+    : 0;
+  const cosmosTaskBonus = Math.min(10, doneTasksToday * 5);
+  const cosmosSyllabusBonus = (Number(chkhSum.todayPoints) || 0) > 0 ? 15 : 0;
+  const cosmosCheerBonus = (socialCache.cosmosCheerDay === key ? Math.min(5, Number(socialCache.cosmosCheerPts) || 0) : 0);
+  const cosmosBonusToday = Math.min(30, cosmosTaskBonus + cosmosSyllabusBonus + cosmosCheerBonus);
+
   const out = {
     todayKey: key,
     totalSeconds: effectiveToday,
     localTodaySeconds: today.totalSeconds,
     wolfEventSeconds: Math.floor(Number(loadEventState().seconds) || 0),
-    chkhEventPoints: chkhSummary().points,
-    chkhEventSeconds: chkhSummary().activeSeconds,
+    chkhEventPoints: chkhSum.points,
+    chkhEventSeconds: chkhSum.activeSeconds,
+    cosmosBonusToday,
     byLesson: mergedByLesson,
     sessions: today.sessions,
     distractions: today.distractions || 0,
@@ -1490,6 +1603,9 @@ function handleIncomingState(next, source, opts = {}) {
     activeLesson: timerStillActive ? (finalCandLesson || finalPrevLesson) : '',
     needsVerification: Boolean(next.needsVerification),
   };
+  const liveTk = todayKey();
+  ensureTehranCacheFresh(liveTk);
+  syncLiveTimerPersist(liveTk, liveState, Date.now());
 
   // Presence / Math Verification Guard (100% honest — NEVER reads/solves/clicks/bypasses!)
   const cfg = loadConfig();
@@ -1900,6 +2016,13 @@ async function runCheerFriend(friendName, cheerTitle) {
         return { ok: false, status: 'cooldown', httpStatus: 429, message: `همین چند دقیقه پیش ${friendName} رو تشویق کردی؛ کمی بعد دوباره بزن` };
       }
       if (lastCheerHttp.status >= 200 && lastCheerHttp.status < 300) {
+        const dk = todayKey();
+        if (socialCache.cosmosCheerDay !== dk) {
+          socialCache.cosmosCheerDay = dk;
+          socialCache.cosmosCheerPts = 0;
+        }
+        socialCache.cosmosCheerPts = Math.min(5, (Number(socialCache.cosmosCheerPts) || 0) + 5);
+        saveJson(socialCachePath(), socialCache);
         return { ok: true, status: 'cheered', httpStatus: lastCheerHttp.status, message: `تشویق «${cheerTitle}» برای ${friendName} فرستاده شد! 🎉` };
       }
       if (lastCheerHttp.status >= 400) {
@@ -2037,6 +2160,8 @@ async function executeStudyfaAction(action, payload = {}) {
           pendingFinishedSession = null;
         }
         activeSessionTrack = null;
+        // Let syncLiveTimerPersist() clear lastLiveTimerSnap & midnightCarry once Studyfa confirms stop/reset/lesson change
+        // (avoids losing carry on a 1-frame stale snapshot right after clicking Finish!)
         recordStudySeconds(0, finLesson, true);
         setTimeout(() => {
           runBackgroundSocialSync(['app', 'statistics']).then(() => runCommunitySync(true)).catch(() => {});

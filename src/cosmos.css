@@ -1,0 +1,258 @@
+/* Cosmic Mega-Season CSS — Arcane/Sci-Fi Deep Space Arena + 2 Unlockable Themes */
+.cos-root {
+  position: relative; width: 100%; height: 100%; min-height: 540px;
+  border-radius: 24px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 25%, #161844 0%, #090b1d 55%, #04050f 100%);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+}
+.cos-root * { box-sizing: border-box; font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif; }
+.cos-root button { font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif; }
+.cos-root [hidden] { display: none !important; }
+.cos-bg-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.cos-inner { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; height: 100%; }
+
+.cos-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cos-kicker { display: inline-block; font-size: 9.2px; font-weight: 900; padding: 2px 9px; border-radius: 999px; background: linear-gradient(90deg, rgba(251,191,36,0.22), rgba(56,189,248,0.22)); color: #fde68a; border: 1px solid rgba(251,191,36,0.38); }
+.cos-brand h2 { margin: 3px 0 0; font-size: 16.5px; font-weight: 900; background: linear-gradient(90deg, #fde68a, #f8fafc 48%, #7dd3fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.cos-head-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.cos-tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); }
+.cos-tab { border: 0; background: transparent; color: #cbd5e1; font-size: 10px; font-weight: 800; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.cos-tab.active { background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #ffffff; box-shadow: 0 4px 14px rgba(56,189,248,0.36); }
+.cos-timer { font-size: 10px; font-weight: 900; padding: 5px 10px; border-radius: 999px; background: rgba(251,191,36,0.14); border: 1px solid rgba(251,191,36,0.38); color: #fde047; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cos-close { width: 30px; height: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07); color: #f8fafc; font-size: 17px; cursor: pointer; }
+
+/* Faction Picker */
+.cos-picker { display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: center; }
+.cos-pick-title { text-align: center; }
+.cos-pick-title strong { display: block; font-size: 15.5px; font-weight: 900; color: #f8fafc; }
+.cos-pick-title small { font-size: 10.6px; color: #cbd5e1; }
+.cos-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cos-faction-card {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center;
+  padding: 16px 14px 18px; border-radius: 22px; cursor: pointer; color: #f8fafc;
+  transition: transform 200ms cubic-bezier(0.22,1,0.36,1), box-shadow 200ms ease, border-color 200ms ease;
+}
+.cos-faction-card.is-solar {
+  background: radial-gradient(circle at 50% 24%, rgba(251,146,60,0.32), rgba(24,14,12,0.88) 72%);
+  border: 1.5px solid rgba(251,191,36,0.58);
+}
+.cos-faction-card.is-lunar {
+  background: radial-gradient(circle at 50% 24%, rgba(56,189,248,0.30), rgba(10,16,38,0.90) 72%);
+  border: 1.5px solid rgba(125,211,252,0.58);
+}
+.cos-faction-card:hover { transform: translateY(-5px) scale(1.015); }
+.cos-faction-card.is-solar:hover { box-shadow: 0 0 42px -6px rgba(251,146,60,0.65); }
+.cos-faction-card.is-lunar:hover { box-shadow: 0 0 42px -6px rgba(56,189,248,0.65); }
+.cos-pick-cv { width: 170px; height: 170px; pointer-events: none; }
+.cos-fc-tag { font-size: 9.2px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.10); color: #fde68a; }
+.cos-faction-card.is-lunar .cos-fc-tag { color: #bae6fd; }
+.cos-faction-card strong { font-size: 16px; font-weight: 900; }
+.cos-faction-card small { font-size: 10px; color: #cbd5e1; line-height: 1.55; max-width: 280px; }
+.cos-fc-btn { margin-top: 4px; padding: 9px 18px; border-radius: 999px; font-size: 11px; font-weight: 900; }
+.cos-faction-card.is-solar .cos-fc-btn { background: linear-gradient(135deg, #fbbf24, #f97316); color: #1c1917; }
+.cos-faction-card.is-lunar .cos-fc-btn { background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #ffffff; }
+
+.cos-pick-flash { position: absolute; inset: 0; z-index: 20; pointer-events: none; animation: cosFlash 900ms ease forwards; }
+.cos-pick-flash.solar { background: radial-gradient(circle, rgba(251,191,36,0.72), transparent 68%); }
+.cos-pick-flash.lunar { background: radial-gradient(circle, rgba(56,189,248,0.72), transparent 68%); }
+@keyframes cosFlash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+
+/* Live Tug-of-War Arena */
+.cos-view { display: flex; flex-direction: column; gap: 9px; flex: 1; min-height: 0; }
+.cos-win-banner { text-align: center; font-size: 10.6px; font-weight: 900; padding: 6px 14px; border-radius: 999px; align-self: center; }
+.cos-win-banner.solar { background: rgba(251,146,60,0.22); border: 1px solid rgba(251,191,36,0.5); color: #fde68a; }
+.cos-win-banner.lunar { background: rgba(56,189,248,0.22); border: 1px solid rgba(125,211,252,0.5); color: #bae6fd; }
+.cos-win-banner.eclipse { background: linear-gradient(90deg, rgba(251,146,60,0.3), rgba(139,92,246,0.35)); border: 1px solid #fde047; color: #ffffff; }
+.cos-win-banner.neutral, .cos-win-banner.ended { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; }
+
+.cos-arena {
+  position: relative; height: 248px; border-radius: 20px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: radial-gradient(circle at 50% 50%, rgba(124,58,237,0.18), rgba(6,8,22,0.56) 72%);
+  cursor: grab; user-select: none; touch-action: none;
+}
+.cos-arena-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cos-arena-labels { position: absolute; left: 16px; right: 16px; bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.cos-side-lbl { display: flex; flex-direction: column; gap: 1px; }
+.cos-side-lbl.is-lunar { text-align: left; }
+.cos-side-lbl strong { font-size: 11px; font-weight: 900; }
+.cos-side-lbl.is-solar b { font-size: 20px; font-weight: 900; color: #fde047; }
+.cos-side-lbl.is-lunar b { font-size: 20px; font-weight: 900; color: #7dd3fc; }
+.cos-side-lbl span { font-size: 9.2px; color: #cbd5e1; }
+.cos-core-lbl { text-align: center; padding: 3px 11px; border-radius: 999px; background: rgba(10,14,32,0.72); border: 1px solid rgba(255,255,255,0.18); }
+.cos-core-lbl small { display: block; font-size: 8px; color: #cbd5e1; }
+.cos-core-lbl b { font-size: 10.6px; font-weight: 900; color: #f8fafc; }
+.cos-tug-track { position: absolute; left: 16px; right: 16px; bottom: 8px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #8b5cf6); overflow: visible; }
+.cos-tug-solar { position: absolute; right: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(270deg, #fde047, #f97316); transition: width 400ms ease; }
+.cos-tug-spark { position: absolute; top: 50%; transform: translate(50%, -50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px #fde047, 0 0 24px #38bdf8; }
+
+.cos-war-bottom { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 9px; flex: 1; min-height: 0; }
+.cos-mini-board { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 15px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.cos-mb-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 9.8px; font-weight: 900; }
+.cos-mb-head small { font-size: 7.8px; color: #fde68a; font-weight: 700; }
+.cos-mb-list { display: flex; flex-direction: column; gap: 4px; }
+.cos-mb-row { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 9px; background: rgba(255,255,255,0.05); font-size: 9.8px; }
+.cos-mb-row .rk { font-weight: 900; width: 14px; }
+.cos-mb-row strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cos-mb-row b { color: #fde047; font-variant-numeric: tabular-nums; }
+.cos-mb-empty { font-size: 9.4px; color: #94a3b8; text-align: center; padding: 14px 4px; }
+.cos-rewards-strip { background: rgba(255,255,255,0.05); border: 1px solid rgba(251,191,36,0.28); border-radius: 15px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 5px; align-content: center; justify-content: center; text-align: center; }
+.cos-rw-pill { font-size: 9px; font-weight: 800; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; }
+.cos-rewards-strip small { width: 100%; font-size: 9.4px; font-weight: 800; color: #fde68a; margin-top: 3px; }
+
+/* 7-Planet Orbital Map */
+.cos-orbit-map {
+  position: relative; height: 274px; border-radius: 20px; overflow: hidden;
+  border: 1px solid rgba(125,211,252,0.22);
+  background: radial-gradient(ellipse at 50% 48%, rgba(56,189,248,0.12), rgba(5,7,20,0.68) 76%);
+}
+.cos-orbit-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cos-path-base { fill: none; stroke: rgba(148,163,184,0.34); stroke-width: 2.5; stroke-dasharray: 6 7; }
+.cos-path-lit { fill: none; stroke: #38bdf8; stroke-width: 3.5; filter: drop-shadow(0 0 8px rgba(56,189,248,0.85)); }
+.cos-pnode {
+  position: absolute; transform: translate(-50%, -50%); border: 0; background: transparent;
+  width: 78px; height: 78px; cursor: pointer; display: grid; place-items: center;
+  transition: transform 180ms ease;
+}
+.cos-pnode img { width: 100%; height: 100%; object-fit: contain; filter: grayscale(0.45) brightness(0.75); pointer-events: none; }
+.cos-pnode.unlocked img { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--p-col) 65%, transparent)); }
+.cos-pnode.selected img, .cos-pnode:hover img { transform: scale(1.16); filter: drop-shadow(0 0 20px var(--p-col)); }
+.cos-pnode span { position: absolute; bottom: -2px; padding: 1px 7px; border-radius: 999px; background: rgba(6,10,26,0.9); border: 1px solid var(--p-col); color: #f8fafc; font-size: 9px; font-weight: 900; }
+.cos-rocket-cv { position: absolute; width: 82px; height: 82px; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 8px 18px rgba(56,189,248,0.55)); }
+
+.cos-orbit-foot { display: grid; grid-template-columns: 1.5fr 0.72fr 1.1fr; gap: 9px; align-items: stretch; }
+.cos-stage-detail { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 15px; background: rgba(255,255,255,0.06); border: 1px solid rgba(125,211,252,0.25); }
+.cos-stage-detail img { width: 56px; height: 56px; object-fit: contain; flex-shrink: 0; }
+.cos-stage-detail > div { flex: 1; min-width: 0; }
+.cos-stage-detail strong { display: block; font-size: 12px; font-weight: 900; color: #fde68a; }
+.cos-stage-detail span { font-size: 9.8px; color: #cbd5e1; }
+.cos-warp-btn { border: 0; border-radius: 11px; padding: 8px 12px; cursor: pointer; background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #ffffff; font-size: 10px; font-weight: 900; white-space: nowrap; }
+.cos-shield-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 9px; border-radius: 15px; background: rgba(56,189,248,0.12); border: 1px solid rgba(125,211,252,0.36); }
+.cos-sh-badge { font-size: 8.6px; font-weight: 900; color: #7dd3fc; }
+.cos-shield-card strong { font-size: 13px; font-weight: 900; color: #f8fafc; }
+.cos-shield-card small { font-size: 8.4px; color: #cbd5e1; }
+
+/* Full-screen Warp Launch Cinematic (always opacity: 1 + click-to-skip!) */
+.cos-warp-stage { position: fixed; inset: 0; z-index: 9999; cursor: pointer; background: #050816; }
+.cos-warp-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cos-warp-hud { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); text-align: center; padding: 12px 28px; border-radius: 20px; background: rgba(6,10,28,0.88); border: 1px solid rgba(125,211,252,0.48); box-shadow: 0 14px 40px rgba(0,0,0,0.55); pointer-events: none; font-family: "Vazirmatn", sans-serif; direction: rtl; }
+.cos-inline-toast {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 9998;
+  padding: 8px 18px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  color: #fef3c7; background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.45); pointer-events: none; font-family: "Vazirmatn", sans-serif; direction: rtl;
+}
+.cos-inline-toast[hidden] { display: none !important; }
+.cos-warp-kicker { display: block; font-size: 10px; font-weight: 800; color: #bae6fd; }
+.cos-warp-hud strong { display: block; font-size: 17px; font-weight: 900; }
+.cos-warp-hud small { font-size: 8.8px; color: #94a3b8; }
+
+/* 2 NEW UNLOCKABLE REWARD THEMES (13 themes total!) */
+html[data-theme="cosmos-nebula"] {
+  color-scheme: dark;
+  --surface-a: #160c2e; --surface-b: #080414; --surface-pill-base: #0d071e;
+  --card: rgba(167, 139, 250, 0.08); --card-hover: rgba(167, 139, 250, 0.15);
+  --border: rgba(232, 121, 249, 0.28); --border-soft: rgba(125, 211, 252, 0.14); --rim: rgba(240, 171, 252, 0.26);
+  --text: #faf5ff; --muted: #d8b4fe; --dim: #9333ea;
+  --accent: #e879f9; --accent-deep: #7c3aed; --accent-bright: #38bdf8;
+  --accent-bg: rgba(232, 121, 249, 0.18); --accent-glow: rgba(56, 189, 248, 0.36);
+  --solid-bg: #38bdf8; --solid-text: #041526; --mic-text: #2e0738;
+  --gold: #fde047; --danger: #fb7185; --danger-bg: rgba(244,63,94,0.18); --option-bg: #120826;
+  --shadow: 0 36px 92px -14px rgba(4, 2, 18, 0.96), 0 0 40px -12px rgba(232, 121, 249, 0.34);
+}
+html[data-theme="cosmos-winter"] {
+  color-scheme: dark;
+  --surface-a: #0a192f; --surface-b: #030a18; --surface-pill-base: #061224;
+  --card: rgba(125, 211, 252, 0.075); --card-hover: rgba(125, 211, 252, 0.14);
+  --border: rgba(125, 211, 252, 0.26); --border-soft: rgba(186, 230, 253, 0.12); --rim: rgba(224, 242, 254, 0.24);
+  --text: #f0f9ff; --muted: #bae6fd; --dim: #38bdf8;
+  --accent: #7dd3fc; --accent-deep: #0284c7; --accent-bright: #e0f2fe;
+  --accent-bg: rgba(125, 211, 252, 0.16); --accent-glow: rgba(125, 211, 252, 0.34);
+  --solid-bg: #e0f2fe; --solid-text: #082f49; --mic-text: #082f49;
+  --gold: #fde047; --danger: #fda4af; --danger-bg: rgba(244,63,94,0.18); --option-bg: #071426;
+  --shadow: 0 36px 92px -14px rgba(1, 6, 18, 0.96), 0 0 38px -12px rgba(125, 211, 252, 0.30);
+}
+
+/* Swatches for Cosmic unlockable themes */
+.sw.cn { background: linear-gradient(135deg, #e879f9, #38bdf8); border: 1px solid rgba(240, 171, 252, 0.65); }
+.sw.cw { background: linear-gradient(135deg, #0ea5e9, #1e3a8a); border: 1px solid rgba(186, 230, 253, 0.65); }
+.theme-opt.is-locked { opacity: 0.62; border-style: dashed; }
+
+/* Abadi-Only Cosmic Mega-Season Entry Banner inside Tab 1 */
+.cosmos-banner {
+  position: relative; width: 100%; display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: 15px; cursor: pointer; text-align: right;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  background: radial-gradient(circle at 86% 20%, rgba(251, 146, 60, 0.24), transparent 52%),
+              radial-gradient(circle at 14% 80%, rgba(56, 189, 248, 0.24), transparent 54%),
+              linear-gradient(135deg, rgba(16, 19, 48, 0.94), rgba(9, 11, 29, 0.96));
+  border: 1.5px solid rgba(125, 211, 252, 0.42);
+  color: #f8fafc; overflow: hidden;
+  box-shadow: 0 10px 26px rgba(4, 6, 24, 0.36);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.cosmos-banner * { font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif; }
+.cosmos-banner:hover {
+  transform: translateY(-1px);
+  border-color: rgba(253, 224, 71, 0.62);
+  box-shadow: 0 14px 32px rgba(56, 189, 248, 0.22);
+}
+.cosmos-banner[hidden] { display: none !important; }
+.cosmos-banner-orb {
+  width: 44px; height: 44px; object-fit: contain; flex-shrink: 0;
+  filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.55));
+}
+.cosmos-banner .cb-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cosmos-banner .cb-title-row { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; color: #f8fafc !important; }
+.cosmos-banner strong,
+.bento-events-stack .cosmos-banner .cb-title-row strong,
+html[data-theme="christmas"] .bento-events-stack .cosmos-banner .cb-title-row strong {
+  font-size: 11px !important; font-weight: 900 !important; line-height: 1.25 !important;
+  color: #fef3c7 !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+}
+.cosmos-banner .cb-meta,
+.bento-events-stack .cosmos-banner .cb-meta,
+html[data-theme="christmas"] .bento-events-stack .cosmos-banner .cb-meta {
+  font-size: 9.2px !important; font-weight: 600 !important;
+  color: #e2e8f0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cos-banner-clock {
+  font-size: 8.6px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+  background: rgba(251, 191, 36, 0.20); border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde047; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
+}
+.cos-banner-cta {
+  flex-shrink: 0; font-size: 9.4px; font-weight: 900; padding: 6px 10px; border-radius: 9px;
+  background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #ffffff;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.34); white-space: nowrap;
+}
+.cosmos-banner.is-solar { border-color: rgba(251, 191, 36, 0.58); }
+.cosmos-banner.is-lunar { border-color: rgba(56, 189, 248, 0.58); }
+.cosmos-banner.is-ended { opacity: 0.90; }
+
+/* Full-screen Modal Backdrop hosting CosmosSeason Arena (always opacity: 1 + Escape-safe!) */
+.cos-modal-backdrop {
+  position: fixed; inset: 0; z-index: 9400;
+  display: flex; align-items: center; justify-content: center; padding: 14px;
+  background: rgba(3, 5, 16, 0.78); backdrop-filter: blur(8px);
+}
+.cos-modal-backdrop[hidden] { display: none !important; }
+.cos-modal-shell {
+  width: min(920px, calc(100vw - 24px)); height: min(590px, calc(100vh - 24px));
+  display: flex; flex-direction: column;
+}
+.cos-modal-shell > .cos-root { flex: 1; min-height: 0; }
+.cos-park-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  background: linear-gradient(135deg, rgba(251, 146, 60, 0.22), rgba(56, 189, 248, 0.24));
+  color: #fde68a; border-radius: 999px; padding: 4px 9px; font-size: 9.8px; font-weight: 800;
+  cursor: pointer;
+}
+.cos-park-btn[hidden] { display: none !important; }
+

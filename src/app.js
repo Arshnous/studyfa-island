@@ -585,9 +585,10 @@
   function hasBlockingOverlayOpen() {
     if (broadcastModalOpen) return true;
     if ($('broadcastModal') && !$('broadcastModal').hidden) return true;
+    if (cosmosModalOpen || ($('cosmosModal') && !$('cosmosModal').hidden)) return true;
     if ($('cmdPaletteOverlay') && !$('cmdPaletteOverlay').hidden) return true;
     if ($('lessonCtxMenu') && !$('lessonCtxMenu').hidden) return true;
-    if (document.querySelector('dialog[open], .syl-cine-stage')) return true;
+    if (document.querySelector('dialog[open], .syl-cine-stage, .cos-warp-stage')) return true;
     return false;
   }
   function setIgnoreMouseSafe(ignore) {
@@ -601,6 +602,9 @@
     broadcastPopTimer = null;
     if ($('broadcastModal')) $('broadcastModal').hidden = true;
     broadcastModalOpen = false;
+    if ($('cosmosModal')) $('cosmosModal').hidden = true;
+    cosmosModalOpen = false;
+    window.CosmosSeason?.stop?.();
     if ($('cmdPaletteOverlay')) $('cmdPaletteOverlay').hidden = true;
     if ($('lessonCtxMenu')) $('lessonCtxMenu').hidden = true;
     document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch { /* ignore */ } });
@@ -675,6 +679,23 @@
   }
 
   function showStatus(title, desc = '', tone = 'ok', ms = 3000, actionLabel = '', onAction = null, sticky = false, alertKind = '') {
+    // NEVER kick the user out of an active full-screen modal/dialog for a non-sticky toast (like rival alerts)!
+    if (!sticky && (cosmosModalOpen || broadcastModalOpen || Boolean(document.querySelector('dialog[open], .cos-warp-stage')))) {
+      if (cosmosModalOpen && $('cosmosHost')) {
+        let toast = $('cosInlineToast');
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.id = 'cosInlineToast';
+          toast.className = 'cos-inline-toast';
+          $('cosmosHost').appendChild(toast);
+        }
+        toast.textContent = desc ? `${title} — ${desc}` : title;
+        toast.hidden = false;
+        clearTimeout(showStatus._cosT);
+        showStatus._cosT = setTimeout(() => { if (toast) toast.hidden = true; }, Math.max(2200, ms || 3000));
+      }
+      return;
+    }
     stickyAlertKind = sticky ? alertKind : '';
     $('stTitle').textContent = title;
     $('stDesc').textContent = desc;
@@ -1478,14 +1499,165 @@
     return Date.now() < WOLF_EVENT.noticeHideAfterMs;
   }
 
+  let cosmosSeasonData = null;
+  let cosmosModalOpen = false;
+
+  function getCosmosMyNames() {
+    return [tightFa(config.community?.displayName), tightFa(social.userName)].filter(Boolean);
+  }
+  function getCosmosMyRecord() {
+    const names = getCosmosMyNames();
+    const list = Array.isArray(cosmosSeasonData?.members) ? cosmosSeasonData.members : [];
+    if (!names.length || !list.length) return null;
+    return list.find((m) => names.includes(tightFa(m?.displayName))) || null;
+  }
+  function getCosmosLead() {
+    if (!config.community?.isAbadiStudent || !window.CosmosSeason?.isVisible?.()) return '';
+    const sp = Number(cosmosSeasonData?.solarPower) || 0;
+    const lp = Number(cosmosSeasonData?.lunarPower) || 0;
+    if (sp === lp || (sp === 0 && lp === 0)) return '';
+    return sp > lp ? 'solar' : 'lunar';
+  }
+  function getUnlockedCosmosThemes() {
+    const out = new Set();
+    if (!config.community?.isAbadiStudent) return out;
+    const rec = getCosmosMyRecord();
+    const day = Number(rec?.orbitDay) || 1;
+    if (day >= 4) out.add('cosmos-winter');
+    if (day >= 7) out.add('cosmos-nebula');
+    const saved = Array.isArray(config.settings?.unlockedCosmosThemes) ? config.settings.unlockedCosmosThemes : [];
+    for (const t of saved) out.add(t);
+    return out;
+  }
+  function getCosmosUnlockedCosmetics() {
+    const outfits = [], accessories = [], pets = [];
+    if (!config.community?.isAbadiStudent || !window.CosmosSeason) return { outfits, accessories, pets };
+    if (Date.now() < window.CosmosSeason.END_MS) return { outfits, accessories, pets };
+    const rec = getCosmosMyRecord();
+    if (!rec) return { outfits, accessories, pets };
+    const sp = Number(cosmosSeasonData?.solarPower) || 0;
+    const lp = Number(cosmosSeasonData?.lunarPower) || 0;
+    const winFac = sp === lp ? '' : (sp > lp ? 'solar' : 'lunar');
+    const myFac = rec.faction || config.settings?.cosmosFaction || '';
+    const myName = tightFa(rec.displayName);
+    const orb = Array.isArray(cosmosSeasonData?.orbitBoard) ? cosmosSeasonData.orbitBoard : [];
+    const orbIdx = orb.findIndex((r) => tightFa(r?.name) === myName);
+    const sBoard = Array.isArray(cosmosSeasonData?.solarBoard) ? cosmosSeasonData.solarBoard : [];
+    const lBoard = Array.isArray(cosmosSeasonData?.lunarBoard) ? cosmosSeasonData.lunarBoard : [];
+    if ((Number(rec.orbitDay) || 0) >= 7) { outfits.push(6); pets.push(8); }
+    if (orbIdx === 0) accessories.push(11);
+    else if (orbIdx === 1) accessories.push(13);
+    else if (orbIdx === 2) accessories.push(12);
+    if (myFac && winFac && myFac === winFac && !accessories.includes(13)) accessories.push(13);
+    if (sBoard[0] && tightFa(sBoard[0].name) === myName && sBoard[0].pts > 0) pets.push(6);
+    if (lBoard[0] && tightFa(lBoard[0].name) === myName && lBoard[0].pts > 0) pets.push(7);
+    return { outfits, accessories, pets };
+  }
+  function buildCosmosOptions() {
+    const rec = getCosmosMyRecord();
+    const myFac = rec?.faction || config.settings?.cosmosFaction || '';
+    const minToday = Math.floor((Number(stats?.totalSeconds) || 0) / 60);
+    return {
+      seasonId: window.CosmosSeason?.SEASON_ID || 'cosmos-dey-1405',
+      faction: myFac === 'solar' || myFac === 'lunar' ? myFac : '',
+      solarPower: Number(cosmosSeasonData?.solarPower) || 0,
+      lunarPower: Number(cosmosSeasonData?.lunarPower) || 0,
+      myFactionPts: Number(rec?.factionPts) || 0,
+      myOrbitDay: Math.max(1, Math.min(7, Number(rec?.orbitDay) || 1)),
+      myOrbitScore: Number(rec?.orbitScore) || 0,
+      shieldUsed: Boolean(rec?.shieldUsed),
+      todayDone: minToday >= 60,
+      solarBoard: Array.isArray(cosmosSeasonData?.solarBoard) ? cosmosSeasonData.solarBoard : [],
+      lunarBoard: Array.isArray(cosmosSeasonData?.lunarBoard) ? cosmosSeasonData.lunarBoard : [],
+      orbitBoard: Array.isArray(cosmosSeasonData?.orbitBoard) ? cosmosSeasonData.orbitBoard : [],
+      soundOn: config.settings?.soundChimes !== false,
+      onPickFaction: async (fac) => {
+        if (fac !== 'solar' && fac !== 'lunar') return;
+        if (!config.community?.isAbadiStudent) return;
+        if (config.settings.cosmosFaction === 'solar' || config.settings.cosmosFaction === 'lunar') return;
+        config.settings.cosmosFaction = fac;
+        await window.studyfaAPI.saveConfig(config);
+        renderCosmosBanner();
+        try { await window.studyfaAPI.communitySyncNow(true); } catch { /* ignore */ }
+        await loadDailyBoard(true);
+      },
+      onClose: closeCosmosModal,
+    };
+  }
+  function syncCosmosThemeButtons() {
+    const unlocked = getUnlockedCosmosThemes();
+    document.querySelectorAll('[data-cosmos-theme]').forEach((btn) => {
+      const tid = btn.dataset.cosmosTheme;
+      const open = unlocked.has(tid);
+      btn.classList.toggle('is-locked', !open);
+      const label = tid === 'cosmos-winter' ? 'کیهان زمستانی' : 'سحابی کیهانی';
+      const sw = btn.querySelector('.sw');
+      const swHtml = sw ? sw.outerHTML : '';
+      btn.innerHTML = `${swHtml}${open ? label : `🔒 ${label}`}`;
+      btn.title = open ? 'باز شده — برای اعمال کلیک کن!' : (tid === 'cosmos-winter' ? 'با رسیدن به مدار ۴ باز می‌شود' : 'با رسیدن به مدار ۷ باز می‌شود');
+    });
+  }
+  function renderCosmosBanner() {
+    syncCosmosThemeButtons();
+    const banner = $('cosmosEventBanner');
+    if (!banner) return;
+    const isAbadi = Boolean(config.community?.isAbadiStudent);
+    const vis = Boolean(isAbadi && window.CosmosSeason?.isVisible?.());
+    banner.hidden = !vis;
+    if (!vis) return;
+    const sp = Number(cosmosSeasonData?.solarPower) || 0;
+    const lp = Number(cosmosSeasonData?.lunarPower) || 0;
+    const rec = getCosmosMyRecord();
+    const myFac = rec?.faction || config.settings?.cosmosFaction || '';
+    const active = Boolean(window.CosmosSeason?.isActive?.());
+    const remMs = Math.max(0, (window.CosmosSeason?.END_MS || 0) - Date.now());
+    const remDays = Math.floor(remMs / 86400000);
+    const remHrs = Math.floor((remMs % 86400000) / 3600000);
+    banner.classList.toggle('is-solar', myFac === 'solar');
+    banner.classList.toggle('is-lunar', myFac === 'lunar');
+    banner.classList.toggle('is-ended', !active);
+    if ($('cosBannerClock')) {
+      $('cosBannerClock').textContent = active ? `${toFa(remDays)}روز ${toFa(remHrs)}س` : 'پایان یافت';
+    }
+    if ($('cosBannerMeta')) {
+      const leadTxt = sp === lp ? 'نبرد برابر!' : (sp > lp ? `خورشیدی پیشتاز (${toFa(sp)})` : `مهتاب پیشتاز (${toFa(lp)})`);
+      $('cosBannerMeta').textContent = myFac
+        ? `مدار ${toFa(rec?.orbitDay || 1)}/۷ • ${leadTxt}`
+        : `جناحتو انتخاب کن • ${leadTxt}`;
+    }
+    if ($('cosBannerCta')) $('cosBannerCta').textContent = active ? (myFac ? 'آرنا ←' : 'انتخاب جناح') : 'نتایج';
+  }
+  function openCosmosModal(tab = 'war') {
+    if (!config.community?.isAbadiStudent || !window.CosmosSeason) return;
+    const modal = $('cosmosModal'), host = $('cosmosHost');
+    if (!modal || !host) return;
+    clearAllFullscreenOverlays();
+    cosmosModalOpen = true;
+    modal.hidden = false;
+    setIgnoreMouseSafe(false);
+    window.studyfaAPI?.setParkWide?.(true);
+    window.CosmosSeason.mount(host, buildCosmosOptions());
+    window.CosmosSeason.setTab(tab);
+    loadDailyBoard(true);
+  }
+  function closeCosmosModal() {
+    cosmosModalOpen = false;
+    if ($('cosmosModal')) $('cosmosModal').hidden = true;
+    window.CosmosSeason?.stop?.();
+    const isBento = (config.settings.uiLayout || 'bento') !== 'classic';
+    const wantWide = mode === 'hub' && (isBento || activeTab === 'park' || activeTab === 'calendar' || activeTab === 'lessons');
+    lastWideSent = wantWide;
+    window.studyfaAPI?.setParkWide?.(wantWide);
+  }
+
   function getMyAvatarUnlocks() {
     const hairs = Array.isArray(eventState?.unlockedHairs) ? eventState.unlockedHairs.slice() : [];
     if (Number(eventState?.wonHairId) === WOLF_EVENT.hairId && !hairs.includes(WOLF_EVENT.hairId)) hairs.push(WOLF_EVENT.hairId);
-    return {
-      hairs,
-      outfits: Array.isArray(eventState?.unlockedOutfits) ? eventState.unlockedOutfits.slice() : [],
-      accessories: Array.isArray(eventState?.unlockedAccessories) ? eventState.unlockedAccessories.slice() : [],
-    };
+    const cos = getCosmosUnlockedCosmetics();
+    const outfits = Array.from(new Set([...(Array.isArray(eventState?.unlockedOutfits) ? eventState.unlockedOutfits : []), ...cos.outfits]));
+    const accessories = Array.from(new Set([...(Array.isArray(eventState?.unlockedAccessories) ? eventState.unlockedAccessories : []), ...cos.accessories]));
+    const pets = Array.from(new Set([...(Array.isArray(eventState?.unlockedPets) ? eventState.unlockedPets : []), ...cos.pets]));
+    return { hairs, outfits, accessories, pets };
   }
 
   function getWolfEventPhase() {
@@ -2116,6 +2288,13 @@
           chkhEventBoard = r.chkhEventBoard;
           renderChkhEvent();
         }
+        if (r.cosmosSeason && typeof r.cosmosSeason === 'object') {
+          cosmosSeasonData = r.cosmosSeason;
+          renderCosmosBanner();
+          if (cosmosModalOpen && window.CosmosSeason) {
+            window.CosmosSeason.update(buildCosmosOptions());
+          }
+        }
         if (Array.isArray(r.classEvents)) {
           sharedClassEvents = r.classEvents
             .filter((ev) => ev && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.date || '')) && String(ev.title || '').trim())
@@ -2442,6 +2621,7 @@
     renderVoiceUI();
     renderBroadcast();
     renderCalReminderBanner();
+    renderCosmosBanner();
     renderWolfEvent();
     window.SyllabusIslands?.onLiveState?.(liveState);
     window.SyllabusIslands?.renderHomeWidgets?.();
@@ -4369,7 +4549,7 @@
     petRow.innerHTML = `<span class="pk-lbl">حیوان میز</span><div class="pk-chips"></div>`;
     const petChips = petRow.querySelector('.pk-chips');
     PP.PETS.forEach((lbl, idx) => {
-      const locked = Boolean(PP.PETS_LOCKED && idx > 0 && idx !== myAllowedPet);
+      const locked = Boolean(PP.PETS_LOCKED && idx > 0 && idx !== myAllowedPet && !(myUnlocks.pets || []).includes(idx));
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `pk-pill${locked ? ' locked' : (parkDraftAvatar.pet === idx ? ' active' : '')}`;
@@ -5002,6 +5182,7 @@
       seedGrowth: Number(quizState?.seedGrowth) || 0,
       waterDrops: getWaterDropsInfo().total,
       hasBroadcast: Boolean(String(broadcastData?.text || '').trim()),
+      cosmosLead: getCosmosLead(),
     });
     renderParkSeedPill();
     if ($('parkAudioSyncBtn')) $('parkAudioSyncBtn').classList.toggle('active', Boolean(config.settings.parkWeatherAudio));
@@ -5202,6 +5383,12 @@
     fireConfetti(14);
     if (!isBetaBuild) window.studyfaAPI.communitySyncNow(true).catch(() => {});
   });
+  if ($('cosmosEventBanner')) $('cosmosEventBanner').addEventListener('click', () => openCosmosModal('war'));
+  if ($('cosmosModal')) {
+    $('cosmosModal').addEventListener('click', (e) => {
+      if (e.target === $('cosmosModal')) closeCosmosModal();
+    });
+  }
   if ($('contestBanner')) $('contestBanner').addEventListener('click', () => openContestArena());
   if ($('parkContestStrip')) $('parkContestStrip').addEventListener('click', () => openContestArena());
   if ($('broadcastPinCard')) $('broadcastPinCard').addEventListener('click', () => openBroadcastModal(true));
@@ -5448,7 +5635,13 @@
   // Onboarding
   document.querySelectorAll('[data-pick-theme]').forEach((b) => {
     b.addEventListener('click', async () => {
-      config.settings.theme = b.dataset.pickTheme;
+      const tid = b.dataset.pickTheme;
+      if (b.dataset.cosmosTheme && !getUnlockedCosmosThemes().has(tid)) {
+        const msg = tid === 'cosmos-winter' ? 'این تم با رسیدن به مدار ۴ باز می‌شود!' : 'این تم با رسیدن به مدار ۷ باز می‌شود!';
+        showStatus('🔒 تم ویژه کیهانی', msg, 'warn', 3200);
+        return;
+      }
+      config.settings.theme = tid;
       config.settings.themeRotateMinutes = 0;
       if ($('optThemeRotate')) $('optThemeRotate').value = '0';
       applyThemeAndPlacement();
@@ -5808,6 +6001,7 @@
       await window.studyfaAPI.saveConfig(config);
       renderBroadcast();
     renderCalReminderBanner();
+    renderCosmosBanner();
     renderWolfEvent();
       showStatus(txt ? 'پیام برای همه دانش‌آموزان ارسال شد!' : 'پیام پاک شد', '', 'ok', 2400);
     } else showStatus('ارسال پیام انجام نشد', r?.message || '', 'warn', 3600);
@@ -5822,6 +6016,7 @@
       await window.studyfaAPI.saveConfig(config);
       renderBroadcast();
     renderCalReminderBanner();
+    renderCosmosBanner();
     renderWolfEvent();
       showStatus('پیام روزانه پاک شد', '', 'ok', 1800);
     }
@@ -5957,6 +6152,8 @@
     }
     if (e.key === 'Escape') {
       if (updateBlocking) return;
+      if (document.querySelector('.cos-warp-stage')) { window.CosmosSeason?.abortWarp?.(); return; }
+      if (cosmosModalOpen || ($('cosmosModal') && !$('cosmosModal').hidden)) { closeCosmosModal(); return; }
       if (broadcastModalOpen || ($('broadcastModal') && !$('broadcastModal').hidden)) { closeBroadcastModal(false); return; }
       if (document.querySelector('dialog[open]')) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); return; }
       if (document.querySelector('.syl-cine-stage')) { window.SyllabusIslands?.abortCinematic?.(); return; }

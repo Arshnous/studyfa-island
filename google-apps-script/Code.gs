@@ -411,6 +411,154 @@ function normDateStr(val, tz) {
   return String(val).trim().slice(0, 10);
 }
 
+// ===== Cosmic Mega-Season: Solara vs Lunaria & 7-Day Dey Orbit (v8.7.0, Mr. Abadi ONLY!) =====
+var COSMOS_SEASON_ID = 'cosmos-dey-1405';
+var COSMOS_START_MS = Date.parse('2027-01-01T09:00:00+03:30');
+var COSMOS_END_MS = Date.parse('2027-01-08T23:59:59+03:30');
+var COSMOS_ECLIPSE_MS = COSMOS_END_MS - 2 * 3600 * 1000;
+var COSMOS_KEY = 'cosmosSeasonJson';
+
+function getCosmosMultiplier(faction, nowMs, tz) {
+  if (nowMs >= COSMOS_ECLIPSE_MS && nowMs < COSMOS_END_MS) return 1.5;
+  var d = new Date(nowMs);
+  var h = parseInt(Utilities.formatDate(d, tz, 'H'), 10) || 0;
+  var m = parseInt(Utilities.formatDate(d, tz, 'm'), 10) || 0;
+  var hm = h + m / 60;
+  if (faction === 'solar' && hm >= 5 && hm < 12) return 1.5;
+  if (faction === 'lunar' && (hm >= 19 || hm < 0.5)) return 1.5;
+  return 1.0;
+}
+
+function readCosmosRaw(ss) {
+  var sh = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sh) return {};
+  var vals = sh.getDataRange().getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0] || '') === COSMOS_KEY) {
+      try {
+        var parsed = JSON.parse(String(vals[i][1] || '{}'));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) { return {}; }
+    }
+  }
+  return {};
+}
+
+function computeCosmosOrbitStats(entry, nowDateKey) {
+  var dayMin = entry.dayMin && typeof entry.dayMin === 'object' ? entry.dayMin : {};
+  var dayBonus = entry.dayBonus && typeof entry.dayBonus === 'object' ? entry.dayBonus : {};
+  var keys = Object.keys(dayMin).sort();
+  var completed = 0;
+  var score = 0;
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (k < '2027-01-01' || k > '2027-01-08') continue;
+    var mn = clampInt(dayMin[k], 0, 1440);
+    var bn = clampInt(dayBonus[k], 0, 30);
+    if (mn >= 60) completed++;
+    score += Math.min(360, mn) + bn; // Healthy cap 6h/day for Orbit Score so sleep-deprived grinding can't dominate!
+  }
+  // Automatic 1-time Exam Night Shield if user missed ONLY 1 past day (saves 6/7 finishers to Planet 7!)
+  var missedPast = 0;
+  for (var d = 1; d <= 8; d++) {
+    var dk = '2027-01-0' + d;
+    if (dk >= nowDateKey) break;
+    if ((Number(dayMin[dk]) || 0) < 60) missedPast++;
+  }
+  var shieldUsed = missedPast === 1 && completed >= 1;
+  var orbitDay = Math.min(7, Math.max(1, completed + (completed >= 6 && missedPast === 1 ? 1 : 0)));
+  if (completed >= 7) orbitDay = 7;
+  score += completed * 80;
+  return { completed: completed, orbitDay: orbitDay, shieldUsed: shieldUsed, orbitScore: score };
+}
+
+function recordCosmosProgress(ss, deviceId, displayName, isAbadi, todayMinutes, dateStr, requestedFaction, rawBonusToday, nowMs, tz, stampStr) {
+  if (!isAbadi) return; // STRICTLY Mr. Abadi class ONLY!
+  if (nowMs < COSMOS_START_MS || nowMs >= COSMOS_END_MS) return;
+  if (dateStr < '2027-01-01' || dateStr > '2027-01-08') return;
+
+  var mapObj = readCosmosRaw(ss);
+  var e = mapObj[deviceId];
+  if (!e || typeof e !== 'object') {
+    e = { name: displayName, faction: '', factionPts: 0, dayMin: {}, dayBonus: {}, updatedAt: stampStr };
+  }
+  e.name = displayName;
+  e.updatedAt = stampStr;
+
+  // Manual 1-time immutable faction lock!
+  var cleanReq = (requestedFaction === 'solar' || requestedFaction === 'lunar') ? requestedFaction : '';
+  if (!e.faction && cleanReq) {
+    e.faction = cleanReq;
+  }
+
+  if (!e.dayMin || typeof e.dayMin !== 'object') e.dayMin = {};
+  if (!e.dayBonus || typeof e.dayBonus !== 'object') e.dayBonus = {};
+
+  var prevDayMin = Math.max(0, Number(e.dayMin[dateStr]) || 0);
+  var nextDayMin = Math.max(prevDayMin, clampInt(todayMinutes, 0, 1440));
+  var deltaMin = nextDayMin - prevDayMin;
+  e.dayMin[dateStr] = nextDayMin;
+
+  var prevBonus = Math.max(0, Number(e.dayBonus[dateStr]) || 0);
+  var nextBonus = Math.max(prevBonus, clampInt(rawBonusToday, 0, 30));
+  e.dayBonus[dateStr] = nextBonus;
+
+  if (e.faction && deltaMin > 0) {
+    var mult = getCosmosMultiplier(e.faction, nowMs, tz);
+    var addPts = Math.round(deltaMin * mult);
+    e.factionPts = clampInt((Number(e.factionPts) || 0) + addPts, 0, 12000);
+  }
+  mapObj[deviceId] = e;
+  writeSetting(ss, COSMOS_KEY, JSON.stringify(mapObj));
+}
+
+function readCosmosSeason(ss, todayKey) {
+  var mapObj = readCosmosRaw(ss);
+  var solarPower = 0, lunarPower = 0;
+  var solarBoard = [], lunarBoard = [], orbitBoard = [], members = [];
+  var ids = Object.keys(mapObj);
+  for (var i = 0; i < ids.length; i++) {
+    var e = mapObj[ids[i]];
+    if (!e || typeof e !== 'object') continue;
+    var orb = computeCosmosOrbitStats(e, todayKey);
+    var fPts = clampInt(e.factionPts, 0, 12000);
+    var nm = String(e.name || 'دانش‌آموز');
+    var rec = {
+      displayName: nm,
+      faction: e.faction === 'solar' || e.faction === 'lunar' ? e.faction : '',
+      factionPts: fPts,
+      orbitDay: orb.orbitDay,
+      orbitScore: orb.orbitScore,
+      completedDays: orb.completed,
+      shieldUsed: orb.shieldUsed,
+      todayMinutes: e.dayMin ? (Number(e.dayMin[todayKey]) || 0) : 0,
+    };
+    members.push(rec); // NO deviceId leaked!
+    if (rec.faction === 'solar') {
+      solarPower += fPts;
+      solarBoard.push({ name: nm, pts: fPts });
+    } else if (rec.faction === 'lunar') {
+      lunarPower += fPts;
+      lunarBoard.push({ name: nm, pts: fPts });
+    }
+    if (orb.orbitScore > 0) {
+      orbitBoard.push({ name: nm, pts: orb.orbitScore, day: orb.orbitDay });
+    }
+  }
+  solarBoard.sort(function (a, b) { return b.pts - a.pts; });
+  lunarBoard.sort(function (a, b) { return b.pts - a.pts; });
+  orbitBoard.sort(function (a, b) { return b.pts - a.pts; });
+  return {
+    seasonId: COSMOS_SEASON_ID,
+    solarPower: solarPower,
+    lunarPower: lunarPower,
+    solarBoard: solarBoard.slice(0, 10),
+    lunarBoard: lunarBoard.slice(0, 10),
+    orbitBoard: orbitBoard.slice(0, 10),
+    members: members.slice(0, 120),
+  };
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(8000)) {
@@ -556,9 +704,17 @@ function doPost(e) {
       recordWolfEventScore(ss, deviceId, displayName, isAbadi, wolfCandidateMin, now.getTime(), stampStr, isKargarExc ? 'studyfa_exception' : 'in_app');
     }
 
-    // Record fair-play 5-day 3D Islands «چ.خ» Legendary Owl event score (OPEN to ALL users!)
+    // Record fair-play 5-day 3D Islands «ج.خ» Legendary Owl event score (OPEN to ALL users!)
     if (data.chkhEventId === CHKH_EVENT_ID) {
       recordChkhEventScore(ss, deviceId, displayName, isAbadi, data.chkhEventPoints, data.chkhEventMinutes, now.getTime(), stampStr);
+    }
+
+    // Record Mr. Abadi Cosmic Mega-Season (Solara vs Lunaria + 7-Day Dey Orbit!)
+    if (isAbadi && data.cosmosSeasonId === COSMOS_SEASON_ID) {
+      recordCosmosProgress(
+        ss, deviceId, displayName, isAbadi, todayMinutes, dateStr,
+        String(data.cosmosFaction || ''), data.cosmosBonusToday, now.getTime(), tz, stampStr
+      );
     }
 
     return jsonOut({ ok: true, updatedAt: stampStr, date: dateStr, counselor: counselorLabel });
@@ -694,13 +850,14 @@ function doGet() {
 
   return jsonOut({
     ok: true,
-    apiVersion: '8.6.0',
+    apiVersion: '8.7.0',
     todayKey: todayKey,
     count: board.length,
     broadcast: readBroadcast(ss),
     classEvents: readClassEvents(ss),
     wolfEventBoard: readWolfEventBoard(ss, tz, now.getTime(), usersVals, dailyVals),
     chkhEventBoard: readChkhEventBoard(ss, now.getTime()),
+    cosmosSeason: readCosmosSeason(ss, todayKey),
     board: board.slice(0, 200),
     yesterdayKey: yesterdayKey,
     yesterday: yesterday.slice(0, 200),
